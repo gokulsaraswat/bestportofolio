@@ -233,3 +233,14 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Fix: visitor custom colour -> green never cleared inline --primary (stuck custom); admin primaryColor could overwrite visitor pick on settings reload. Now visitor explicit colour wins, green restores admin default immediately (PREFS_EVENT re-run), custom/amber/lime get contrast-aware --primary-foreground (WCAG luminance), colour modes also drive chart/sidebar accents.
 - UI: display-settings sheet glass-mirror + springy rise (reduced-motion instant), phone bottom-sheet safe-area, tighter rows, redundant hint line removed, colour swatches ONE-line scroll row (never wrap). Ask AI launcher + music orb now glass-mirror in collapsed state too (panels already were), primary icon keeps them findable.
 - Tests: bun transpile 3/3 changed TSX, primaryForeground unit 8/8, git diff --check clean. No Next build (NODE_AUTH_TOKEN absent, no node_modules) — Vercel build after limit reset is proof.
+
+## 2027-01-01 Ft sab-chahiye round (local; Vercel daily limit still blocks deploy)
+- Courses video-first: YouTube video/playlist/MP4/GIF in embeds (new admin field) leads card, GIF/poster preview, click plays inline, Playlist badge. Projects photo-first: banner shows, press-hold 1s (progress bar) or play chip loads GIF/video, stop chip; Live demo label.
+- Chat: human+light-comic tone setting (comic/human/professional), context carries page links, replies render Markdown links, sources small chip click-expand, Train-it notes label, voice speak-replies toggle + mic listen (existing).
+- Notifications default OFF (registry + explicit-on gate), minimal dot.
+- ONE login SSO: GitHub/Google/email magic link via Supabase Auth (/api/auth/oauth, server-verified, rate-limited), owner by email (OWNER_EMAILS else Profile email), employee/customer cute toggle, People manager add-by-email + permissions, UI Owner/Employee/Customer (no Admin words), password fallback. Setup: docs/SSO-PWA-BACKUP.md (providers + redirect URLs in Supabase, Ft one-time).
+- Resume: Drive/hosted link, PDF upload ≤650KB served /api/resume (non-public storage), LaTeX .tex generated from profile. Certificates: image hover preview, click full overlay + verify link.
+- Languages EN/HI/ES/ZH/JA + Indian section (12) in Display settings, navbar chrome translates, IP India -> Hindi first visit (/api/locale). Colour themes 11+custom (previous round).
+- PWA offline: SW v3 precaches sections, visited blog/course pages offline (cap 80), manifest shortcuts Courses/Saved; APK = Bubblewrap TWA doc. Backup manual export (existing) documented. Social sync + analytics links. Contact hidden Turnstile (env-gated invisible) + honeypot.
+- Later per Ft: domain, SEO/AEO/agentic, sample removal on production final say.
+- Tests: bun transpile all changed TS/TSX, unit i18n/permissions/video-preview/LaTeX, sw syntax, diff-check. No Next build (NODE_AUTH_TOKEN absent).

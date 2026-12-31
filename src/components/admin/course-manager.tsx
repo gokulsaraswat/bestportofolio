@@ -78,6 +78,7 @@ interface Course {
   slug: string
   description: string
   banner: string
+  embeds?: string
   createdAt: string
   updatedAt: string
   _count?: { chapters: number }
@@ -88,6 +89,7 @@ interface CourseForm {
   slug: string
   description: string
   banner: string
+  embeds: string
 }
 
 type ContentMode = 'custom' | 'blog' | 'snippet'
@@ -129,6 +131,7 @@ const emptyCourseForm: CourseForm = {
   slug: '',
   description: '',
   banner: '',
+  embeds: '',
 }
 
 const emptyChapterForm: ChapterForm = {
@@ -427,6 +430,7 @@ useEffect(() => {
       slug: course.slug,
       description: course.description,
       banner: course.banner,
+      embeds: course.embeds ?? '',
     })
     setCourseDialogOpen(true)
   }
@@ -800,13 +804,23 @@ useEffect(() => {
               />
             </div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="course-banner">Banner URL</Label>
+              <Label htmlFor="course-banner">Photo / GIF URL (preview)</Label>
               <Input
                 id="course-banner"
                 placeholder="https://..."
                 value={courseForm.banner}
                 onChange={(e) => setCourseForm((f) => ({ ...f, banner: e.target.value }))}
               />
+            </div>
+            <div className="flex flex-col gap-2 sm:col-span-2">
+              <Label htmlFor="course-video">Video first — YouTube video / playlist, MP4 or GIF URL</Label>
+              <Input
+                id="course-video"
+                placeholder="https://www.youtube.com/playlist?list=… or watch?v=…"
+                value={courseForm.embeds}
+                onChange={(e) => setCourseForm((f) => ({ ...f, embeds: e.target.value }))}
+              />
+              <p className="text-xs text-muted-foreground">Card shows the GIF/poster preview first; click plays it inline. Any YouTube video or playlist works.</p>
             </div>
           </div>
           <DialogFooter>

@@ -13,12 +13,14 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog'
 
+// Ft naming: Owner / Employee / Customer — never Admin words in UI.
 const roles = [
-  { value: 'admin', label: 'Admin', icon: Shield, desc: 'Full access to everything' },
-  { value: 'blog_editor', label: 'Blog Editor', icon: Edit3, desc: 'Can manage blogs and todos' },
-  { value: 'project_editor', label: 'Project Editor', icon: Eye, desc: 'Can manage projects and todos' },
-  { value: 'course_editor', label: 'Course Editor', icon: GraduationCap, desc: 'Can manage courses and todos' },
-  { value: 'viewer', label: 'Viewer', icon: Eye, desc: 'Read-only dashboard access' },
+  { value: 'owner', label: 'Owner', icon: Shield, desc: 'Full access to everything' },
+  { value: 'employee', label: 'Employee', icon: Edit3, desc: 'Sections you tick below' },
+  { value: 'blog_editor', label: 'Employee · Writing', icon: Edit3, desc: 'Can manage blogs and todos' },
+  { value: 'project_editor', label: 'Employee · Projects', icon: Code2, desc: 'Can manage projects and todos' },
+  { value: 'course_editor', label: 'Employee · Courses', icon: GraduationCap, desc: 'Can manage courses and todos' },
+  { value: 'customer', label: 'Customer', icon: Eye, desc: 'Read-only, just visiting' },
 ]
 
 const ALL_PERMISSIONS = [
@@ -60,7 +62,7 @@ export function UserManager() {
   const { toast } = useToast()
   const [users, setUsers] = useState<User[]>([])
   const [loading, setLoading] = useState(true)
-  const [newUser, setNewUser] = useState({ username: '', password: '', role: 'viewer' })
+  const [newUser, setNewUser] = useState({ username: '', password: '', role: 'employee' })
   const [newPerms, setNewPerms] = useState<UserPermissions>({})
 
   // Edit permissions dialog
@@ -80,7 +82,7 @@ export function UserManager() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!newUser.username.trim() || !newUser.password.trim()) return
+    if (!newUser.username.trim()) return
     try {
       const res = await fetch('/api/admin-users', {
         method: 'POST',
@@ -92,7 +94,7 @@ export function UserManager() {
         throw new Error(data.error || 'Failed to create user')
       }
       toast({ title: 'User created', description: `${newUser.username} has been added.` })
-      setNewUser({ username: '', password: '', role: 'viewer' })
+      setNewUser({ username: '', password: '', role: 'employee' })
       setNewPerms({})
       fetchUsers()
     } catch (err) {
@@ -152,19 +154,29 @@ export function UserManager() {
       {/* Create User Card */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2"><UserPlus className="h-4 w-4" />Add New User</CardTitle>
+          <CardTitle className="text-base flex items-center gap-2"><UserPlus className="h-4 w-4" />Add a person</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <form onSubmit={handleCreate} className="grid gap-4 sm:grid-cols-4 items-end">
             <div className="flex flex-col gap-2">
-              <Label>Username</Label>
-              <Input placeholder="username" value={newUser.username} onChange={e => setNewUser(p => ({ ...p, username: e.target.value }))} />
+              <Label>Email</Label>
+              <Input placeholder="name@example.com — they sign in with GitHub / Google / email link" value={newUser.username} onChange={e => setNewUser(p => ({ ...p, username: e.target.value }))} />
             </div>
             <div className="flex flex-col gap-2">
-              <Label>Password</Label>
-              <Input type="password" placeholder="password" value={newUser.password} onChange={e => setNewUser(p => ({ ...p, password: e.target.value }))} />
+              <Label>Password (optional)</Label>
+              <Input type="password" placeholder="only for username sign-in" value={newUser.password} onChange={e => setNewUser(p => ({ ...p, password: e.target.value }))} />
             </div>
             <div className="flex flex-col gap-2">
+              <Label>Who are they?</Label>
+              <div className="flex rounded-full bg-muted p-1" role="group" aria-label="Employee or customer">
+                {([['employee', '🧑‍💻 Employee'], ['customer', '🛍️ Customer']] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={newUser.role === value || (value === 'employee' && newUser.role.endsWith('_editor'))}
+                    onClick={() => setNewUser(p => ({ ...p, role: value }))}
+                    className={`min-h-11 flex-1 rounded-full px-2 text-xs font-semibold transition-all active:scale-95 ${(newUser.role === value || (value === 'employee' && newUser.role.endsWith('_editor'))) ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <Label>Role</Label>
               <select
                 className="flex h-9 w-full rounded-md border border-input bg-white dark:bg-gray-800 px-3 py-1 text-sm shadow-xs transition-colors text-gray-900 dark:text-gray-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring [&>option]:bg-white [&>option]:dark:bg-gray-900 [&>option]:text-gray-900 [&>option]:dark:text-gray-100"
@@ -194,7 +206,7 @@ export function UserManager() {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Checked boxes grant that section on top of the role (enforced in the nav and the API). Unchecking never removes a section the role already gives. Admin role gets all sections automatically.</p>
+            <p className="text-xs text-muted-foreground mt-2">Tick what this employee may open. Owner gets everything automatically. Customers only look around.</p>
           </div>
         </CardContent>
       </Card>
@@ -202,7 +214,7 @@ export function UserManager() {
       {/* All Users */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">All Users</CardTitle>
+          <CardTitle className="text-base">People</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (

@@ -18,7 +18,7 @@ function cleanPermissions(raw: unknown): string | null {
 
 // Must match AdminRole in src/lib/permissions.ts. An unknown or empty role
 // must never be stored: login falls back to 'admin' for an empty role.
-const VALID_ROLES = ['admin', 'blog_editor', 'project_editor', 'course_editor', 'viewer']
+const VALID_ROLES = ['owner', 'admin', 'employee', 'blog_editor', 'project_editor', 'course_editor', 'viewer', 'customer']
 
 export async function GET(request: NextRequest) {
   // Enumerating admin usernames is reconnaissance for a brute-force attempt.
@@ -46,8 +46,14 @@ export async function POST(request: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
     }
-    if (typeof body.username !== 'string' || typeof body.password !== 'string' || !body.password) {
-      return NextResponse.json({ error: 'Username and password required' }, { status: 400 })
+    if (typeof body.username !== 'string' || !body.username.trim()) {
+      return NextResponse.json({ error: 'Email or username required' }, { status: 400 })
+    }
+    // Email people sign in with GitHub/Google/magic link — no password
+    // needed. A password is only for classic username sign-in.
+    const wantsPassword = typeof body.password === 'string' && body.password.length > 0
+    if (!wantsPassword && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.username.trim())) {
+      return NextResponse.json({ error: 'Give an email (social/magic-link sign-in) or set a password' }, { status: 400 })
     }
     // Whitespace-only previously created an empty-username account;
     // control chars / unbounded names break logs and the login form.
@@ -59,8 +65,10 @@ export async function POST(request: NextRequest) {
     if (permissions === null) {
       return NextResponse.json({ error: 'Invalid permissions' }, { status: 400 })
     }
-    const weak = validatePasswordStrength(body.password)
-    if (weak) return NextResponse.json({ error: weak }, { status: 400 })
+    if (wantsPassword) {
+      const weak = validatePasswordStrength(body.password)
+      if (weak) return NextResponse.json({ error: weak }, { status: 400 })
+    }
     if (body.role !== undefined && !VALID_ROLES.includes(body.role)) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
     }
@@ -71,9 +79,9 @@ export async function POST(request: NextRequest) {
     const user = await db.adminUser.create({
       data: {
         username,
-        password: hashPassword(body.password),
-        mustChangePassword: true,
-        role: body.role || 'viewer',
+        password: wantsPassword ? hashPassword(body.password) : 'oauth-only',
+        mustChangePassword: wantsPassword,
+        role: body.role || 'customer',
         permissions,
       },
     })
@@ -110,10 +118,10 @@ export async function PUT(request: NextRequest) {
       if (!VALID_ROLES.includes(body.role)) {
         return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
       }
-      if (existing.role === 'admin' && body.role !== 'admin') {
-        const adminCount = await db.adminUser.count({ where: { role: 'admin' } })
+      if (['owner','admin'].includes(existing.role) && !['owner','admin'].includes(body.role)) {
+        const adminCount = await db.adminUser.count({ where: { role: { in: ['owner', 'admin'] } } })
         if (adminCount <= 1) {
-          return NextResponse.json({ error: 'Cannot demote the last admin user' }, { status: 400 })
+          return NextResponse.json({ error: 'Cannot demote the last owner' }, { status: 400 })
         }
       }
       updateData.role = body.role
@@ -156,15 +164,15 @@ export async function DELETE(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const id = searchParams.get('id')
     if (!id) return NextResponse.json({ error: 'ID required' }, { status: 400 })
-    const adminCount = await db.adminUser.count({ where: { role: 'admin' } })
+    const adminCount = await db.adminUser.count({ where: { role: { in: ['owner', 'admin'] } } })
     const user = await db.adminUser.findUnique({ where: { id } })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
     const session = await getAdminSession(request)
     if (session?.sub === id) {
       return NextResponse.json({ error: 'Cannot delete your own account' }, { status: 400 })
     }
-    if (user.role === 'admin' && adminCount <= 1) {
-      return NextResponse.json({ error: 'Cannot delete the last admin user' }, { status: 400 })
+    if (['owner','admin'].includes(user.role) && adminCount <= 1) {
+      return NextResponse.json({ error: 'Cannot delete the last owner' }, { status: 400 })
     }
     await db.adminUser.delete({ where: { id } })
     return NextResponse.json({ success: true })

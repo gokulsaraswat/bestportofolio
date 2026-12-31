@@ -397,7 +397,38 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="phone" label="Phone" />
               <Text ctx={ctx} k="location" label="Location" />
               <Text ctx={ctx} k="avatarUrl" label="Avatar URL" />
-              <Text ctx={ctx} k="resumeUrl" label="Resume URL" />
+              <Text ctx={ctx} k="resumeUrl" label="Resume link (Drive / hosted PDF / /api/resume)" />
+              <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+                <label className="inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
+                  Upload resume PDF (≤650 KB)
+                  <input type="file" accept="application/pdf" className="sr-only" aria-label="Upload resume PDF"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ""
+                      if (!file) return
+                      if (file.size > 650_000) { showMessage("error", "Resume PDF is over 650 KB — compress it or paste a Drive link instead."); return }
+                      const reader = new FileReader()
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          us("resumeData", reader.result)
+                          us("resumeUrl", "/api/resume")
+                          showMessage("success", "Resume ready — press Save to publish it.")
+                        }
+                      }
+                      reader.readAsDataURL(file)
+                    }} />
+                </label>
+                <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => {
+                  void import("@/lib/resume-latex").then(({ buildResumeLatex }) => {
+                    const tex = buildResumeLatex(settings as Record<string, string>)
+                    const url = URL.createObjectURL(new Blob([tex], { type: "text/x-tex" }))
+                    const a = document.createElement("a")
+                    a.href = url; a.download = "resume.tex"; a.click()
+                    URL.revokeObjectURL(url)
+                    showMessage("success", "LaTeX resume downloaded — compile on Overleaf, then upload the PDF or link Drive.")
+                  })
+                }}>Download LaTeX resume (.tex)</Button>
+              </div>
             </div>
             <Toggle ctx={ctx} k="showPhone" label="Show phone on Contact" desc="Off hides the number everywhere public" />
             <Heading>Social links</Heading>
@@ -407,7 +438,8 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="twitterUrl" label="Twitter / X" />
               <Text ctx={ctx} k="websiteUrl" label="Website" />
               <Text ctx={ctx} k="youtube" label="YouTube" />
-              <Text ctx={ctx} k="spotify" label="Spotify" />
+              <Text ctx={ctx} k="spotify" label="Spotify profile" />
+              <Text ctx={ctx} k="spotifyEmbedUrl" label="Spotify embed (playlist/track URL in music player)" />
               <Text ctx={ctx} k="codechef" label="CodeChef" />
               <Text ctx={ctx} k="leetcode" label="LeetCode" />
             </div>
@@ -415,7 +447,7 @@ export function ProfileSettings() {
             <Note>Skills drive the home Stack matrix. Certifications/carousel are stored profile data used by About/profile consumers.</Note>
             <div className="grid grid-cols-1 gap-4">
               <Text ctx={ctx} k="skills" label="Skills JSON" rows={3} placeholder='[{"category":"Backend","skills":["Java","Spring Boot"]}]' />
-              <Text ctx={ctx} k="certifications" label="Certifications JSON" rows={2} />
+              <Text ctx={ctx} k="certifications" label="Certifications JSON [{name,url,image}] — image = hover preview, click full" rows={2} />
               <Text ctx={ctx} k="carouselImages" label="Carousel Images JSON" rows={2} />
               <Text ctx={ctx} k="codeReviewPhilosophy" label="Code Review Philosophy" rows={2} />
               <Text ctx={ctx} k="agileExperience" label="Agile Experience" rows={2} />
@@ -652,7 +684,8 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="chatBotEnabled" label="AI Chat" desc="Widget + chat API. Behaviour/data: AI Chat Bot section" />
             <Heading>Chrome & widgets</Heading>
             <Toggle ctx={ctx} k="showSearch" label="Global search" />
-            <Toggle ctx={ctx} k="showNotifications" label="Notification bell" />
+            <Toggle ctx={ctx} k="showNotifications" label="Notification bell" desc="Default off; minimal dot when on" />
+            <Toggle ctx={ctx} k="enableLanguages" label="Language picker" desc="EN/HI/ES/ZH/JA + Indian languages; India IP defaults Hindi" />
             <Toggle ctx={ctx} k="showVisitorSettingsButton" label="Visitor display-settings gear" />
             <Toggle ctx={ctx} k="showBackToTop" label="Back to top" />
             <Toggle ctx={ctx} k="enableKeyboardShortcuts" label="Keyboard shortcuts overlay" />
@@ -816,6 +849,22 @@ export function ProfileSettings() {
                   ? `Last synced ${new Date(settings.socialSyncedAt).toLocaleString()}`
                   : "Never synced"}
               </span>
+            </div>
+            <Heading>Analytics</Heading>
+            <Note>Visitors, speed and search — one tap each. Vercel Web Analytics + Speed Insights live in the Vercel dashboard; enable there once.</Note>
+            <div className="flex flex-wrap gap-2">
+              {[
+                ['Vercel Analytics', 'https://vercel.com/gokul-saraswats-projects/bestportofolio/analytics'],
+                ['Speed Insights', 'https://vercel.com/gokul-saraswats-projects/bestportofolio/speed-insights'],
+                ['GitHub traffic', 'https://github.com/gokulsaraswat/bestportofolio/graphs/traffic'],
+                ['YouTube Studio', 'https://studio.youtube.com/'],
+                ['Search Console', 'https://search.google.com/search-console'],
+              ].map(([label, href]) => (
+                <a key={label} href={href} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-transform hover:scale-[1.03] active:scale-95">
+                  {label}
+                </a>
+              ))}
             </div>
           </div>
         )}

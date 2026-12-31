@@ -40,14 +40,34 @@ export const ADMIN_SECTIONS = [
 
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 
-export type AdminRole = 'admin' | 'blog_editor' | 'project_editor' | 'course_editor' | 'viewer'
+// Ft naming: UI never says Admin/Super Admin. 'owner' = the person
+// whose email owns the site (all sections, makes employees + grants
+// permissions); 'employee' = trusted helper (sections via grants);
+// 'customer' = anyone who signed in (read-only). Legacy editor/viewer
+// roles keep working exactly as before.
+export type AdminRole = 'owner' | 'admin' | 'employee' | 'blog_editor' | 'project_editor' | 'course_editor' | 'viewer' | 'customer'
 
 export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminSection[]> = {
+  owner: ADMIN_SECTIONS,
   admin: ADMIN_SECTIONS,
+  employee: ['dashboard', 'todos'],
   blog_editor: ['dashboard', 'blogs', 'blog-ideas', 'todos'],
   project_editor: ['dashboard', 'projects', 'todos'],
   course_editor: ['dashboard', 'courses', 'todos'],
   viewer: ['dashboard'],
+  customer: ['dashboard'],
+}
+
+/** Cute UI label for a stored role (never Admin/Super Admin). */
+export function roleLabel(role: string | null | undefined): string {
+  switch (role) {
+    case 'owner': case 'admin': return 'Owner'
+    case 'employee': return 'Employee'
+    case 'blog_editor': return 'Employee · Writing'
+    case 'project_editor': return 'Employee · Projects'
+    case 'course_editor': return 'Employee · Courses'
+    default: return 'Customer'
+  }
 }
 
 /** Parse the stored AdminUser.permissions JSON into granted sections. */

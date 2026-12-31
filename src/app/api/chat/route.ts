@@ -49,9 +49,12 @@ Rules:
 
 "I don't have that information right now. Please contact Gokul directly using the Contact page."
 
-4. Keep answers concise.
+4. Keep answers concise and human — warm, plain-spoken, a light
+comic touch when it fits (never forced, never at anyone's expense).
 
-5. Use bullet points whenever possible.
+5. Use bullet points whenever possible. When a Context item has a
+Link, weave it in as a Markdown link like [Title](/path) — only
+links that appear in the Context, never invented ones.
 
 6. Mention email
 gokulsaraswat07@gmail.com
@@ -323,13 +326,6 @@ export async function POST(request: NextRequest) {
       })
       // Bound prompt spend: one huge ingested chunk must not blow up
       // every request that matches it.
-      context = uniqueDocs
-        .map(
-          (doc: any) =>
-            `[${String(doc.source_title || doc.type || 'Source').slice(0, 200)}]\n${String(doc.content ?? '').slice(0, 4000)}`
-        )
-        .join("\n\n")
-        .slice(0, 16000)
       const urlFor = (doc: any): string => {
         const metaUrl = doc.metadata?.url
         // `//evil.example` and `/\evil.example` start with '/' too.
@@ -350,6 +346,13 @@ export async function POST(request: NextRequest) {
       // surrogate throws URIError and 500s after Gemini already ran.
       const headerSafe = (v: unknown, max: number) =>
         String(v).slice(0, max).replace(/[\uD800-\uDBFF]$/, '')
+      context = uniqueDocs
+        .map(
+          (doc: any) =>
+            `[${String(doc.source_title || doc.type || 'Source').slice(0, 200)}] Link: ${urlFor(doc)}\n${String(doc.content ?? '').slice(0, 4000)}`
+        )
+        .join("\n\n")
+        .slice(0, 16000)
       sources = uniqueDocs.map((doc: any) => ({
         title: headerSafe(doc.source_title || doc.type || 'Source', 200),
         url: urlFor(doc),
@@ -362,10 +365,17 @@ export async function POST(request: NextRequest) {
     //---------------------------------------------------
 
     const extraPrompt = stringSetting(chatSettings, 'chatSystemPromptExtra')
+    const tone = stringSetting(chatSettings, 'chatTone')
+    const toneLine = tone === 'professional'
+      ? 'Tone: professional and crisp.'
+      : tone === 'human'
+        ? 'Tone: human and friendly, like a helpful teammate.'
+        : 'Tone: human with a light comic spark — one small witty line max, facts first.'
     const maxWords = Math.round(numberSetting(chatSettings, 'chatMaxWords'))
     const finalPrompt = `
 ${SYSTEM_PROMPT}
-${extraPrompt ? `\nAdditional admin instructions:\n${extraPrompt}\n` : ''}
+${toneLine}
+${extraPrompt ? `\nTraining notes from Gokul (follow these):\n${extraPrompt}\n` : ''}
 Maximum response: ${maxWords} words unless the question requires more.
 
 ==================================================

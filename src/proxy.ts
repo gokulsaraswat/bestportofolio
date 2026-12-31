@@ -91,7 +91,7 @@ function rateLimitKey(pathname: string, method: string): keyof typeof LIMITS | n
   if (method !== 'POST') return null
   // /api/auth/password verifies the current password, so it shares the
   // login bucket — it was previously unlimited for a stolen session.
-  if (pathname === '/api/auth' || pathname === '/api/auth/password') return 'auth'
+  if (pathname === '/api/auth' || pathname === '/api/auth/password' || pathname === '/api/auth/oauth') return 'auth'
   if (pathname === '/api/chat') return 'chat'
   if (pathname === '/api/contact') return 'contact'
   if (pathname === '/api/comments') return 'comments'

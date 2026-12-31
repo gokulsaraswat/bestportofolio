@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { Send, Github, Linkedin, Twitter, Mail, MapPin, Phone, Globe, Youtube, Code2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,28 @@ export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
+  const [honeypot, setHoneypot] = useState('')
+  const turnstileRef = useRef<HTMLDivElement>(null)
+  const turnstileToken = useRef('')
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+  // Hidden human check: invisible Turnstile only when configured.
+  useEffect(() => {
+    if (!turnstileSiteKey || !turnstileRef.current) return
+    const script = document.createElement('script')
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+    script.async = true
+    script.onload = () => {
+      const w = window as unknown as { turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => void } }
+      if (w.turnstile && turnstileRef.current) {
+        w.turnstile.render(turnstileRef.current, {
+          sitekey: turnstileSiteKey, size: 'invisible',
+          callback: (token: string) => { turnstileToken.current = token },
+        })
+      }
+    }
+    document.head.appendChild(script)
+    return () => { script.remove() }
+  }, [turnstileSiteKey])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -43,7 +65,7 @@ export default function ContactPage() {
     }
     setSending(true)
     try {
-      const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
+      const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, companyWebsite: honeypot, turnstileToken: turnstileToken.current }) })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error)
       toast({ title: 'Message sent!', description: 'Thank you for reaching out. I\'ll get back to you soon.' })
       setForm({ name: '', email: '', subject: '', message: '' }); setStep(1)
@@ -126,6 +148,10 @@ export default function ContactPage() {
             {settings.showContactForm !== false && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="lg:col-span-3">
               <form onSubmit={handleSubmit} className="space-y-3">
+                <input type="text" value={honeypot} onChange={(e) => setHoneypot(e.target.value)}
+                  name="companyWebsite" tabIndex={-1} autoComplete="off" aria-hidden="true"
+                  className="absolute -left-[9999px] h-0 w-0 opacity-0" />
+                <div ref={turnstileRef} aria-hidden="true" />
                 <div className="flex items-end gap-2">
                   <Textarea id="message" aria-label="Message" rows={3} maxLength={4000} value={form.message}
                     onChange={e => setForm(f => ({ ...f, message: e.target.value }))}

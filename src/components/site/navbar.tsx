@@ -12,6 +12,7 @@ import { NotificationBell } from '@/components/site/notification-bell'
 import { useMounted } from '@/hooks/use-mounted'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { safeHref } from '@/lib/safe-url'
+import { useLanguage } from '@/hooks/use-language'
 export { Footer } from '@/components/site/footer'
 
 const SECTION_SETTING: Record<string, string> = {
@@ -109,6 +110,7 @@ function AnimatedSiteName({ name, initialsOnly }: { name: string; initialsOnly: 
 }
 
 export function Navbar() {
+  const { t } = useLanguage()
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   // resolvedTheme, not theme: with enableSystem the stored value can be
@@ -223,14 +225,14 @@ export function Navbar() {
                 aria-current={isActive(link.href) ? 'page' : undefined}
                 className={`px-3 py-2 text-sm font-medium transition-colors rounded-md hover:bg-accent ${isActive(link.href) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                {link.label}
+                {t(link.label)}
               </Link>
             ))}
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {appSettings.showSearch !== false && <GlobalSearch />}
-            {appSettings.showNotifications !== false && <NotificationBell />}
+            {appSettings.showNotifications === true && <NotificationBell />}
             {mounted && appSettings.allowThemeToggle !== false && (
               <Button variant="ghost" size="icon" className="h-11 w-11 md:h-9 md:w-9" data-theme-toggle onClick={toggleTheme} aria-label="Toggle theme">
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -251,7 +253,7 @@ export function Navbar() {
             )}
 
             {appSettings.showAdminLogin !== false && (
-              <Link href="/admin" aria-label="Admin login" title="Admin"
+              <Link href="/admin" aria-label="Sign in" title="Sign in"
                 className="hidden h-9 w-9 items-center justify-center rounded-full text-xs text-muted-foreground/50 transition-all hover:scale-125 hover:text-primary md:inline-flex">
                 {typeof appSettings.adminLoginLabel === 'string' && appSettings.adminLoginLabel.trim() ? appSettings.adminLoginLabel.trim().slice(0, 4) : '✦'}
               </Link>
@@ -305,7 +307,7 @@ export function Navbar() {
                             <Icon className="h-6 w-6" aria-hidden="true" />
                           </span>) })()}
                         <span className={`text-2xl font-semibold transition-colors ${active ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
-                          {link.label}
+                          {t(link.label)}
                         </span>
                       </Link>
                     </motion.div>
@@ -328,7 +330,7 @@ export function Navbar() {
                   ))}
                 </div>
                 {appSettings.showAdminLogin !== false && (
-                  <Link href="/admin" onClick={() => setMobileOpen(false)} aria-label="Admin login"
+                  <Link href="/admin" onClick={() => setMobileOpen(false)} aria-label="Sign in"
                     className="inline-flex h-11 w-11 items-center justify-center rounded-full text-sm text-muted-foreground/50">
                     {typeof appSettings.adminLoginLabel === 'string' && appSettings.adminLoginLabel.trim() ? appSettings.adminLoginLabel.trim().slice(0, 4) : '✦'}
                   </Link>
@@ -366,7 +368,7 @@ export function Navbar() {
                   }`}
                 >
                   <link.icon className="h-5 w-5" aria-hidden="true" />
-                  {link.label}
+                  {t(link.label)}
                   <span
                     aria-hidden="true"
                     className={`h-1 w-1 rounded-full ${active ? 'bg-primary' : 'bg-transparent'}`}

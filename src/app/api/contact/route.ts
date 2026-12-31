@@ -53,6 +53,27 @@ export async function POST(request: NextRequest) {
     if (!EMAIL_RE.test(email)) {
       return NextResponse.json({ error: 'Email address looks invalid' }, { status: 400 })
     }
+    // Hidden human check (Ft): honeypot always on; Cloudflare
+    // Turnstile verified server-side when TURNSTILE_SECRET_KEY is set
+    // (invisible widget, NEXT_PUBLIC_TURNSTILE_SITE_KEY on the form).
+    if (typeof body.companyWebsite === 'string' && body.companyWebsite.trim()) {
+      return NextResponse.json({ success: true }, { status: 201 }) // bot: fake success, store nothing
+    }
+    const turnstileSecret = process.env.TURNSTILE_SECRET_KEY
+    if (turnstileSecret) {
+      const token = typeof body.turnstileToken === 'string' ? body.turnstileToken : ''
+      const verify = token
+        ? await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ secret: turnstileSecret, response: token }),
+          }).catch(() => null)
+        : null
+      const outcome = verify?.ok ? await verify.json().catch(() => null) : null
+      if (!outcome?.success) {
+        return NextResponse.json({ error: 'Human check failed — please try again.' }, { status: 403 })
+      }
+    }
 
     await db.contactMessage.create({
       data: {

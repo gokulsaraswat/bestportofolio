@@ -165,7 +165,7 @@ function SidebarContent({
           <ShieldCheck className="h-5 w-5 text-primary-foreground" />
         </div>
         <div className="flex flex-col">
-          <span className="text-sm font-semibold leading-tight">Admin Panel</span>
+          <span className="text-sm font-semibold leading-tight">Studio ✨</span>
           <span className="text-xs text-muted-foreground">Gokul Saraswat</span>
         </div>
       </div>
@@ -196,7 +196,7 @@ function SidebarContent({
         </label>
       </div>
       <ScrollArea className="flex-1 px-3 py-3">
-        <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
+        <nav aria-label="Sections" className="flex flex-col gap-0.5">
           {visibleItems.length === 0 && (
             <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
               No section matches “{filter}”.

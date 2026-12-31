@@ -6,12 +6,19 @@
  * - NEVER cache /api/, /admin, or non-GET: admin/auth/chat/music data must
  *   always be live, and a stale admin shell must never be served offline.
  * Bump VERSION to invalidate every cache on deploy. */
-const VERSION = 'v2-2026-12-31'
+const VERSION = 'v3-2027-01-01'
 const STATIC_CACHE = `static-${VERSION}`
 const PAGE_CACHE = `pages-${VERSION}`
 const IMAGE_CACHE = `images-${VERSION}`
 const PRECACHE = [
   '/',
+  '/blog',
+  '/courses',
+  '/projects',
+  '/snippets',
+  '/saved',
+  '/about',
+  '/contact',
   '/offline',
   '/manifest.webmanifest',
   '/logo.svg',
@@ -84,7 +91,13 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (cacheable(response)) {
             const copy = response.clone()
-            caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy)).catch(() => {})
+            // Visited blog/course/project pages stay readable offline;
+            // cap the page cache so it cannot grow without bound.
+            caches.open(PAGE_CACHE).then(async (cache) => {
+              await cache.put(request, copy)
+              const keys = await cache.keys()
+              await Promise.all(keys.slice(0, Math.max(0, keys.length - 80)).map((k) => cache.delete(k)))
+            }).catch(() => {})
           }
           return response
         })

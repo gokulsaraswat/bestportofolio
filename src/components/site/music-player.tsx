@@ -593,6 +593,16 @@ export function MusicPlayer() {
               <ChevronDown className="h-4 w-4" />
             </button>
           </div>
+          {(() => {
+            const raw = typeof settings.spotifyEmbedUrl === 'string' ? settings.spotifyEmbedUrl.trim() : ''
+            const m = /^https:\/\/open\.spotify\.com\/(playlist|track|album|episode)\/([A-Za-z0-9]+)/.exec(raw)
+            if (!m) return null
+            return (
+              <iframe title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                src={`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`}
+                className="mt-2 h-[152px] w-full rounded-2xl border-0" />
+            )
+          })()}
 
           <div className="mt-1 flex items-center gap-2">
             <span className="w-9 text-right text-[11px] tabular-nums text-muted-foreground">{formatTime(currentTime)}</span>

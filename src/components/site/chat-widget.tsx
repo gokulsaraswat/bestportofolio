@@ -12,6 +12,8 @@ import {
   Mic,
   MicOff,
   Square,
+  Volume2,
+  VolumeX,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -35,6 +37,22 @@ interface Message {
   role: 'user' | 'assistant'
   content: string
   sources?: ChatSource[]
+}
+
+/** Assistant replies may carry Markdown links to portfolio pages;
+ *  render those (safeHref-checked), everything else stays plain text. */
+function renderChatText(text: string) {
+  const parts = text.split(/(\[[^\]]{1,120}\]\([^)\s]{1,300}\))/g)
+  return parts.map((part, i) => {
+    const m = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part)
+    const href = m ? safeHref(m[2]) : null
+    if (!m || !href) return part
+    return (
+      <a key={i} href={href} className="font-medium text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary">
+        {m[1]}
+      </a>
+    )
+  })
 }
 
 // Fallback only; admin-editable via Settings > AI Chat (chatSuggestions).
@@ -112,6 +130,20 @@ export function ChatWidget() {
   // hidden; reduced motion gets the same text, static (no pulse).
   const reduceMotion = useReducedMotion()
   const [bubble, setBubble] = useState(false)
+  const [openSources, setOpenSources] = useState<Set<number>>(new Set())
+  const [speakReplies, setSpeakReplies] = useState(false)
+  const spokenRef = useRef(0)
+  useEffect(() => { try { setSpeakReplies(localStorage.getItem('chat-speak-replies') === '1') } catch { /* noop */ } }, [])
+  // Voice out (Ft): speak each finished reply when toggled on.
+  useEffect(() => {
+    if (!speakReplies || loading || !('speechSynthesis' in window)) return
+    const last = messages[messages.length - 1]
+    if (!last || last.role !== 'assistant' || !last.content || spokenRef.current === messages.length) return
+    spokenRef.current = messages.length
+    const plain = last.content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#]/g, '').slice(0, 600)
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(plain))
+  }, [messages, loading, speakReplies])
   const [bubbleDismissed, setBubbleDismissed] = useState(false)
   useEffect(() => {
     if (open || bubbleDismissed) { setBubble(false); return }
@@ -586,6 +618,20 @@ export function ChatWidget() {
                   </p>
                 </div>
               </div>
+              <div className="flex shrink-0 items-center">
+              <Button
+                variant="ghost" size="icon" className="h-11 w-11 shrink-0"
+                aria-label={speakReplies ? 'Stop speaking replies' : 'Speak replies aloud'}
+                aria-pressed={speakReplies}
+                onClick={() => {
+                  const next = !speakReplies
+                  setSpeakReplies(next)
+                  try { localStorage.setItem('chat-speak-replies', next ? '1' : '0') } catch { /* noop */ }
+                  if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+                }}
+              >
+                {speakReplies ? <Volume2 className="h-4 w-4 text-primary" /> : <VolumeX className="h-4 w-4" />}
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -598,6 +644,7 @@ export function ChatWidget() {
               >
                 <X className="h-4 w-4" />
               </Button>
+              </div>
             </div>
 
             {/* Messages - scrollable with native overflow */}
@@ -622,22 +669,24 @@ export function ChatWidget() {
                       }`}
                     >
                       <span className="whitespace-pre-wrap">
-                        {msg.content || (
+                        {msg.content ? (msg.role === 'assistant' ? renderChatText(msg.content) : msg.content) : (
                           <span className="flex items-center gap-1.5">
                             <Loader2 className="h-3 w-3 animate-spin" />
                           </span>
                         )}
                       </span>
                       {appSettings.chatShowSources !== false && msg.sources && msg.sources.length > 0 && msg.content && (
-                        <span className="mt-2 block border-t border-border/60 pt-2">
-                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                            Sources
-                          </span>
-                          {msg.sources.map((source, sourceIndex) => (
+                        <span className="mt-2 block">
+                          <button type="button" aria-expanded={openSources.has(i)}
+                            onClick={() => setOpenSources((prev) => { const next = new Set(prev); if (next.has(i)) next.delete(i); else next.add(i); return next })}
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary">
+                            Sources · {msg.sources.length} {openSources.has(i) ? '▴' : '▾'}
+                          </button>
+                          {openSources.has(i) && msg.sources.map((source, sourceIndex) => (
                             <a
                               key={`${sourceIndex}-${source.type}-${source.url}`}
                               href={source.url}
-                              className="mt-1 block truncate text-xs font-medium text-primary hover:underline"
+                              className="mt-1 block truncate pl-1 text-xs font-medium text-primary hover:underline"
                             >
                               {source.title}
                             </a>

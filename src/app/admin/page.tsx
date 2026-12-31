@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Loader2, Eye, EyeOff, Lock, AlertTriangle, KeyRound, ShieldCheck } from 'lucide-react'
+import { Loader2, Eye, EyeOff, Lock, AlertTriangle, KeyRound, ShieldCheck, Github, Mail, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -46,7 +46,10 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
         >
-          Portfolio Admin &middot; Gokul Saraswat
+          One login everywhere &middot;{' '}
+          <a className="font-medium text-primary hover:underline" href="https://g-space-mauve.vercel.app/" target="_blank" rel="noreferrer">GSpace</a>{' · '}
+          <a className="font-medium text-primary hover:underline" href="https://gokulsaraswat.github.io/Markdown-studio/" target="_blank" rel="noreferrer">InkForge</a>{' · '}
+          <a className="font-medium text-primary hover:underline" href="https://gokulmobilize.vercel.app/apps/" target="_blank" rel="noreferrer">G Mobilize</a>
         </motion.p>
       </motion.div>
     </div>
@@ -74,6 +77,41 @@ function LoginForm({ onSuccess }: { onSuccess: (s: Session) => void }) {
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
+  const [who, setWho] = useState<'employee' | 'customer'>('customer')
+  const [email, setEmail] = useState('')
+  const [linkSent, setLinkSent] = useState(false)
+  const [showPasswordForm, setShowPasswordForm] = useState(false)
+
+  const startOAuth = async (provider: 'github' | 'google') => {
+    setError('')
+    try {
+      const res = await fetch('/api/auth/oauth', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'start', provider }),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.url) throw new Error(data.error || 'Sign-in unavailable')
+      window.location.href = data.url
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sign-in unavailable')
+    }
+  }
+
+  const sendMagicLink = async () => {
+    setError('')
+    if (!email.trim()) { setError('Enter your email first'); return }
+    try {
+      const res = await fetch('/api/auth/oauth', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'email', email }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not send link')
+      setLinkSent(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send link')
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -121,12 +159,52 @@ function LoginForm({ onSuccess }: { onSuccess: (s: Session) => void }) {
           >
             <Lock className="h-7 w-7 text-primary-foreground" />
           </motion.div>
-          <CardTitle className="text-xl">Admin Access</CardTitle>
-          <CardDescription>Sign in to manage your portfolio</CardDescription>
+          <CardTitle className="text-xl">Welcome in ✨</CardTitle>
+          <CardDescription>Anyone can sign in — owner &amp; employees get their tools, customers just look around.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4">
             <ErrorBanner message={error} />
+            <div className="flex rounded-full bg-muted p-1" role="group" aria-label="Employee or customer">
+              {([['employee', '🧑‍💻 Employee'], ['customer', '🛍️ Customer']] as const).map(([value, label]) => (
+                <button key={value} type="button" aria-pressed={who === value} onClick={() => setWho(value)}
+                  className={`min-h-11 flex-1 rounded-full px-2 text-sm font-semibold transition-all active:scale-95 ${who === value ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="-mt-2 text-center text-xs text-muted-foreground">
+              {who === 'employee' ? 'Use the email Gokul added for you.' : 'Just visiting? Sign in and look around.'}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => startOAuth('github')}>
+                <Github className="mr-2 h-4 w-4" />GitHub
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => startOAuth('google')}>
+                <Sparkles className="mr-2 h-4 w-4" />Google
+              </Button>
+            </div>
+            {linkSent ? (
+              <p className="rounded-2xl bg-primary/10 px-4 py-3 text-center text-sm" role="status">
+                📬 Sign-in link sent to <span className="font-medium">{email}</span> — tap it and you are in.
+              </p>
+            ) : (
+              <div className="flex gap-2">
+                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com" autoComplete="email" aria-label="Email for sign-in link"
+                  className="min-h-11 rounded-full" />
+                <Button type="button" className="min-h-11 shrink-0 rounded-full" onClick={sendMagicLink}>
+                  <Mail className="mr-1.5 h-4 w-4" />Email link
+                </Button>
+              </div>
+            )}
+            <button type="button" onClick={() => setShowPasswordForm((v) => !v)}
+              className="min-h-11 text-xs font-medium text-muted-foreground hover:text-primary" aria-expanded={showPasswordForm}>
+              {showPasswordForm ? 'Hide password sign-in' : 'Password sign-in'}
+            </button>
+          </div>
+          {showPasswordForm && (
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
               <Label htmlFor="username">Username</Label>
               <Input
@@ -166,6 +244,7 @@ function LoginForm({ onSuccess }: { onSuccess: (s: Session) => void }) {
               )}
             </Button>
           </form>
+          )}
         </CardContent>
       </Card>
     </AuthShell>
@@ -288,7 +367,19 @@ export default function AdminPage() {
     }
   }, [])
 
-  useEffect(() => { refresh() }, [refresh])
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+    const accessToken = hash.get('access_token')
+    if (accessToken) {
+      window.history.replaceState(null, '', window.location.pathname)
+      fetch('/api/auth/oauth', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'complete', accessToken }),
+      }).then(() => refresh()).catch(() => refresh())
+    } else {
+      refresh()
+    }
+  }, [refresh])
 
   const handleLogout = async () => {
     await fetch('/api/auth', { method: 'DELETE' }).catch(() => {})

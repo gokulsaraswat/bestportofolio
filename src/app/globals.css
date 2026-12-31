@@ -529,3 +529,6 @@ html[data-colour-mode='indigo'] { --chart-1: #6366f1; --sidebar-primary: #6366f1
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
 }
+
+/* Project photo press-and-hold preview progress (1s to play). */
+@keyframes hold-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }

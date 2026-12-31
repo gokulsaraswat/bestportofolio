@@ -11,7 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Bookmark, Contrast, Headphones, History, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
+import { Bookmark, Contrast, Globe, Headphones, History, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
+import { LANGUAGES, INDIAN_LANGUAGES } from '@/lib/i18n'
 import { Button } from '@/components/ui/button'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
@@ -30,6 +31,8 @@ export interface VisitorPrefs {
   customColour: string
   /** 0 = site default (admin musicExpandSeconds). */
   musicExpandSeconds: 0 | 10 | 15 | 20
+  /** '' = auto (IP: India -> Hindi, else English). */
+  language: string
 }
 
 export const PREFS_KEY = 'portfolio-visitor-prefs'
@@ -37,7 +40,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green', customColour: '#4caf7d' }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green', customColour: '#4caf7d', language: '' }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -58,6 +61,7 @@ export function loadPrefs(): VisitorPrefs {
       textScale: typeof raw.textScale === 'number' && Number.isFinite(raw.textScale) ? Math.min(1.6, Math.max(0.8, raw.textScale)) : 1,
       colourMode: (['blue', 'purple', 'rose', 'amber', 'teal', 'cyan', 'lime', 'orange', 'pink', 'indigo', 'custom'] as const).includes(raw.colourMode as never) ? raw.colourMode as VisitorPrefs['colourMode'] : 'green',
       customColour: typeof raw.customColour === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.customColour) ? raw.customColour : '#4caf7d',
+      language: typeof raw.language === 'string' && /^[a-z]{2}$/.test(raw.language) ? raw.language : '',
     }
   } catch {
     return DEFAULTS
@@ -83,6 +87,7 @@ function applyPrefs(prefs: VisitorPrefs) {
   root.dataset.highContrast = prefs.highContrast ? 'true' : 'false'
   root.style.fontSize = `${Math.round(prefs.textScale * 100)}%`
   root.dataset.colourMode = prefs.colourMode
+  if (prefs.language) root.lang = prefs.language
   if (prefs.colourMode === 'custom') {
     root.style.setProperty('--primary', prefs.customColour)
     root.style.setProperty('--ring', prefs.customColour)
@@ -333,6 +338,26 @@ export function VisitorSettings() {
             {prefs.highContrast ? 'On' : 'Off'}
           </button>
         </div>
+
+        {appSettings.enableLanguages !== false && (
+        <div className="py-2">
+          <span className="flex items-center gap-2 text-sm font-medium"><Globe className="h-4 w-4 text-primary" aria-hidden />Language</span>
+          <div className="filter-row mt-2 flex gap-1.5" role="group" aria-label="Language">
+            <button type="button" aria-pressed={!prefs.language} className={chip(!prefs.language)} onClick={() => update({ ...prefs, language: '' })}>Auto</button>
+            {LANGUAGES.map((l) => (
+              <button key={l.code} type="button" aria-pressed={prefs.language === l.code} className={chip(prefs.language === l.code)}
+                onClick={() => update({ ...prefs, language: l.code })}>{l.native}</button>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Indian languages</p>
+          <div className="filter-row mt-1 flex gap-1.5" role="group" aria-label="Indian languages">
+            {INDIAN_LANGUAGES.map((l) => (
+              <button key={l.code} type="button" aria-pressed={prefs.language === l.code} className={chip(prefs.language === l.code)}
+                onClick={() => update({ ...prefs, language: l.code })}>{l.native}</button>
+            ))}
+          </div>
+        </div>
+        )}
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><RotateCcw className="h-4 w-4 text-primary" aria-hidden />Reset</span>

@@ -110,7 +110,7 @@ useEffect(() => {
           const keys = [
             'chatTitle', 'chatWelcome', 'chatPlaceholder', 'chatSuggestions',
             'chatShowSuggestions', 'chatShowSources', 'chatModel',
-            'chatSystemPromptExtra', 'chatMaxWords', 'chatMatchThreshold', 'chatMatchCount',
+            'chatSystemPromptExtra', 'chatMaxWords', 'chatMatchThreshold', 'chatMatchCount', 'chatTone',
           ]
           const picked: Record<string, string | boolean | number> = {}
           for (const key of keys) if (data[key] !== undefined) picked[key] = data[key]
@@ -374,11 +374,21 @@ useEffect(() => {
                 onChange={(e) => setChatKey('chatMatchCount', Number(e.target.value))} />
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="chat-extra">Extra System Instructions (admin only)</Label>
+              <Label htmlFor="chat-extra">Train it — your instructions, facts &amp; style (only you see this)</Label>
               <Textarea id="chat-extra" className="mt-1" rows={3} value={String(chat.chatSystemPromptExtra ?? '')}
-                placeholder="Appended to the built-in system prompt"
+                placeholder="e.g. Always mention the Banking project first. Keep jokes dry. Hindi replies when asked in Hindi…"
                 onChange={(e) => setChatKey('chatSystemPromptExtra', e.target.value)} />
             </div>
+          </div>
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <p className="text-sm font-medium">Reply tone</p>
+            <select aria-label="Chat reply tone" className="min-h-11 rounded-full border bg-background px-3 text-sm"
+              value={typeof chat.chatTone === 'string' ? chat.chatTone : 'comic'}
+              onChange={(e) => setChatKey('chatTone', e.target.value)}>
+              <option value="comic">Human + light comic</option>
+              <option value="human">Human &amp; friendly</option>
+              <option value="professional">Professional</option>
+            </select>
           </div>
           <div className="flex min-h-11 items-center justify-between">
             <p className="text-sm font-medium">Show suggested questions</p>

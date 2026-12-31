@@ -134,7 +134,7 @@ export function Footer() {
       />
       {settings.showAdminLogin !== false && (
         <div className="pb-2 text-center">
-          <Link href="/admin" aria-label="Admin login" className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-muted-foreground/40 transition-all hover:scale-125 hover:text-primary">
+          <Link href="/admin" aria-label="Sign in" className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-muted-foreground/40 transition-all hover:scale-125 hover:text-primary">
             {typeof settings.adminLoginLabel === 'string' && settings.adminLoginLabel.trim() ? settings.adminLoginLabel.trim().slice(0, 4) : '✦'}
           </Link>
         </div>

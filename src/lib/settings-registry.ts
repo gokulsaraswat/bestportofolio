@@ -70,6 +70,8 @@ export const SITE_SETTINGS = {
   // Deprecated (hero social pills removed; footer is the one social set).
   showHeroSocials: b(true),
   showResumeButton: b(true),
+  // Uploaded resume PDF (data: URL, non-public; served by /api/resume).
+  resumeData: s('', false, 950000),
   // Hero photo/video background (home hero). Default none = current
   // clean look. photo/video/both use the URLs below (photo may be an
   // admin upload stored as a capped data: URL); '3d' is a placeholder
@@ -190,7 +192,7 @@ export const SITE_SETTINGS = {
 
   // ── Chrome / widgets ─────────────────────────────────────────────
   showSearch: b(true),
-  showNotifications: b(true),
+  showNotifications: b(false), // Ft: notifications default OFF, minimal dot when on
   showVisitorSettingsButton: b(true),
   showBackToTop: b(true),
   showAdminLink: b(false),
@@ -281,6 +283,8 @@ export const SITE_SETTINGS = {
   // play-pause before collapsing to the compact bar. Visitors can
   // override per-device in Display settings.
   musicExpandSeconds: e('10', ['10', '15', '20']),
+  // Optional Spotify playlist/track embed shown in the expanded player.
+  spotifyEmbedUrl: s(''),
 
   // ── PWA ──────────────────────────────────────────────────────────
   enablePwa: b(true),
@@ -315,6 +319,9 @@ export const SITE_SETTINGS = {
   chatSuggestions: s('What backend systems has Gokul built?\nWhat is his Java / Spring Boot experience?\nShow his courses and writing\nHow can I contact Gokul?'),
   chatShowSuggestions: b(true),
   chatShowSources: b(true),
+  // Ft: human, lightly comic replies with links (train via chatSystemPromptExtra).
+  chatTone: e('comic', ['comic', 'human', 'professional']),
+  enableLanguages: b(true),
   chatModel: e('gemini-2.5-flash', ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash']),
   chatSystemPromptExtra: s('', false, 4000),
   chatMaxWords: n(200, 50, 1000),

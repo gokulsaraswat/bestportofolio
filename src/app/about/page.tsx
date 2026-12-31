@@ -1,9 +1,10 @@
 'use client'
 
-import { motion } from 'framer-motion'
+import { useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
 import { Navbar, Footer } from '@/components/site/navbar'
-import { FileDown, ExternalLink } from 'lucide-react'
+import { FileDown, ExternalLink, X } from 'lucide-react'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { safeHref, safeMediaSrc } from '@/lib/safe-url'
 import { StackMarquee } from '@/components/site/stack-marquee'
@@ -37,6 +38,7 @@ const achievements = [
 
 export default function AboutPage() {
   const settings = useAppSettings()
+  const [fullCert, setFullCert] = useState<{ name: string; image: string; url: string } | null>(null)
   const str = (key: string, fallback: string) =>
     typeof settings[key] === 'string' && (settings[key] as string).trim()
       ? (settings[key] as string)
@@ -57,7 +59,7 @@ export default function AboutPage() {
       if (Array.isArray(parsed)) {
         const list = parsed
           .filter((c) => c && typeof c.name === 'string')
-          .map((c) => ({ name: c.name as string, url: typeof c.url === 'string' ? c.url : '' }))
+          .map((c) => ({ name: c.name as string, url: typeof c.url === 'string' ? c.url : '', image: typeof c.image === 'string' ? c.image : '' }))
         if (list.length > 0) return list
       }
     } catch { /* fall through */ }
@@ -186,20 +188,23 @@ export default function AboutPage() {
             <motion.div className="flex flex-wrap gap-3" variants={stagger}>
               {certifications.map((cert) => {
                 const href = safeHref(cert.url)
-                const pill = (
-                  <>
-                    {cert.name}
-                    {href && <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />}
-                  </>
-                )
-                const cls = "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors group"
-                return href ? (
-                  <motion.a key={cert.name} href={href} target="_blank" rel="noreferrer"
-                    className={`${cls} hover:border-primary/50`} variants={item}>
-                    {pill}
-                  </motion.a>
-                ) : (
-                  <motion.span key={cert.name} className={cls} variants={item}>{pill}</motion.span>
+                const image = safeMediaSrc(cert.image)
+                return (
+                  <motion.span key={cert.name} variants={item} className="group relative">
+                    <button type="button"
+                      onClick={() => { if (image) setFullCert({ name: cert.name, image, url: href ?? '' }); else if (href) window.open(href, '_blank', 'noreferrer') }}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-all hover:scale-[1.03] hover:border-primary/50 active:scale-95"
+                      aria-label={image ? `View ${cert.name} certificate full size` : cert.name}>
+                      {cert.name}
+                      {href && <ExternalLink className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />}
+                    </button>
+                    {image && (
+                      <span className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-2 hidden w-56 -translate-x-1/2 overflow-hidden rounded-2xl shadow-2xl ring-1 ring-border transition-all duration-300 group-hover:block group-focus-within:block">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- certificate preview, admin media */}
+                        <img src={image} alt="" loading="lazy" className="w-full object-cover" />
+                      </span>
+                    )}
+                  </motion.span>
                 )
               })}
             </motion.div>
@@ -326,6 +331,27 @@ export default function AboutPage() {
             </div>
           </motion.section>
         </div>
+        <AnimatePresence>
+          {fullCert && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[80] grid place-items-center bg-black/80 p-4 backdrop-blur-sm"
+              role="dialog" aria-modal="true" aria-label={`${fullCert.name} certificate`}
+              onClick={() => setFullCert(null)}>
+              <motion.figure initial={{ scale: 0.92, y: 16 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }}
+                transition={{ type: 'spring', damping: 24, stiffness: 300 }}
+                className="max-h-[90dvh] w-full max-w-3xl" onClick={(e) => e.stopPropagation()}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- full certificate, admin media */}
+                <img src={fullCert.image} alt={fullCert.name} className="max-h-[80dvh] w-full rounded-2xl object-contain" />
+                <figcaption className="mt-3 flex items-center justify-center gap-3 text-sm text-white">
+                  {fullCert.name}
+                  {fullCert.url && <a href={fullCert.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1 font-medium text-primary">Verify <ExternalLink className="h-3.5 w-3.5" /></a>}
+                  <button type="button" onClick={() => setFullCert(null)} aria-label="Close certificate"
+                    className="glass-mirror grid h-11 w-11 place-items-center rounded-full text-white"><X className="h-4 w-4" /></button>
+                </figcaption>
+              </motion.figure>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
       <Footer />
     </div>
