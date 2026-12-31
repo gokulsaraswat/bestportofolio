@@ -1,4 +1,7 @@
+'use client'
+
 import Link from 'next/link'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { Github, Linkedin, Twitter, Mail } from 'lucide-react'
 import { Footer as SharedFooter, type FooterColumn, type FooterSocial } from '@gokulsaraswat/ui'
 
@@ -36,12 +39,37 @@ const socials: FooterSocial[] = [
   { label: 'Email', href: 'mailto:gokulsaraswat07@gmail.com', icon: <Mail className={iconClass} /> },
 ]
 
+const SECTION_SETTING: Record<string, string> = {
+  '/projects': 'enableProjects',
+  '/blog': 'enableBlog',
+  '/courses': 'enableCourses',
+  '/snippets': 'enableSnippets',
+}
+
 export function Footer() {
+  const settings = useAppSettings()
+  const visibleColumns = columns
+    .map((column) => ({
+      ...column,
+      links: column.links.filter((link) => {
+        const key = SECTION_SETTING[link.href]
+        return !key || settings[key] !== false
+      }),
+    }))
+    .filter((column) => column.links.length > 0)
+  const footerText =
+    typeof settings.footerText === 'string' && settings.footerText.trim()
+      ? settings.footerText
+      : "Backend SDE — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down."
+  const copyrightName =
+    typeof settings.copyrightName === 'string' && settings.copyrightName.trim()
+      ? settings.copyrightName
+      : 'Gokul Saraswat'
   return (
     <SharedFooter
-      siteName="Gokul Saraswat"
-      tagline="Backend SDE — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down."
-      columns={columns}
+      siteName={copyrightName}
+      tagline={footerText}
+      columns={visibleColumns}
       socials={socials}
       linkComponent={Link}
     />

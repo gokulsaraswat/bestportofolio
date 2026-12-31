@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     })
 
-    return NextResponse.json(projects)
+    return NextResponse.json(projects, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get projects error:', error)
     return NextResponse.json(

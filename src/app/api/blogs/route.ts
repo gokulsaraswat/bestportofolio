@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -64,7 +65,7 @@ export async function GET(request: NextRequest) {
       if (!blog || (!isLive(blog, now) && !isAdmin)) {
         return NextResponse.json({ error: 'Blog not found' }, { status: 404 })
       }
-      return NextResponse.json(blog)
+      return NextResponse.json(blog, { headers: publicCacheHeaders(request) })
     }
 
     const where: Record<string, unknown> = {}
@@ -101,7 +102,7 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: 'desc' },
     })
 
-    return NextResponse.json(blogs)
+    return NextResponse.json(blogs, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get blogs error:', error)
     return NextResponse.json(

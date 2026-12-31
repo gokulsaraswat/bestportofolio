@@ -297,3 +297,14 @@ html[data-reduce-motion='true'] *, html[data-reduce-motion='true'] *::before, ht
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Admin appearance settings (SiteSettingsApplier) */
+html[data-admin-motion='off'] { scroll-behavior: auto; }
+html[data-admin-motion='off'] *, html[data-admin-motion='off'] *::before, html[data-admin-motion='off'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+html[data-rounded='false'] *, html[data-rounded='false'] *::before, html[data-rounded='false'] *::after {
+  border-radius: 0 !important;
+}

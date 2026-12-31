@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { requirePermission } from '@/lib/require-admin'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
       if (!course) {
         return NextResponse.json({ error: 'Course not found' }, { status: 404 })
       }
-      return NextResponse.json(course)
+      return NextResponse.json(course, { headers: publicCacheHeaders(request) })
     }
 
     const courses = await db.course.findMany({
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
       },
     })
 
-    return NextResponse.json(courses)
+    return NextResponse.json(courses, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get courses error:', error)
     return NextResponse.json(

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 export interface VisitorPrefs {
   textSize: 'small' | 'medium' | 'large'
@@ -154,4 +155,19 @@ export function VisitorSettings() {
       </div>
     </div>
   )
+}
+
+/**
+ * Applies admin site settings that are presentational: animations and
+ * rounded corners. (Colours/hero copy stay design-token driven; the
+ * settings screen labels those as stored-only.)
+ */
+export function SiteSettingsApplier() {
+  const settings = useAppSettings()
+  useEffect(() => {
+    const root = document.documentElement
+    root.dataset.adminMotion = settings.enableAnimations === false ? 'off' : 'on'
+    root.dataset.rounded = settings.roundedCorners === false ? 'false' : 'true'
+  }, [settings.enableAnimations, settings.roundedCorners])
+  return null
 }

@@ -200,6 +200,7 @@ export function ProfileSettings() {
         {activeTab === "hero" && (
           <div className="space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Hero Section</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Stored profile copy. The landing hero is the fixed one-idea design (Backend SDE — Java / Spring Boot) and does not render typing lines.</p>
             <div><Label>Greeting</Label><Input value={settings.heroGreeting} onChange={(e) => us("heroGreeting", e.target.value)} className="mt-1" /></div>
             <div>
               <div className="flex items-center justify-between mb-2"><Label>Typing Lines</Label><Button type="button" variant="outline" size="sm" onClick={() => setTypingLines([...typingLines, ""])} className="h-7 text-xs"><Plus className="w-3 h-3 mr-1" />Add</Button></div>
@@ -234,7 +235,7 @@ export function ProfileSettings() {
             </div>
             <div className="space-y-3 pt-2">
               <FeatureRow k="enableAnimations" label="Animations" desc="Transitions and hover effects" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
-              <FeatureRow k="enableParticles" label="Particles" desc="Background particles" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
+              <FeatureRow k="enableParticles" label="Particles" desc="Stored only — no particle background in the current design" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
               <FeatureRow k="roundedCorners" label="Rounded" desc="Rounded cards and buttons" icon={<Layout className="w-4 h-4" />} settings={settings} us={us} />
             </div>
           </div>
@@ -251,8 +252,8 @@ export function ProfileSettings() {
             <FeatureRow k="enableComments" label="Comments" desc="Allow comments" icon={<MessageSquare className="w-4 h-4" />} settings={settings} us={us} />
             <FeatureRow k="enableRag" label="AI Chat" desc="RAG chatbot" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
             <FeatureRow k="enableContact" label="Contact" desc="Contact form" icon={<Globe className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="showVisitorCount" label="Visitor Counter" desc="Public visitor count" icon={<Eye className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="showGithubStats" label="GitHub Stats" desc="Contribution stats" icon={<Code2 className="w-4 h-4" />} settings={settings} us={us} />
+            <FeatureRow k="showVisitorCount" label="Visitor Counter" desc="Stored only — not shown on the public site yet" icon={<Eye className="w-4 h-4" />} settings={settings} us={us} />
+            <FeatureRow k="showGithubStats" label="GitHub Stats" desc="Stored only — not shown on the public site yet" icon={<Code2 className="w-4 h-4" />} settings={settings} us={us} />
             <div className="pt-2"><Label>Contact Email</Label><Input value={settings.contactEmail} onChange={(e) => us("contactEmail", e.target.value)} className="mt-1" /></div>
           </div>
         )}
@@ -323,6 +324,7 @@ export function ProfileSettings() {
         {activeTab === "seo" && (
           <div className="space-y-4">
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">SEO</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400">Stored only. Canonical/OG/favicon are generated from the live site origin (NEXT_PUBLIC_SITE_URL) so they can never point at a dead domain.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2"><Label>Site URL</Label><Input value={settings.siteUrl} onChange={(e) => us("siteUrl", e.target.value)} className="mt-1" /></div>
               <div className="sm:col-span-2"><Label>OG Image</Label><Input value={settings.ogImage} onChange={(e) => us("ogImage", e.target.value)} className="mt-1" /></div>

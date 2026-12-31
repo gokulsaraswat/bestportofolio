@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 function isLive(item: { published: boolean; scheduledAt: Date | null }, now: Date) {
   return item.published || (item.scheduledAt !== null && item.scheduledAt <= now)
@@ -38,7 +39,7 @@ export async function GET(request: NextRequest) {
       if (!snippet || (!isLive(snippet, now) && !isAdmin)) {
         return NextResponse.json({ error: 'Snippet not found' }, { status: 404 })
       }
-      return NextResponse.json(snippet)
+      return NextResponse.json(snippet, { headers: publicCacheHeaders(request) })
     }
 
     const where: Record<string, unknown> = {}
@@ -76,7 +77,7 @@ export async function GET(request: NextRequest) {
       take: limit && Number.isFinite(parseInt(limit)) ? Math.min(Math.max(parseInt(limit), 1), 1000) : undefined,
     })
 
-    return NextResponse.json(snippets)
+    return NextResponse.json(snippets, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get snippets error:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

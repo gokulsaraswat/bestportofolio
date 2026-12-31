@@ -3,6 +3,7 @@ import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
 import { requireRole } from '@/lib/require-admin'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 export async function GET(request: NextRequest) {
   try {
@@ -20,7 +21,7 @@ export async function GET(request: NextRequest) {
     // legitimate non-admin consumer needs the number.)
     if (await requireRole(request, 'admin')) {
       const { phone: _phone, ...publicProfile } = profile
-      return NextResponse.json(publicProfile)
+      return NextResponse.json(publicProfile, { headers: publicCacheHeaders(request) })
     }
 
     return NextResponse.json(profile)

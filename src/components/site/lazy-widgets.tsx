@@ -27,6 +27,10 @@ const VisitorSettings = dynamic(
   () => import('@/components/site/visitor-settings').then(m => m.VisitorSettings),
   { ssr: false },
 )
+const SiteSettingsApplier = dynamic(
+  () => import('@/components/site/visitor-settings').then(m => m.SiteSettingsApplier),
+  { ssr: false },
+)
 const BackToTop = dynamic(
   () => import('@/components/site/back-to-top').then(m => m.BackToTop),
   { ssr: false },
@@ -40,6 +44,7 @@ export function LazyWidgets() {
       <KeyboardShortcutsOverlay />
       <BackToTop />
       <VisitorSettings />
+      <SiteSettingsApplier />
     </>
   )
 }

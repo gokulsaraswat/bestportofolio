@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/require-admin'
 import { parseSiteSettings } from '@/lib/site-settings'
+import { publicCacheHeaders } from '@/lib/cache-headers'
 
 // ─── Mapping: settings UI keys → Profile model fields ────────────
 const PROFILE_FIELD_MAP: Record<string, string> = {
@@ -75,7 +76,7 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(result)
+    return NextResponse.json(result, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get settings error:', error)
     return NextResponse.json({}, { status: 200 })
