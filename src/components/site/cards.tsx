@@ -14,6 +14,7 @@ import { safeHref, safeMediaSrc } from '@/lib/safe-url'
 import { SaveButton } from '@/components/site/save-button'
 import { TechChip } from '@/components/site/stack-marquee'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import { projectType, projectTypeLabel } from '@/lib/project-type'
 
 interface Blog {
   id: string; title: string; slug: string; excerpt: string; coverImage: string
@@ -23,7 +24,7 @@ interface Blog {
 
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
-  website: string; repository: string; downloadLink: string; stack: string; videoUrl: string; featured: boolean; complexity?: number; createdAt: string; isSample?: boolean
+  website: string; repository: string; downloadLink: string; stack: string; videoUrl: string; featured: boolean; complexity?: number; createdAt: string; isSample?: boolean; role?: string
 }
 
 interface Course {
@@ -156,6 +157,9 @@ export function ProjectCard({ project }: { project: Project }) {
             <span className="font-mono text-xs uppercase tracking-widest text-primary/70">System</span>
           </div>
         )}
+        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white ${projectType(project.role) === 'office' ? 'bg-indigo-600/90' : 'bg-emerald-600/90'}`}>
+          {projectTypeLabel(projectType(project.role))}
+        </span>
         {project.featured && (
           <Badge className="absolute top-3 right-3">Featured</Badge>
         )}

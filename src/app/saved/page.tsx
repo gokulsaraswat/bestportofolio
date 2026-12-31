@@ -95,7 +95,7 @@ export default function SavedPage() {
   return (
     <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 px-4 py-20">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-3xl">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-primary">
             <Bookmark className="h-3.5 w-3.5" aria-hidden /> On this device

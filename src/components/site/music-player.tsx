@@ -186,11 +186,11 @@ export function MusicPlayer() {
   const expandSeconds = visitorExpandSeconds || adminExpandSeconds
   const expandSecondsRef = useRef(expandSeconds)
   expandSecondsRef.current = expandSeconds
-  const scheduleCollapse = useCallback(() => {
+  const scheduleCollapse = useCallback((seconds?: number) => {
     if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
-    collapseTimerRef.current = setTimeout(() => setExpanded(false), expandSecondsRef.current * 1000)
+    collapseTimerRef.current = setTimeout(() => setExpanded(false), (seconds ?? expandSecondsRef.current) * 1000)
   }, [])
-  const showExpanded = useCallback(() => { setExpanded(true); scheduleCollapse() }, [scheduleCollapse])
+  const showExpanded = useCallback((seconds?: number) => { setExpanded(true); scheduleCollapse(seconds) }, [scheduleCollapse])
   const collapse = useCallback(() => {
     if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
     setExpanded(false)
@@ -392,7 +392,8 @@ export function MusicPlayer() {
     if (arrivalDoneRef.current || settings.loading || !enabled || visitorHidden || !track) return
     if (pathname !== '/') return
     arrivalDoneRef.current = true
-    showExpanded()
+    // Ft: preview animates in for ~2.5s only, then just play/pause.
+    showExpanded(2.5)
     if (!dataSaver) play()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.loading, enabled, visitorHidden, track, pathname, dataSaver])
@@ -562,7 +563,7 @@ export function MusicPlayer() {
           animate={{ opacity: 1, x: 0, width: 'min(20rem, calc(100vw - 2rem))' }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16, width: '10rem' }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="glass max-h-[calc(100dvh-10rem)] overflow-y-auto overflow-x-hidden rounded-2xl border p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
+          className="glass max-h-[calc(100dvh-10rem)] overflow-y-auto overflow-x-hidden rounded-3xl p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
           role="region"
           aria-label="Music player"
         >
@@ -689,7 +690,20 @@ export function MusicPlayer() {
       )}
       </AnimatePresence>
 
-      <div className="glass flex max-w-[calc(100vw-11rem)] items-center gap-0.5 rounded-full border py-1 pl-1 pr-1 shadow-lg sm:max-w-xs">
+      {!expanded ? (
+        <motion.button type="button" onClick={togglePlay}
+          aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+          aria-pressed={playing}
+          animate={reduceMotion ? undefined : { scale: [1, 1.06, 1] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+          className="relative grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+          {playing && !reduceMotion && (
+            <span className="eq-bars" aria-hidden="true"><i /><i /><i /></span>
+          )}
+        </motion.button>
+      ) : (
+      <div className="glass flex max-w-[calc(100vw-11rem)] items-center gap-0.5 rounded-full py-1 pl-1 pr-1 shadow-lg sm:max-w-xs">
         <button
           type="button"
           onClick={togglePlay}
@@ -730,6 +744,7 @@ export function MusicPlayer() {
           <ListMusic className="h-4 w-4" />
         </button>
       </div>
+      )}
     </motion.div>
   )
 }

@@ -52,7 +52,7 @@ export default function CoursesPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-6xl">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-5">
             <h1 className="text-3xl font-bold sm:text-4xl">Courses</h1>

@@ -8,6 +8,7 @@ import { FilterBar, FilterSearch, FilterSelect, MultiFilter, FilterMeta, Paginat
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { paginate } from '@/lib/pagination'
 import { mergeSample, SAMPLE_PROJECTS } from '@/lib/sample-content'
+import { projectType } from '@/lib/project-type'
 
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
@@ -25,6 +26,7 @@ export default function ProjectsPage() {
   const [search, setSearch] = useState('')
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
   const [featuredOnly, setFeaturedOnly] = useState('')
+  const [kind, setKind] = useState('')
   const [page, setPage, resetPage] = usePageParam()
 
   useEffect(() => {
@@ -58,6 +60,7 @@ export default function ProjectsPage() {
   const filtered = allProjects.filter(p => {
     const matchSearch = !search || p.title.toLowerCase().includes(search.toLowerCase()) || p.shortDesc.toLowerCase().includes(search.toLowerCase())
     const matchFeatured = featuredOnly !== 'featured' || p.featured
+    const matchKind = !kind || projectType(p.role) === kind
     const matchSkills = selectedSkills.length === 0 || (() => {
       try {
         const parsed: unknown = JSON.parse(p.stack || '[]')
@@ -65,24 +68,24 @@ export default function ProjectsPage() {
         return selectedSkills.every(sel => stack.some(s => s.toLowerCase().includes(sel.toLowerCase())))
       } catch { return false }
     })()
-    return matchSearch && matchFeatured && matchSkills
+    return matchSearch && matchFeatured && matchKind && matchSkills
   })
 
   const pageSize = typeof settings.listPageSize === 'number' ? settings.listPageSize : 9
   const paged = settings.enablePagination === false
     ? { items: filtered, page: 1, totalPages: 1 }
     : paginate(filtered, page, pageSize)
-  const hasFilters = !!(search || selectedSkills.length > 0 || featuredOnly)
-  const clearFilters = () => { setSearch(''); setSelectedSkills([]); setFeaturedOnly(''); resetPage() }
+  const hasFilters = !!(search || selectedSkills.length > 0 || featuredOnly || kind)
+  const clearFilters = () => { setSearch(''); setSelectedSkills([]); setFeaturedOnly(''); setKind(''); resetPage() }
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-6xl">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-5">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-2 flex flex-wrap items-baseline gap-x-3">
             <h1 className="text-3xl font-bold sm:text-4xl">Projects</h1>
-            <p className="mt-1 text-muted-foreground">A curated selection of my work — quality over quantity</p>
+            <p className="text-sm text-muted-foreground">A curated selection of my work — quality over quantity</p>
           </motion.div>
 
           {settings.showListFilters !== false && (
@@ -90,8 +93,14 @@ export default function ProjectsPage() {
               <FilterSearch
                 value={search}
                 onChange={(v) => { setSearch(v); resetPage() }}
-                placeholder="Search projects..."
+                placeholder="Search"
                 label="Search projects"
+              />
+              <FilterSelect
+                label="Personal or office"
+                value={kind}
+                onChange={(v) => { setKind(v); resetPage() }}
+                options={[{ value: '', label: 'Personal + Office' }, { value: 'personal', label: 'Personal' }, { value: 'office', label: 'Office' }]}
               />
               <FilterSelect
                 label="Filter by featured"
@@ -118,7 +127,7 @@ export default function ProjectsPage() {
             </div>
           ) : paged.items.length > 0 ? (
             <>
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {paged.items.map((project, i) => (
                   <motion.div key={project.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>
                     <ProjectCard project={project} />

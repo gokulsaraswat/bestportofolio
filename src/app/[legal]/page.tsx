@@ -30,7 +30,7 @@ export default async function SharedFooterPage({ params }: Props) {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-3xl">
           <LegalPage slug={page.slug} siteName="Gokul Saraswat" contactEmail="gokulsaraswat07@gmail.com" />
         </div>

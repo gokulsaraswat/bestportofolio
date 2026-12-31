@@ -233,7 +233,7 @@ export default function CourseDetailPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Navbar />
-        <main id="main-content" className="flex-1 py-20 px-4">
+        <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
           <div className="mx-auto max-w-6xl space-y-4">
             <div className="h-8 w-2/3 rounded bg-muted animate-pulse" />
             <div className="h-4 w-1/3 rounded bg-muted animate-pulse" />
@@ -247,7 +247,7 @@ export default function CourseDetailPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Navbar />
-        <main id="main-content" className="flex-1 py-20 px-4 text-center">
+        <main id="main-content" className="flex-1 px-4 pb-10 pt-20 text-center">
           {loadError ? (
             <div role="alert">
               <p className="text-muted-foreground">Couldn&apos;t load this course. Check your connection and try again.</p>

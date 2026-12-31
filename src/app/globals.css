@@ -479,3 +479,9 @@ html[data-colour-mode='blue'] { --primary: #3b82f6; --ring: #3b82f6; }
 html[data-colour-mode='purple'] { --primary: #a855f7; --ring: #a855f7; }
 html[data-colour-mode='rose'] { --primary: #f43f5e; --ring: #f43f5e; }
 html[data-colour-mode='amber'] { --primary: #f59e0b; --ring: #f59e0b; }
+
+/* Music orb equalizer (playing, collapsed) */
+.eq-bars { position: absolute; right: -2px; bottom: -2px; display: flex; gap: 1.5px; align-items: flex-end; height: 12px; }
+.eq-bars i { width: 3px; border-radius: 2px; background: var(--primary); animation: eq-bounce 0.7s ease-in-out infinite alternate; }
+.eq-bars i:nth-child(2) { animation-delay: 0.18s; } .eq-bars i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes eq-bounce { from { height: 4px; } to { height: 12px; } }

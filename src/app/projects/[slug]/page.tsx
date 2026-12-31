@@ -344,7 +344,7 @@ export default function ProjectDetailPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Navbar />
-        <main id="main-content" className="flex-1 py-20 px-4">
+        <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
           <div className="mx-auto max-w-4xl space-y-4">
             <div className="h-8 w-2/3 rounded bg-muted animate-pulse" />
             <div className="h-64 w-full rounded-xl bg-muted animate-pulse mt-6" />
@@ -358,7 +358,7 @@ export default function ProjectDetailPage() {
     return (
       <div className="min-h-screen flex flex-col">
         <Navbar />
-        <main id="main-content" className="flex-1 py-20 px-4 text-center">
+        <main id="main-content" className="flex-1 px-4 pb-10 pt-20 text-center">
           {loadError ? (
             <div role="alert">
               <p className="text-muted-foreground">Couldn&apos;t load this project. Check your connection and try again.</p>
@@ -401,7 +401,7 @@ export default function ProjectDetailPage() {
     <div className="min-h-screen flex flex-col">
       <ReadingProgress />
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_200px] lg:gap-8">
         <motion.div
           ref={contentRef}
@@ -421,14 +421,17 @@ export default function ProjectDetailPage() {
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{project.title}</h1>
             {project.isSample && <p className="mt-2"><SampleBadge /></p>}
             {project.shortDesc && <p className="mt-2 text-lg text-muted-foreground">{project.shortDesc}</p>}
-            {project.role && (
-              <p className="mt-1 text-sm text-primary font-medium">Role: {project.role}</p>
-            )}
+            <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white ${/\boffice\b|\bwork\b|\bcompany\b/i.test(project.role || '') ? 'bg-indigo-600' : 'bg-emerald-600'}`}>
+                {/\boffice\b|\bwork\b|\bcompany\b/i.test(project.role || '') ? 'Office' : 'Personal'}
+              </span>
+              {project.role && <span className="font-medium text-primary">{project.role}</span>}
+            </p>
             <div className="mt-2"><ViewCounter id={`project:${project.slug}`} label="views" /></div>
             <RecentViewTracker kind="project" slug={project.slug} title={project.title} note={project.shortDesc} />
-            <div className="flex flex-wrap gap-2 mt-4">
+            <div className="filter-row mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Tech stack">
               {stack.map(s => (
-                <Badge key={s} variant="secondary" className="text-xs">{s}</Badge>
+                <span key={s} className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary">{s}</span>
               ))}
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
@@ -444,31 +447,26 @@ export default function ProjectDetailPage() {
             </div>
           </motion.div>
 
-          {/* Banner / Screenshots */}
-          {allImages.length > 0 && (
-            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 }} className="mb-8">
-              <ImageGallery images={allImages} alt={project.title} />
-            </motion.div>
-          )}
-
-          {/* Video */}
-          {safeMediaSrc(project.videoUrl) && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2 }}
-              className="mb-8"
-            >
-              <div className="aspect-video rounded-xl overflow-hidden bg-black">
-                <video
-                  src={safeMediaSrc(project.videoUrl)!}
-                  controls
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  className="h-full w-full object-contain"
-                />
+          {/* Media — swipeable rail: video first, then photos/GIFs
+              (admin banner + screenshots, replaceable in admin) */}
+          {(safeMediaSrc(project.videoUrl) || allImages.length > 0) && (
+            <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.15 }} className="mb-6">
+              <div className="filter-row -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2" role="region" aria-label="Project media, swipe">
+                {safeMediaSrc(project.videoUrl) && (
+                  <div className="aspect-video w-[92%] shrink-0 snap-center overflow-hidden rounded-3xl bg-black sm:w-[80%]">
+                    <video src={safeMediaSrc(project.videoUrl)!} controls autoPlay muted loop playsInline className="h-full w-full object-contain" />
+                  </div>
+                )}
+                {allImages.map((src, i) => (
+                  <div key={src + i} className="aspect-video w-[92%] shrink-0 snap-center overflow-hidden rounded-3xl bg-muted sm:w-[80%]">
+                    {/\.(mp4|webm|mov)(\?|$)/i.test(src) ? (
+                      <video src={src} autoPlay muted loop playsInline className="h-full w-full object-cover" aria-label={`${project.title} clip ${i + 1}`} />
+                    ) : (
+                      // eslint-disable-next-line @next/next/no-img-element -- admin screenshot/GIF
+                      <img src={src} alt={`${project.title} ${i + 1}`} loading="lazy" decoding="async" className="ken-burns h-full w-full object-cover" />
+                    )}
+                  </div>
+                ))}
               </div>
             </motion.div>
           )}
