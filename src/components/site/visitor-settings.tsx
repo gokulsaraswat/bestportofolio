@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Contrast, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
+import { Bookmark, Contrast, Headphones, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
@@ -20,6 +20,8 @@ export interface VisitorPrefs {
   reduceMotion: boolean
   hideMusic: boolean
   hideChat: boolean
+  hideSaved: boolean
+  hideListen: boolean
   highContrast: boolean
 }
 
@@ -28,7 +30,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, highContrast: false }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, highContrast: false }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -41,6 +43,8 @@ export function loadPrefs(): VisitorPrefs {
       reduceMotion: raw.reduceMotion === true,
       hideMusic: raw.hideMusic === true,
       hideChat: raw.hideChat === true,
+      hideSaved: raw.hideSaved === true,
+      hideListen: raw.hideListen === true,
       highContrast: raw.highContrast === true,
     }
   } catch {
@@ -225,6 +229,24 @@ export function VisitorSettings() {
             {prefs.hideChat ? 'Hidden' : 'Shown'}
           </button>
         </div>
+
+        {appSettings.enableReadingList !== false && (
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Bookmark className="h-4 w-4 text-primary" aria-hidden />{typeof appSettings.readingListTitle === 'string' && appSettings.readingListTitle.trim() ? appSettings.readingListTitle.slice(0, 40) : 'Saved for later'}</span>
+          <button type="button" role="switch" aria-label="Saved for later" aria-checked={!prefs.hideSaved} className={chip(!prefs.hideSaved)} onClick={() => update({ ...prefs, hideSaved: !prefs.hideSaved })}>
+            {prefs.hideSaved ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+        )}
+
+        {appSettings.enableListen !== false && (
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Headphones className="h-4 w-4 text-primary" aria-hidden />Listen to posts</span>
+          <button type="button" role="switch" aria-label="Listen to posts" aria-checked={!prefs.hideListen} className={chip(!prefs.hideListen)} onClick={() => update({ ...prefs, hideListen: !prefs.hideListen })}>
+            {prefs.hideListen ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+        )}
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><Contrast className="h-4 w-4 text-primary" aria-hidden />High contrast</span>

@@ -22,6 +22,8 @@ import { ShareButtons } from '@/components/site/share-buttons'
 import { RelatedContent } from "@/components/site/related-content"
 import { estimateReadingTime } from "@/lib/reading-time"
 import { ViewCounter } from "@/components/site/view-counter"
+import { ListenButton } from '@/components/site/listen-button'
+import { SaveButton } from '@/components/site/save-button'
 
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -241,6 +243,10 @@ export default function BlogDetailPage() {
             {blog.excerpt && (
               <p className="mt-3 text-lg text-muted-foreground">{blog.excerpt}</p>
             )}
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-y border-border/60 py-3">
+              <ListenButton title={blog.title} content={blog.content || blog.excerpt} />
+              <SaveButton kind="blog" slug={blog.slug} title={blog.title} note={blog.excerpt} variant="inline" />
+            </div>
             {blog.tags && (
               <div className="flex flex-wrap gap-1.5 mt-4">
                 {blog.tags.split(',').filter(Boolean).map(tag => (

@@ -80,6 +80,14 @@ showShareButtons, showRelatedContent, showToc, showBreadcrumbs,
 showReadingProgress, showViewCounter — gated inside each shared
 component. enableAutoEmbeds: embed players vs plain links
 (`embed-renderer`).
+enableReadingList + readingListTitle + readingListMax: save-for-later
+bookmarks on blog/project/course cards + blog header, `/saved` page and
+footer link (per-device localStorage only, `src/lib/reading-list.ts`);
+off hides buttons/link and shows a turned-off note on `/saved`.
+enableListen + listenLabel + listenDefaultRate: on-device
+text-to-speech on blog posts (`src/lib/listen-text.ts`, speed chips
+0.9/1/1.15/1.3×); off hides the button. Visitors can hide either
+per-device in display settings (`hideSaved`/`hideListen`).
 
 ## SEO
 siteUrl (https canonical origin; else live origin), ogImage, favicon,

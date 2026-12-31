@@ -95,7 +95,16 @@ export function Footer() {
       }
     } catch { githubStats = null }
   }
-  const visibleColumns = columns
+  const readingListTitle =
+    typeof settings.readingListTitle === 'string' && settings.readingListTitle.trim()
+      ? settings.readingListTitle.trim().slice(0, 40)
+      : 'Saved for later'
+  const columnsWithSaved: FooterColumn[] = columns.map((column) =>
+    column.title === 'Learn' && settings.enableReadingList !== false
+      ? { ...column, links: [...column.links, { label: readingListTitle, href: '/saved' }] }
+      : column,
+  )
+  const visibleColumns = columnsWithSaved
     .map((column) => ({
       ...column,
       links: column.links.filter((link) => {

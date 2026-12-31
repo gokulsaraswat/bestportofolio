@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { format } from 'date-fns'
 import { safeHref, safeMediaSrc } from '@/lib/safe-url'
+import { SaveButton } from '@/components/site/save-button'
 
 interface Blog {
   id: string; title: string; slug: string; excerpt: string; coverImage: string
@@ -38,7 +39,9 @@ function TypeIcon({ type }: { type: string }) {
 
 export function BlogCard({ blog }: { blog: Blog }) {
   return (
-    <Link href={`/blog/${encodeURIComponent(blog.slug)}`} className="block group">
+    <div className="relative h-full">
+    <SaveButton kind="blog" slug={blog.slug} title={blog.title} note={blog.excerpt} />
+    <Link href={`/blog/${encodeURIComponent(blog.slug)}`} className="block h-full group">
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(blog.coverImage) ? (
         <div className="aspect-video overflow-hidden bg-muted">
@@ -75,6 +78,7 @@ export function BlogCard({ blog }: { blog: Blog }) {
       </CardContent>
     </Card>
     </Link>
+    </div>
   )
 }
 
@@ -95,7 +99,8 @@ export function ProjectCard({ project }: { project: Project }) {
   }
 
   return (
-    <div onClick={handleCardClick} className="block group cursor-pointer">
+    <div onClick={handleCardClick} className="relative block h-full group cursor-pointer">
+    <SaveButton kind="project" slug={project.slug} title={project.title} note={project.shortDesc} />
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
         {safeMediaSrc(project.banner) ? (
@@ -180,7 +185,9 @@ export function ProjectCard({ project }: { project: Project }) {
 
 export function CourseCard({ course }: { course: Course }) {
   return (
-    <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="block group">
+    <div className="relative h-full">
+    <SaveButton kind="course" slug={course.slug} title={course.title} note={course.description} />
+    <Link href={`/courses/${encodeURIComponent(course.slug)}`} className="block h-full group">
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(course.banner) ? (
         <div className="aspect-video overflow-hidden bg-muted">
@@ -197,6 +204,7 @@ export function CourseCard({ course }: { course: Course }) {
       </CardContent>
     </Card>
     </Link>
+    </div>
   )
 }
 

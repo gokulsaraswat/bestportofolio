@@ -149,6 +149,18 @@ export const SITE_SETTINGS = {
   showReadingProgress: b(true),
   showViewCounter: b(true),
   enableAutoEmbeds: b(true),
+  // Reading list: per-device save-for-later (src/lib/reading-list.ts).
+  // Off hides every Save button, the footer link and /saved content;
+  // title/max are admin-editable, visitors can also hide it per-device.
+  enableReadingList: b(true),
+  readingListTitle: s('Saved for later'),
+  readingListMax: n(50, 5, 200),
+  // Listen: text-to-speech on blog posts (src/lib/listen-text.ts).
+  // Off hides the button; label + default speed are admin-editable,
+  // visitors can also hide it per-device and change speed while playing.
+  enableListen: b(true),
+  listenLabel: s('Listen'),
+  listenDefaultRate: n(1, 0.5, 2),
 
   // ── Stats ────────────────────────────────────────────────────────
   showVisitorCount: b(false),

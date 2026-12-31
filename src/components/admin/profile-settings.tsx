@@ -566,6 +566,17 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="showBreadcrumbs" label="Breadcrumbs" />
             <Toggle ctx={ctx} k="showReadingProgress" label="Reading progress bar" />
             <Toggle ctx={ctx} k="showViewCounter" label="View counter" />
+            <Heading>Reading list &amp; listen</Heading>
+            <Toggle ctx={ctx} k="enableReadingList" label="Save for later" desc="Bookmark posts/projects/courses on the visitor's device (/saved)" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="readingListTitle" label="Reading List Title" />
+              <Num ctx={ctx} k="readingListMax" label="Max Saved Items (per device)" min={5} max={200} />
+            </div>
+            <Toggle ctx={ctx} k="enableListen" label="Listen to posts" desc="On-device text-to-speech on blog posts" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="listenLabel" label="Listen Button Label" />
+              <Num ctx={ctx} k="listenDefaultRate" label="Default Listen Speed (0.5-2)" min={0.5} max={2} step={0.05} />
+            </div>
           </div>
         )}
 

@@ -23,6 +23,8 @@ import {
   ScrollText,
   Lightbulb,
   MessageSquare,
+  Search,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -127,8 +129,12 @@ function SidebarContent({
   onLogout: () => void
   items: NavItem[]
 }) {
+  const [filter, setFilter] = useState('')
+  const visibleItems = items.filter((item) =>
+    item.label.toLowerCase().includes(filter.trim().toLowerCase()),
+  )
   return (
-    <div className="flex h-full flex-col bg-card text-card-foreground">
+    <div className="glass flex h-full flex-col text-card-foreground">
       <div className="flex items-center gap-3 px-4 py-5">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
           <ShieldCheck className="h-5 w-5 text-primary-foreground" />
@@ -141,9 +147,37 @@ function SidebarContent({
 
       <Separator />
 
+      <div className="px-3 pt-3">
+        <label className="relative block">
+          <span className="sr-only">Filter admin sections</span>
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <input
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Find a section"
+            className="min-h-11 w-full rounded-full border border-border bg-background/60 pl-9 pr-11 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/60"
+          />
+          {filter && (
+            <button
+              type="button"
+              aria-label="Clear section filter"
+              onClick={() => setFilter('')}
+              className="absolute right-1 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          )}
+        </label>
+      </div>
       <ScrollArea className="flex-1 px-3 py-3">
-        <nav className="flex flex-col gap-1">
-          {items.map((item) => {
+        <nav aria-label="Admin sections" className="flex flex-col gap-0.5">
+          {visibleItems.length === 0 && (
+            <p role="status" className="px-3 py-4 text-sm text-muted-foreground">
+              No section matches “{filter}”.
+            </p>
+          )}
+          {visibleItems.map((item) => {
             const isActive = activeSection === item.id
             return (
               <TooltipProvider key={item.id} delayDuration={0}>
@@ -151,7 +185,8 @@ function SidebarContent({
                   <TooltipTrigger asChild>
                     <button
                       onClick={() => onNavigate(item.id)}
-                      className={`flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors ${
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`flex min-h-11 w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors ${
                         isActive
                           ? 'bg-primary text-primary-foreground'
                           : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
