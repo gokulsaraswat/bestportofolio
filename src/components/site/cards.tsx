@@ -155,7 +155,7 @@ export function ProjectCard({ project }: { project: Project }) {
   const stack: string[] = (() => {
     try {
       const parsed = project.stack ? JSON.parse(project.stack) : []
-      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+      return Array.isArray(parsed) ? [...new Set(parsed.filter((v): v is string => typeof v === 'string'))] : []
     } catch { return [] }
   })()
 
@@ -194,8 +194,9 @@ export function ProjectCard({ project }: { project: Project }) {
         <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white ${projectType(project.role) === 'office' ? 'bg-indigo-600/90' : 'bg-emerald-600/90'}`}>
           {projectTypeLabel(projectType(project.role))}
         </span>
+        {/* right-16: clear of the 44px save-for-later overlay at right-3 */}
         {project.featured && (
-          <Badge className="absolute top-3 right-3">Featured</Badge>
+          <Badge className="absolute top-3 right-16">Featured</Badge>
         )}
         {previewSrc && !preview && (
           <button type="button" aria-label={`Play ${project.title} preview (or press and hold the photo)`}

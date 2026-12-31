@@ -547,16 +547,22 @@ html[data-colour-mode='indigo'] { --chart-1: #6366f1; --sidebar-primary: #6366f1
 .admin-shell [data-slot='button'] { height: 2.25rem; padding-inline: 0.625rem; font-size: 13px; border-radius: 0.625rem; }
 .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
 .admin-shell select { min-height: 2.5rem; font-size: 14px; }
+.admin-shell textarea { font-size: 14px; }
 @media (min-width: 1024px) {
   .admin-shell [data-slot='button'] { height: 2rem; }
   .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
   .admin-shell select { min-height: 2.25rem; font-size: 13px; }
+  .admin-shell textarea { font-size: 13px; }
 }
 @media (pointer: coarse) {
   /* Override the global 44px inflation inside admin only (Ft: too big). */
   .admin-shell button:not([role='switch']):not([role='checkbox']):not([role='radio']):not([role='slider']),
   .admin-shell [role='button'] { min-height: 2.5rem; min-width: 2.5rem; }
   .admin-shell select { min-height: 2.5rem; }
+  /* iPad/tablet Safari zooms on focus under 16px (phone rule above
+     only covers <=767px); coarse-pointer admin fields stay 16px. */
+  .admin-shell input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
+  .admin-shell select, .admin-shell textarea { font-size: 16px; }
 }
 .admin-shell h1 { font-size: 1.125rem; line-height: 1.3; }
 .admin-shell h2 { font-size: 1rem; line-height: 1.35; }

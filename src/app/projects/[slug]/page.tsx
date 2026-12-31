@@ -382,7 +382,7 @@ export default function ProjectDetailPage() {
       return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
     } catch { return [] }
   }
-  const stack = parseStringList(project.stack)
+  const stack = [...new Set(parseStringList(project.stack))]
   const screenshots = parseStringList(project.screenshots)
   const allImages = [project.banner, ...screenshots].map((u) => safeMediaSrc(u)).filter(Boolean) as string[]
   const diagrams = parseArchitectureDiagrams(project.architectureDiagrams)
@@ -452,7 +452,10 @@ export default function ProjectDetailPage() {
               {safeHref(project.website) && (
                 <Button size="sm" asChild><a href={safeHref(project.website)!} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Live</a></Button>
               )}
-              {safeHref(project.downloadLink) && (
+              {/* Hide a Demo link that points at this very page (built-in
+                  GATE entry): on the card it opens the detail, here it
+                  was a dead self-link. */}
+              {safeHref(project.downloadLink) && safeHref(project.downloadLink) !== `/projects/${project.slug}` && (
                 <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} {...(project.downloadLink.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })} className="gap-1.5"><Download className="h-3.5 w-3.5" />{project.downloadLink.startsWith('/') ? 'Demo' : 'Download'}</a></Button>
               )}
               {safeHref(project.repository) && (
@@ -487,11 +490,23 @@ export default function ProjectDetailPage() {
 
           {/* Tabs */}
           <div className="filter-row mb-8 flex gap-1 overflow-x-auto border-b" role="tablist" aria-label="Project sections">
-            {tabs.map(tab => (
+            {tabs.map((tab, tabIndex) => (
               <button
                 key={tab.id}
+                id={`project-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => {
+                  const last = tabs.length - 1
+                  const next = e.key === 'ArrowRight' ? (tabIndex + 1) % tabs.length
+                    : e.key === 'ArrowLeft' ? (tabIndex + last) % tabs.length
+                    : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1
+                  if (next < 0) return
+                  e.preventDefault()
+                  setActiveTab(tabs[next].id)
+                  document.getElementById(`project-tab-${tabs[next].id}`)?.focus()
+                }}
                 role="tab" aria-selected={activeTab === tab.id}
+                aria-controls="project-tabpanel" tabIndex={activeTab === tab.id ? 0 : -1}
                 className={`min-h-11 shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === tab.id
                     ? 'border-primary text-foreground'
@@ -504,7 +519,7 @@ export default function ProjectDetailPage() {
           </div>
 
           {/* Tab Content */}
-          <div className="space-y-6 pb-8">
+          <div className="space-y-6 pb-8" role="tabpanel" id="project-tabpanel" aria-labelledby={`project-tab-${activeTab}`}>
             {activeTab === 'overview' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
                 <div className="prose prose-neutral dark:prose-invert max-w-none">
@@ -534,7 +549,7 @@ export default function ProjectDetailPage() {
                 {!hasTechnical ? (
                   <div className="border-y border-dashed border-border px-4 py-10 text-center">
                     <Code2 className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground">No technical details added yet. The admin can add architecture diagrams, CI/CD configs, DB schemas, and more.</p>
+                    <p className="text-sm text-muted-foreground">No technical details added yet — architecture diagrams, CI/CD configs and DB schemas will appear here.</p>
                   </div>
                 ) : (
                   <>

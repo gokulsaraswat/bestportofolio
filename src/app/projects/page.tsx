@@ -147,7 +147,7 @@ export default function ProjectsPage() {
             </>
           ) : (
             <div className="border-y border-dashed border-border px-4 py-12 text-center">
-              <p className="text-muted-foreground">{hasFilters ? str('projectsNoMatchText', 'No projects match your filters.') : str('projectsEmptyText', 'No projects yet. Add them from the admin panel!')}</p>
+              <p className="text-muted-foreground">{hasFilters ? str('projectsNoMatchText', 'No projects match your filters.') : str('projectsEmptyText', 'No projects yet — check back soon.')}</p>
               {hasFilters && (
                 <button onClick={clearFilters} className="mt-2 inline-flex min-h-11 items-center text-sm text-primary hover:underline">{str('clearFiltersLabel', 'Clear all filters')}</button>
               )}

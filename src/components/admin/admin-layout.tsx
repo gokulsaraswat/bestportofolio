@@ -177,7 +177,7 @@ function SidebarContent({
           </div>
         )}
         {onClose && (
-          <button type="button" aria-label="Close section search" onClick={onClose}
+          <button type="button" aria-label="Close menu" onClick={onClose}
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent">
             <X className="h-4 w-4" aria-hidden />
           </button>
@@ -303,7 +303,8 @@ const pageTransition: Transition = { type: 'tween', ease: 'easeInOut', duration:
 /** Public page that best previews each admin section. */
 const SECTION_PREVIEW: Partial<Record<Section, string>> = {
   blogs: '/blog', 'blog-ideas': '/blog', projects: '/projects', courses: '/courses',
-  snippets: '/snippets', settings: '/', dashboard: '/',
+  snippets: '/snippets', settings: '/', dashboard: '/', messages: '/contact',
+  comments: '/blog', todos: '/saved',
 }
 const BOTTOM_NAV: Section[] = ['dashboard', 'blogs', 'projects', 'messages']
 
@@ -311,6 +312,11 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
   const [activeSection, setActiveSection] = useState<Section>('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const previewBtnRef = React.useRef<HTMLButtonElement>(null)
+  const closePreview = useCallback(() => {
+    setPreviewOpen(false)
+    requestAnimationFrame(() => previewBtnRef.current?.focus())
+  }, [])
 
   const filteredNavItems = navItems.filter(item => hasPermission(role, item.id, permissions as AdminSection[] | undefined))
   const canAccess = useCallback(
@@ -346,10 +352,10 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
 
   React.useEffect(() => {
     if (!previewOpen) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closePreview() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [previewOpen])
+  }, [previewOpen, closePreview])
 
   const sectionTitle = filteredNavItems.find((item) => item.id === activeSection)?.label ?? 'Dashboard'
   const bottomItems = BOTTOM_NAV
@@ -382,18 +388,19 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
                   <Menu className="h-5 w-5" aria-hidden />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[min(17rem,85vw)] p-0"
+              <SheetContent side="left" showClose={false} className="w-[min(17rem,85vw)] p-0"
                 onOpenAutoFocus={(e) => e.preventDefault()}>
                 <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
                 <SidebarContent activeSection={activeSection} onNavigate={handleNavigate}
-                  onLogout={onLogout} items={filteredNavItems} />
+                  onLogout={onLogout} items={filteredNavItems}
+                  onClose={() => setMobileOpen(false)} />
               </SheetContent>
             </Sheet>
             <h1 className="min-w-0 truncate text-[15px] font-semibold tracking-tight">{sectionTitle}</h1>
             {role !== 'owner' && role !== 'admin' && (
               <Badge variant="secondary" className="shrink-0 text-[11px]">{roleLabel(role)}</Badge>
             )}
-            <button type="button" onClick={() => setPreviewOpen(true)}
+            <button type="button" ref={previewBtnRef} onClick={() => setPreviewOpen(true)}
               className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Preview site">
               <Eye className="h-4 w-4" aria-hidden /><span className="max-sm:sr-only">Preview</span>
@@ -437,7 +444,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
 
       {previewOpen && (
         <div className="fixed inset-0 z-[70] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Site preview">
-          <SitePreview initialPath={SECTION_PREVIEW[activeSection] ?? '/'} onClose={() => setPreviewOpen(false)} />
+          <SitePreview initialPath={SECTION_PREVIEW[activeSection] ?? '/'} onClose={closePreview} autoFocusClose />
         </div>
       )}
     </div>

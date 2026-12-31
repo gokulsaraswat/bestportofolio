@@ -529,8 +529,17 @@ export default function Home() {
                 { id: 'gmobilize', show: appSettings.showGmobilize !== false, name: str('gmobilizeName', 'G Mobilize'), sub: str('gmobilizeDesc', 'Every app, one thumb away'), logo: safeMediaSrc(str('gmobilizeLogoUrl', '')), mark: 'GM', hue: 'from-sky-400 to-indigo-600', href: url('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), video: safeVideoSrc(str('gmobilizeVideoUrl', '')) },
               ]).filter(a => a.show).sort((a, b) => { const o = String(appSettings.appsOrder ?? '').split(',').map(s => s.trim()); const ia = o.indexOf(a.id); const ib = o.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) }).map(app => (
                 <div key={app.id} className={`${railItem} group`}>
-                  <button type="button" aria-label={`Play ${app.name} preview`}
-                    onClick={() => setPlayingApp(playingApp === app.id ? '' : app.id)}
+                  <button type="button" aria-label={app.video ? `${playingApp === app.id ? 'Pause' : 'Play'} ${app.name} preview` : `Open ${app.name}`}
+                    onClick={() => {
+                      // No preview video: tile opens the app (a fake
+                      // play/pause glyph that played nothing was a lie).
+                      if (!app.video) {
+                        if (app.href.startsWith('/')) window.location.assign(app.href)
+                        else window.open(app.href, '_blank', 'noopener,noreferrer')
+                        return
+                      }
+                      setPlayingApp(playingApp === app.id ? '' : app.id)
+                    }}
                     className="relative block aspect-video w-full overflow-hidden rounded-3xl text-left">
                     {playingApp === app.id && app.video ? (
                       <video src={app.video} autoPlay muted loop playsInline className="h-full w-full object-cover" />
@@ -543,7 +552,7 @@ export default function Home() {
                           <span className="px-2 text-center text-5xl font-black sm:text-6xl text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
                         )}
                         <span className="absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
-                          {playingApp === app.id ? '❚❚' : '▶'}
+                          {app.video ? (playingApp === app.id ? '❚❚' : '▶') : <ArrowUpRight className="h-5 w-5" aria-hidden="true" />}
                         </span>
                       </span>
                     )}

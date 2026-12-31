@@ -538,7 +538,7 @@ export function ChatWidget() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 flex min-h-11 max-w-[calc(100vw-2.5rem)] items-center bg-transparent px-1 text-[13px] text-primary [text-shadow:0_1px_10px_var(--background),0_0_2px_var(--background)] md:bottom-[4.75rem] md:right-7"
+            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 flex min-h-11 justify-end max-w-[calc(100vw-2.5rem)] items-center bg-transparent px-1 text-[13px] text-primary [text-shadow:0_1px_10px_var(--background),0_0_2px_var(--background)] md:bottom-[4.75rem] md:right-7"
             aria-label="Ask about my work — open chat"
           >
             <motion.span
@@ -610,6 +610,9 @@ export function ChatWidget() {
                 aria-pressed={speakReplies}
                 onClick={() => {
                   const next = !speakReplies
+                  // Enabling must not read the welcome/last reply aloud;
+                  // only replies that arrive after the toggle speak.
+                  if (next) spokenRef.current = messages.length
                   setSpeakReplies(next)
                   try { localStorage.setItem('chat-speak-replies', next ? '1' : '0') } catch { /* noop */ }
                   if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel()
@@ -664,7 +667,7 @@ export function ChatWidget() {
                         <span className="mt-2 block">
                           <button type="button" aria-expanded={openSources.has(i)}
                             onClick={() => setOpenSources((prev) => { const next = new Set(prev); if (next.has(i)) next.delete(i); else next.add(i); return next })}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary">
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary">
                             Sources · {msg.sources.length} {openSources.has(i) ? '▴' : '▾'}
                           </button>
                           {openSources.has(i) && msg.sources.map((source, sourceIndex) => (
@@ -736,7 +739,7 @@ export function ChatWidget() {
                   }
                   maxLength={4000}
                   aria-label="Ask a question about Gokul"
-                  className="flex-1 h-11 text-sm rounded-full px-4"
+                  className="flex-1 h-11 text-base lg:text-sm rounded-full px-4"
                 />
 
                 {/* Mic button — only when SpeechRecognition is supported */}

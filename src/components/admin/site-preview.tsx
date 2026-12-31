@@ -21,14 +21,20 @@ const PATHS = [
  * filters again to public registry keys.
  */
 export function SitePreview({
-  settings, initialPath = '/', onClose,
+  settings, initialPath = '/', onClose, autoFocusClose = false,
 }: {
   settings?: Record<string, unknown>
   initialPath?: string
   onClose?: () => void
+  /** Fullscreen preview only: move focus to Close on open. Inline
+      Settings preview leaves focus on its Preview toggle. */
+  autoFocusClose?: boolean
 }) {
   const [device, setDevice] = useState<PreviewDevice>('phone')
-  const [path, setPath] = useState(initialPath)
+  // Select must agree with the iframe: unknown initial paths fall back.
+  const [path, setPath] = useState(
+    PATHS.some((p) => p.path === initialPath) ? initialPath : '/',
+  )
   const [nonce, setNonce] = useState(0)
   const [boxW, setBoxW] = useState(0)
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -87,13 +93,16 @@ export function SitePreview({
           <RotateCw className="h-3.5 w-3.5" aria-hidden />
         </button>
         {onClose && (
-          <button type="button" aria-label="Close preview" onClick={onClose}
+          <button type="button" aria-label="Close preview" onClick={onClose} autoFocus={autoFocusClose}
             className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-4 w-4" aria-hidden />
           </button>
         )}
       </div>
       <div ref={boxRef} className="relative min-h-0 flex-1 overflow-hidden bg-muted/40">
+        {/* Wait for the measured box: scale=1 before that flashed a
+            1280px laptop frame overflowing a phone-width admin. */}
+        {boxW > 0 && (
         <div className="mx-auto h-full" style={{ width: w * scale }}>
           <iframe
             key={`${path}-${nonce}`}
@@ -105,6 +114,7 @@ export function SitePreview({
             style={{ width: w, height: `${100 / scale}%`, transform: `scale(${scale})` }}
           />
         </div>
+        )}
       </div>
     </div>
   )

@@ -358,7 +358,7 @@ export function MusicPlayer() {
             errorSkipsRef.current += 1
             loadAndPlayRef.current(pickNextIndex(indexRef.current, 1), false)
           } else {
-            setError('Could not load this track. Check the link in /admin → Settings → Music.')
+            setError('Could not load this track — try the next one.')
           }
         })
       }
@@ -413,6 +413,9 @@ export function MusicPlayer() {
   // the arrival attempt was blocked, the visitor's first interaction
   // anywhere starts it (honest fallback: note + Play button remain).
   useEffect(() => {
+    // Embedded (admin site-preview iframe / Space): never start audio
+    // from a click meant for the page being previewed; orb Play works.
+    if (window.self !== window.top) return
     if (!autoplayBlocked || playing || !enabled || visitorHidden) return
     const start = () => { autoplayStartRef.current = Date.now(); setAutoplayBlocked(false); play() }
     // Pointer only: a first Tab/keypress must not blast music at a
@@ -448,6 +451,7 @@ export function MusicPlayer() {
   useEffect(() => {
     if (arrivalDoneRef.current || settings.loading || !enabled || visitorHidden || !track) return
     if (pathname?.startsWith('/admin')) return
+    if (window.self !== window.top) return // preview/embed: no autoplay attempt
     arrivalDoneRef.current = true
     if (!loadPrefs().hideMusic && !isDataSaver()) play()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -608,7 +612,15 @@ export function MusicPlayer() {
       initial={reduceMotion ? false : { opacity: 0, x: -32 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.45, ease: 'easeOut' }}
-      onPointerDownCapture={() => { if (expanded) scheduleCollapse() }}
+      onPointerDownCapture={() => {
+        // Holding a slider/button must not auto-collapse mid-gesture:
+        // pause the timer while the pointer is down, re-time on release.
+        if (expanded && collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
+        // Release outside the player (slider drag) must still re-time.
+        if (expanded) window.addEventListener('pointerup', () => scheduleCollapse(), { once: true })
+      }}
+      onPointerUpCapture={() => { if (expanded) scheduleCollapse() }}
+      onPointerCancelCapture={() => { if (expanded) scheduleCollapse() }}
       onKeyDownCapture={() => { if (expanded) scheduleCollapse() }}
       onChangeCapture={() => { if (expanded) scheduleCollapse() }}
       className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 md:bottom-6 md:left-6"
@@ -670,7 +682,7 @@ export function MusicPlayer() {
             <button type="button" className={toggleBtn(shuffle)} aria-label="Shuffle" aria-pressed={shuffle} onClick={toggleShuffle}>
               <Shuffle className="h-4 w-4" />
             </button>
-            <button type="button" className={iconBtn} aria-label="Previous track" onClick={prev} disabled={playlist.length <= 1}>
+            <button type="button" className={iconBtn} aria-label={playlist.length <= 1 ? 'Restart track' : 'Previous track'} onClick={prev}>
               <SkipBack className="h-5 w-5" />
             </button>
             <button
