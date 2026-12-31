@@ -99,7 +99,8 @@ export function Navbar() {
     <>
       <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="text-lg font-bold tracking-tight hover:opacity-80 transition-opacity">
+          <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
+            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
             Gokul Saraswat
           </Link>
 

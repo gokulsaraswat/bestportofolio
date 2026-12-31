@@ -38,24 +38,18 @@ function TypeIcon({ type }: { type: string }) {
 export function BlogCard({ blog }: { blog: Blog }) {
   return (
     <Link href={`/blog/${blog.slug}`} className="block group">
-    <Card className="overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 h-full">
+    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       {blog.coverImage ? (
         <div className="aspect-video overflow-hidden bg-muted">
           <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
         </div>
-      ) : (
-        <div className="aspect-video overflow-hidden bg-muted">
-          <div className="h-full w-full bg-muted flex items-center justify-center">
-            <Play className="h-8 w-8 text-muted-foreground/30" />
-          </div>
-        </div>
-      )}
+      ) : null}
       <CardContent className="p-5">
         <div className="flex items-center gap-2 mb-2">
-          <Badge variant="outline" className="gap-1 text-[10px]">
+          <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-primary">
             <TypeIcon type={blog.type} />
             {blog.type}
-          </Badge>
+          </span>
           <span className="text-xs text-muted-foreground">{format(new Date(blog.createdAt), 'MMM d, yyyy')}</span>
         </div>
         <h3 className="font-semibold leading-tight mb-1.5 line-clamp-2 group-hover:text-primary transition-colors">
@@ -94,7 +88,7 @@ export function ProjectCard({ project }: { project: Project }) {
 
   return (
     <div onClick={handleCardClick} className="block group cursor-pointer">
-    <Card className="overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1 h-full">
+    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
         {project.banner ? (
           <img src={project.banner} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
@@ -108,8 +102,8 @@ export function ProjectCard({ project }: { project: Project }) {
             aria-label={`${project.title} preview video`}
           />
         ) : (
-          <div className="h-full w-full bg-primary/5 flex items-center justify-center">
-            <span className="text-4xl font-bold text-primary/20">{project.title.charAt(0)}</span>
+          <div className="flex h-full w-full items-end bg-gradient-to-br from-primary/15 via-transparent to-transparent p-5">
+            <span className="font-mono text-xs uppercase tracking-widest text-primary/70">System</span>
           </div>
         )}
         {project.featured && (
@@ -126,23 +120,10 @@ export function ProjectCard({ project }: { project: Project }) {
       <CardContent className="p-5">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{project.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{project.shortDesc}</p>
-        <div className="flex flex-wrap gap-1.5 mb-3">
-          {stack.slice(0, 5).map((s: string) => (
-            <Badge key={s} variant="secondary" className="text-[10px]">{s}</Badge>
-          ))}
-          {stack.length > 5 && <Badge variant="secondary" className="text-[10px]">+{stack.length - 5}</Badge>}
-        </div>
-        {project.complexity && project.complexity > 0 && (
-          <div className="flex items-center gap-1 mb-3">
-            {[1, 2, 3].map((level) => (
-              <svg key={level} className={`h-4 w-4 ${level <= project.complexity! ? 'text-amber-400 fill-amber-400' : 'text-muted-foreground/25 fill-muted-foreground/25'}`} viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} fill="currentColor">
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-              </svg>
-            ))}
-            <span className="text-[10px] text-muted-foreground ml-1">
-              {project.complexity === 1 ? 'Simple' : project.complexity === 2 ? 'Medium' : 'Enterprise'}
-            </span>
-          </div>
+        {stack.length > 0 && (
+          <p className="mb-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+            {stack.slice(0, 5).join(' · ')}{stack.length > 5 ? ` · +${stack.length - 5}` : ''}
+          </p>
         )}
         <div className="flex gap-2">
           {project.website && (
@@ -188,24 +169,18 @@ export function ProjectCard({ project }: { project: Project }) {
 export function CourseCard({ course }: { course: Course }) {
   return (
     <Link href={`/courses/${course.slug}`} className="block group">
-    <Card className="overflow-hidden transition-all hover:shadow-md hover:-translate-y-0.5 h-full">
+    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       {course.banner ? (
         <div className="aspect-video overflow-hidden bg-muted">
           <img src={course.banner} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
         </div>
-      ) : (
-        <div className="aspect-video overflow-hidden bg-muted">
-          <div className="h-full w-full bg-primary/5 flex items-center justify-center">
-            <span className="text-3xl font-bold text-primary/25">{course.title.charAt(0)}</span>
-          </div>
-        </div>
-      )}
+      ) : null}
       <CardContent className="p-5">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{course.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{course.description}</p>
         <div className="flex items-center justify-between">
           <span className="text-xs text-muted-foreground">{course._count?.chapters || 0} chapters</span>
-          <span className="text-xs font-medium text-primary group-hover:underline">Start Learning →</span>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">Start <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
         </div>
       </CardContent>
     </Card>

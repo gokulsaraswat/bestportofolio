@@ -308,3 +308,11 @@ html[data-admin-motion='off'] *, html[data-admin-motion='off'] *::before, html[d
 html[data-rounded='false'] *, html[data-rounded='false'] *::before, html[data-rounded='false'] *::after {
   border-radius: 0 !important;
 }
+
+/* De-boxed design pass: hairlines, no card shadows, calm solid surfaces */
+:root { --radius: 1rem; }
+body { letter-spacing: -0.01em; }
+[data-slot='card'] { box-shadow: none; }
+.dark { --border: oklch(1 0 0 / 8%); }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }

@@ -125,7 +125,7 @@ export default function Home() {
                 <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
                 Java · Spring Boot · Distributed systems
               </p>
-              <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+              <h1 className="mt-5 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
                 Gokul Saraswat
               </h1>
               <p className="mt-3 text-xl font-medium text-primary sm:text-2xl">
@@ -177,7 +177,7 @@ export default function Home() {
             </div>
 
             {/* Compact profile panel — the one creative hero element */}
-            <div className="rounded-2xl border bg-card p-5 font-mono text-sm shadow-sm" aria-label="Profile summary">
+            <div className="border-l-2 border-primary/50 py-1 pl-5 font-mono text-sm" aria-label="Profile summary">
               <p className="text-muted-foreground">$ whoami</p>
               <dl className="mt-3 space-y-2.5">
                 {[
@@ -201,7 +201,7 @@ export default function Home() {
 
         {/* PROOF — verified counts only */}
         {proof.length > 0 && (
-          <section className="border-y border-border bg-card/40 px-4" aria-label="Proof">
+          <section className="border-y border-border/60 px-4" aria-label="Proof">
             <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 py-7 text-center md:grid-cols-4">
               {proof.map(item => (
                 <div key={item.label}>
@@ -221,7 +221,8 @@ export default function Home() {
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-6 flex items-end justify-between gap-4">
               <div>
-                <h2 className="text-2xl font-bold sm:text-3xl">Featured systems</h2>
+                <p className="font-mono text-xs uppercase tracking-widest text-primary">01 — Systems</p>
+                <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Featured systems</h2>
                 <p className="mt-1 text-muted-foreground">A few systems, explained — not a repo dump.</p>
               </div>
               <Button variant="ghost" className="shrink-0 gap-1" asChild>
@@ -294,7 +295,8 @@ export default function Home() {
         <section className="px-4 py-16 sm:py-20 bg-muted/20">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-8">
-              <h2 className="text-2xl font-bold sm:text-3xl">Stack</h2>
+              <p className="font-mono text-xs uppercase tracking-widest text-primary">02 — Stack</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Stack</h2>
               <p className="mt-1 text-muted-foreground">Grouped by layer, once. Project cards carry their own stack.</p>
             </motion.div>
             <SkillsMatrix
@@ -312,7 +314,8 @@ export default function Home() {
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-8 flex items-end justify-between gap-4">
                 <div>
-                  <h2 className="text-2xl font-bold sm:text-3xl">Writing &amp; courses</h2>
+                  <p className="font-mono text-xs uppercase tracking-widest text-primary">03 — Writing</p>
+                  <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Writing &amp; courses</h2>
                   <p className="mt-1 text-muted-foreground">Notes and structured paths from what I build.</p>
                 </div>
                 <Button variant="ghost" className="shrink-0 gap-1" asChild>
@@ -344,7 +347,8 @@ export default function Home() {
         <section className="px-4 py-16 sm:py-20 bg-muted/20" aria-label="Also building">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-8">
-              <h2 className="text-2xl font-bold sm:text-3xl">Also building</h2>
+              <p className="font-mono text-xs uppercase tracking-widest text-primary">04 — Apps</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Also building</h2>
               <p className="mt-1 text-muted-foreground">Companion tools, part of the same system.</p>
             </motion.div>
             <div className="grid gap-6 sm:grid-cols-2">
@@ -352,7 +356,7 @@ export default function Home() {
                 href={GSPACE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl border bg-card p-6 transition-colors hover:border-primary/50"
+                className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
               >
                 <span className="inline-flex items-center gap-2 text-sm font-semibold">
                   <Layers className="h-4 w-4 text-primary" aria-hidden="true" /> GSpace
@@ -367,7 +371,7 @@ export default function Home() {
                 href={MARKDOWN_STUDIO_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="group rounded-2xl border bg-card p-6 transition-colors hover:border-primary/50"
+                className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
               >
                 <span className="inline-flex items-center gap-2 text-sm font-semibold">
                   <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Markdown Studio
