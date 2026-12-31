@@ -209,14 +209,16 @@ export default function Home() {
   const heroBgType = typeof appSettings.heroBackgroundType === 'string' ? appSettings.heroBackgroundType : 'none'
   const heroPhoto = safeMediaSrc(str('heroBackgroundPhotoUrl', ''))
   const heroVideo = safeVideoSrc(str('heroBackgroundVideoUrl', ''))
+  const heroGif = safeMediaSrc(str('heroBackgroundGifUrl', ''))
   const heroOverlay = typeof appSettings.heroBackgroundOverlay === 'number'
     ? Math.min(0.9, Math.max(0, appSettings.heroBackgroundOverlay)) : 0.55
   const heroPosition = ['center', 'top', 'bottom', 'left', 'right'].includes(String(appSettings.heroBackgroundPosition))
     ? String(appSettings.heroBackgroundPosition) : 'center'
   const showHeroPhoto = (heroBgType === 'photo' || heroBgType === 'both') && !!heroPhoto
   const showHeroVideo = (heroBgType === 'video' || heroBgType === 'both') && !!heroVideo
-  const showHero3d = heroBgType === '3d'
-  const hasHeroBg = showHeroPhoto || showHeroVideo || showHero3d
+  const showHeroGif = heroBgType === 'gif' && !!heroGif
+  const showHero3d = heroBgType === '3d' || (heroBgType === 'gif' && !heroGif)
+  const hasHeroBg = showHeroPhoto || showHeroVideo || showHeroGif || showHero3d
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -238,6 +240,12 @@ export default function Home() {
               className="absolute inset-0 h-full w-full object-cover"
               style={{ objectPosition: heroPosition }}
             />
+          )}
+          {showHeroGif && (
+            // eslint-disable-next-line @next/next/no-img-element -- admin GIF background, animated by the file itself
+            <img src={heroGif!} alt="" aria-hidden="true" fetchPriority="high" decoding="async"
+              onError={(e) => { e.currentTarget.style.display = 'none' }}
+              className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: heroPosition }} />
           )}
           {showHeroVideo && (
             <video

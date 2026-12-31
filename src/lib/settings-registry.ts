@@ -75,9 +75,11 @@ export const SITE_SETTINGS = {
   // admin upload stored as a capped data: URL); '3d' is a placeholder
   // animated gradient until a real 3D scene lands. Overlay is the
   // scrim strength that keeps hero text readable over media.
-  heroBackgroundType: e('3d', ['none', 'photo', 'video', 'both', '3d']),
+  heroBackgroundType: e('3d', ['none', 'photo', 'video', 'gif', 'both', '3d']),
   heroBackgroundPhotoUrl: s('', true, 900000),
   heroBackgroundVideoUrl: s(''),
+  // GIF hero (admin picks ONE of photo/video/gif/none/3d; 'both' = video over photo).
+  heroBackgroundGifUrl: s('', true, 900000),
   heroBackgroundOverlay: n(0.55, 0, 0.9),
   heroBackgroundPosition: e('center', ['center', 'top', 'bottom', 'left', 'right']),
   // Animated logo stack strip (home Stack + About). Off keeps the
@@ -394,7 +396,7 @@ export function coerceSetting(key: string, value: unknown): boolean | string | n
   if (def.type === 'enum') return def.options?.includes(trimmed) ? trimmed : undefined
   // URL/colour keys: an unsafe value is rejected, not stored — it would
   // otherwise render as a public href / CSS var for every visitor.
-  if (trimmed && key === 'heroBackgroundPhotoUrl' && !safeMediaSrc(trimmed)) return undefined
+  if (trimmed && (key === 'heroBackgroundPhotoUrl' || key === 'heroBackgroundGifUrl') && !safeMediaSrc(trimmed)) return undefined
   if (trimmed && URL_SETTING_KEYS.has(key) && !safeHref(trimmed)) return undefined
   if (trimmed && EMAIL_SETTING_KEYS.has(key) && !isPlainEmail(trimmed)) return undefined
   if (trimmed && COLOR_SETTING_KEYS.has(key) && !HEX_COLOR.test(trimmed)) return undefined
@@ -459,7 +461,7 @@ const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 /** Stored URL/colour values that are unsafe read as unset (defaults apply). */
 function isUnsafeSettingValue(key: string, value: unknown): boolean {
   if (typeof value !== 'string' || !value.trim()) return false
-  if (key === 'heroBackgroundPhotoUrl') return !safeMediaSrc(value)
+  if ((key === 'heroBackgroundPhotoUrl' || key === 'heroBackgroundGifUrl')) return !safeMediaSrc(value)
   if (URL_SETTING_KEYS.has(key)) return !safeHref(value)
   if (EMAIL_SETTING_KEYS.has(key)) return !isPlainEmail(value)
   if (COLOR_SETTING_KEYS.has(key)) return !HEX_COLOR.test(value.trim())

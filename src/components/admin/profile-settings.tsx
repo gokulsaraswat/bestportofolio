@@ -433,16 +433,15 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="heroCtaText" label="Contact CTA Text (home close)" />
               <Text ctx={ctx} k="heroCtaUrl" label="Contact CTA URL" />
             </div>
-            <Heading>Hero background (photo / video)</Heading>
+            <Heading>Hero background (photo / video / GIF)</Heading>
             <Note>
-              None keeps the clean hero. Photo can be uploaded (small image, stored
-              with settings) or pasted as a URL; video is URL-only (host it, paste
-              the https link — too large for the settings store). Both = video over
-              the photo. 3D is an animated placeholder until a real scene lands.
-              Overlay keeps the hero text readable over media.
+              Pick ONE: none (clean), photo, video, GIF, both (video over photo)
+              or 3D (animated placeholder until a real scene lands). Photo and GIF
+              can be uploaded (≤650 KB, stored with settings) or pasted as a URL;
+              video is URL-only. Overlay keeps hero text readable over media.
             </Note>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Select ctx={ctx} k="heroBackgroundType" label="Background Type" options={["none", "photo", "video", "both", "3d"]} />
+              <Select ctx={ctx} k="heroBackgroundType" label="Background Type" options={["none", "photo", "video", "gif", "both", "3d"]} />
               <Select ctx={ctx} k="heroBackgroundPosition" label="Background Position" options={["center", "top", "bottom", "left", "right"]} />
               <Num ctx={ctx} k="heroBackgroundOverlay" label="Overlay Strength (0-0.9)" min={0} max={0.9} step={0.05} />
               <Text ctx={ctx} k="heroBackgroundVideoUrl" label="Video URL (https)" placeholder="https://.../hero.mp4" />
@@ -497,6 +496,44 @@ export function ProfileSettings() {
                   alt="Hero background preview"
                   className="mt-2 h-28 w-full rounded-lg border object-cover"
                 />
+              )}
+            </div>
+            <div>
+              <Label htmlFor="set-heroBackgroundGifUrl">GIF URL or upload</Label>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Input
+                  id="set-heroBackgroundGifUrl"
+                  value={typeof settings.heroBackgroundGifUrl === "string" && !settings.heroBackgroundGifUrl.startsWith("data:") ? settings.heroBackgroundGifUrl : ""}
+                  placeholder={typeof settings.heroBackgroundGifUrl === "string" && settings.heroBackgroundGifUrl.startsWith("data:") ? "Uploaded GIF saved — paste a URL to replace" : "https://.../hero.gif"}
+                  onChange={(e) => us("heroBackgroundGifUrl", e.target.value)}
+                  className="min-w-56 flex-1"
+                />
+                <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
+                  Upload GIF
+                  <input type="file" accept="image/gif" className="sr-only" aria-label="Upload hero background GIF"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ""
+                      if (!file) return
+                      if (file.size > 650_000) { showMessage("error", "GIF is over 650 KB — compress it or paste a hosted URL instead."); return }
+                      const reader = new FileReader()
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          us("heroBackgroundGifUrl", reader.result)
+                          us("heroBackgroundType", "gif")
+                          showMessage("success", "GIF ready — press Save to publish it.")
+                        }
+                      }
+                      reader.readAsDataURL(file)
+                    }} />
+                </label>
+                {typeof settings.heroBackgroundGifUrl === "string" && settings.heroBackgroundGifUrl && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => us("heroBackgroundGifUrl", "")}>Clear GIF</Button>
+                )}
+              </div>
+              {typeof settings.heroBackgroundGifUrl === "string" && settings.heroBackgroundGifUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- admin preview of the chosen hero GIF
+                <img src={settings.heroBackgroundGifUrl} alt="Hero GIF preview" className="mt-2 h-28 w-full rounded-lg border object-cover" />
               )}
             </div>
             <Heading>Navbar name &amp; showcase</Heading>
