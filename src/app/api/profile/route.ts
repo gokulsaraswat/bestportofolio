@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { requireRole } from '@/lib/require-admin'
+import { requirePermission, requireAnyPermission } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
 
 export async function GET(request: NextRequest) {
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
     // Phone is admin-only: viewer/editor sessions get the public profile.
     // (Profile editing and RAG settings are admin-only sections, so no
     // legitimate non-admin consumer needs the number.)
-    if (await requireRole(request, 'admin')) {
+    if (await requirePermission(request, 'settings')) {
       const { phone: _phone, ...publicProfile } = profile
       return NextResponse.json(publicProfile, { headers: publicCacheHeaders(request) })
     }
@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requireAnyPermission(request, ['settings', 'rag-bot'])
   if (denied) return denied
 
   try {

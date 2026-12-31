@@ -9,9 +9,19 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { useToast } from '@/hooks/use-toast'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 export default function ContactPage() {
   const { toast } = useToast()
+  const settings = useAppSettings()
+  const str = (key: string, fallback: string) =>
+    typeof settings[key] === 'string' && (settings[key] as string).trim()
+      ? (settings[key] as string)
+      : fallback
+  const displayEmail =
+    settings.showContactEmail === true
+      ? str('contactEmail', str('email', 'gokulsaraswat07@gmail.com'))
+      : str('email', 'gokulsaraswat07@gmail.com')
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
 
@@ -49,22 +59,24 @@ export default function ContactPage() {
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="lg:col-span-2 space-y-6">
               <div className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Email</p><a href="mailto:gokulsaraswat07@gmail.com" className="text-sm text-muted-foreground hover:text-foreground">gokulsaraswat07@gmail.com</a></div>
+                <div><p className="text-sm font-medium">Email</p><a href={`mailto:${displayEmail}`} className="text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
               </div>
               <div className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Location</p><p className="text-sm text-muted-foreground">Bangalore, Karnataka, India</p></div>
+                <div><p className="text-sm font-medium">Location</p><p className="text-sm text-muted-foreground">{str('location', 'Bangalore, Karnataka, India')}</p></div>
               </div>
+              {settings.showPhone !== false && typeof settings.phone === 'string' && settings.phone && (
               <div className="flex items-start gap-3">
                 <Phone className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Phone</p><p className="text-sm text-muted-foreground">+91-9829086012</p></div>
+                <div><p className="text-sm font-medium">Phone</p><p className="text-sm text-muted-foreground">{settings.phone}</p></div>
               </div>
+              )}
               <div className="pt-4 border-t">
                 <p className="text-sm font-medium mb-3">Connect</p>
                 <div className="flex gap-3">
-                  <a href="https://github.com/gokulsaraswat" target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-accent transition-all duration-300 hover:scale-125 hover:rotate-3" aria-label="GitHub"><Github className="h-5 w-5" /></a>
-                  <a href="https://www.linkedin.com/in/gokulsaraswat" target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-[#0A66C2]/10 hover:border-[#0A66C2]/30 hover:text-[#0A66C2] transition-all duration-300 hover:scale-125" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
-                  <a href="https://x.com/gokulsaraswat" target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-black/5 hover:border-black/30 hover:text-black dark:hover:bg-white/5 dark:hover:border-white/30 dark:hover:text-white transition-all duration-300 hover:scale-125" aria-label="X.com"><svg 
+                  <a href={str('githubUrl', 'https://github.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-accent transition-all duration-300 hover:scale-125 hover:rotate-3" aria-label="GitHub"><Github className="h-5 w-5" /></a>
+                  <a href={str('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-[#0A66C2]/10 hover:border-[#0A66C2]/30 hover:text-[#0A66C2] transition-all duration-300 hover:scale-125" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
+                  <a href={str('twitterUrl', 'https://x.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-black/5 hover:border-black/30 hover:text-black dark:hover:bg-white/5 dark:hover:border-white/30 dark:hover:text-white transition-all duration-300 hover:scale-125" aria-label="X.com"><svg 
                     viewBox="0 0 24 24" 
                     aria-hidden="true" 
                     className="h-5 w-5 fill-current"

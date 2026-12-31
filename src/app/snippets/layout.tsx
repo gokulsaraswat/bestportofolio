@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { isSettingEnabled } from '@/lib/site-settings'
 
 export const metadata: Metadata = {
   title: 'Snippets',
@@ -9,6 +11,7 @@ export const metadata: Metadata = {
   },
 }
 
-export default function SnippetsLayout({ children }: { children: React.ReactNode }) {
+export default async function SnippetsLayout({ children }: { children: React.ReactNode }) {
+  if (!(await isSettingEnabled('enableSnippets'))) notFound()
   return children
 }

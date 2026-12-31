@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import Link from 'next/link'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { FileDown, ExternalLink } from 'lucide-react'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -20,7 +21,7 @@ const item = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.4 } },
 }
 
-const certifications = [
+const DEFAULT_CERTIFICATIONS = [
   { name: 'Oracle Java 8', url: 'https://education.oracle.com/' },
   { name: 'Oracle DB/SQL', url: 'https://education.oracle.com/' },
   { name: 'GDSC Cloud Track', url: 'https://developers.google.com/community/gdsc' },
@@ -32,6 +33,27 @@ const achievements = [
 ]
 
 export default function AboutPage() {
+  const settings = useAppSettings()
+  const str = (key: string, fallback: string) =>
+    typeof settings[key] === 'string' && (settings[key] as string).trim()
+      ? (settings[key] as string)
+      : fallback
+  const occupation = str('occupation', 'Backend Engineer')
+  const company = str('company', 'Oracle Financial Services Software')
+  const bio = str('bio', '')
+  const tagline = str('tagline', '')
+  const certifications = (() => {
+    try {
+      const parsed = JSON.parse(str('certifications', '[]'))
+      if (Array.isArray(parsed)) {
+        const list = parsed
+          .filter((c) => c && typeof c.name === 'string')
+          .map((c) => ({ name: c.name as string, url: typeof c.url === 'string' ? c.url : '' }))
+        if (list.length > 0) return list
+      }
+    } catch { /* fall through */ }
+    return DEFAULT_CERTIFICATIONS
+  })()
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
@@ -40,10 +62,16 @@ export default function AboutPage() {
           {/* Header */}
           <motion.div className="mb-12" initial="hidden" animate="visible" variants={fadeUp} custom={0}>
             <h1 className="text-3xl font-bold sm:text-4xl">About Me</h1>
-            <p className="mt-2 text-lg text-muted-foreground">Backend Engineer &middot; Oracle Financial Services Software</p>
+            <p className="mt-2 text-lg text-muted-foreground">{occupation} &middot; {company}</p>
           </motion.div>
 
           {/* Summary */}
+          {(bio || tagline) && (
+            <motion.section className="mb-12 space-y-4" initial="hidden" animate="visible" variants={stagger}>
+              {tagline && <motion.p className="text-lg font-medium text-primary" variants={item}>{tagline}</motion.p>}
+              {bio && <motion.p className="text-lg leading-relaxed text-foreground/90 whitespace-pre-wrap" variants={item}>{bio}</motion.p>}
+            </motion.section>
+          )}
           <motion.section className="mb-12 space-y-4" initial="hidden" animate="visible" variants={stagger}>
             <motion.p className="text-lg leading-relaxed text-foreground/90" variants={item}>
               Backend Engineer with three years of experience architecting high-availability microservices for enterprise banking.
@@ -162,12 +190,31 @@ export default function AboutPage() {
             </div>
           </motion.section>
 
+          {(() => {
+            let images: string[] = []
+            try {
+              const parsed = JSON.parse(str('carouselImages', '[]'))
+              if (Array.isArray(parsed)) images = parsed.filter((i) => typeof i === 'string' && i)
+            } catch { images = [] }
+            return images.length > 0 ? (
+              <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+                <div className="flex gap-4 overflow-x-auto pb-2">
+                  {images.map((src) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={src} src={src} alt="" loading="lazy" decoding="async"
+                      className="h-48 w-auto shrink-0 rounded-xl border object-cover" />
+                  ))}
+                </div>
+              </motion.section>
+            ) : null
+          })()}
+
           {/* Connect / Resume Download */}
           <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Connect</h2>
             <div className="flex flex-wrap gap-3">
               <a
-                href="https://twitter.com/gokulsaraswat"
+                href={str('twitterUrl', 'https://twitter.com/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
@@ -175,7 +222,7 @@ export default function AboutPage() {
                 Twitter / X
               </a>
               <a
-                href="https://www.linkedin.com/in/gokulsaraswat"
+                href={str('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
@@ -183,16 +230,28 @@ export default function AboutPage() {
                 LinkedIn
               </a>
               <a
-                href="https://github.com/gokulsaraswat"
+                href={str('githubUrl', 'https://github.com/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
               >
                 GitHub
               </a>
+              {[
+                ['websiteUrl', 'Website'], ['youtube', 'YouTube'], ['spotify', 'Spotify'],
+                ['codechef', 'CodeChef'], ['leetcode', 'LeetCode'],
+              ].map(([key, label]) => {
+                const href = str(key, '')
+                return href ? (
+                  <a key={key} href={href} target="_blank" rel="noreferrer"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors">
+                    {label}
+                  </a>
+                ) : null
+              })}
               {/* Resume Download */}
               <Link
-                href="/Gokul_Saraswat.pdf"
+                href={str('resumeUrl', '/Gokul_Saraswat.pdf')}
                 download
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
               >
@@ -208,17 +267,14 @@ export default function AboutPage() {
             <div className="grid gap-6 sm:grid-cols-2">
               <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
                 <h3 className="font-semibold mb-2">Code Reviews</h3>
-                <p className="text-sm text-muted-foreground">
-                  I believe in constructive, empathetic code reviews. I focus on maintaining consistency with project style guides,
-                  keeping PRs small and manageable, and treating reviews as a collaborative learning opportunity rather than a gatekeeping exercise.
-                  Every review should leave the codebase better than it was found.
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {str('codeReviewPhilosophy', 'I believe in constructive, empathetic code reviews. I focus on maintaining consistency with project style guides, keeping PRs small and manageable, and treating reviews as a collaborative learning opportunity rather than a gatekeeping exercise. Every review should leave the codebase better than it was found.')}
                 </p>
               </motion.div>
               <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
                 <h3 className="font-semibold mb-2">Agile &amp; Scrum</h3>
-                <p className="text-sm text-muted-foreground">
-                  Experienced in Sprint Planning, backlog grooming, and breaking down monolithic business requirements into technical tasks.
-                  I thrive in iterative environments where feedback loops are short and collaboration drives quality outcomes.
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {str('agileExperience', 'Experienced in Sprint Planning, backlog grooming, and breaking down monolithic business requirements into technical tasks. I thrive in iterative environments where feedback loops are short and collaboration drives quality outcomes.')}
                 </p>
               </motion.div>
             </div>

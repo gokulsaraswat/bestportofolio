@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useAppSettings } from "@/hooks/use-app-settings";
 
 // ─── URL Pattern Matchers ──────────────────────────────────────
 
@@ -485,8 +486,18 @@ function DataUrlEmbed({ info }: { info: EmbedInfo }) {
 // ─── Main Embed Renderer Component ─────────────────────────────
 
 export function EmbedRenderer({ url, title, className }: { url: string; title?: string; className?: string }) {
+  const settings = useAppSettings();
   const info = parseCustomEmbed(url, title);
   if (!info) return null;
+  if (settings.enableAutoEmbeds === false) {
+    return (
+      <p className={className || "my-4"}>
+        <a href={url} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
+          {title || url}
+        </a>
+      </p>
+    );
+  }
 
   return (
     <div className={className || "my-4"}>
@@ -529,9 +540,13 @@ export function ContentWithEmbeds({
   content: string;
   className?: string;
 }) {
+  const settings = useAppSettings();
   if (!content) return null;
 
-  const { cleanText, embeds } = extractEmbedsFromText(content);
+  const { cleanText, embeds } =
+    settings.enableAutoEmbeds === false
+      ? { cleanText: content, embeds: [] as EmbedInfo[] }
+      : extractEmbedsFromText(content);
 
   return (
     <div className={className}>

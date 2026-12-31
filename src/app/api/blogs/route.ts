@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
 import { HIDDEN_PUBLIC_SLUGS, isHiddenPublicSlug } from '@/lib/public-content'
 
@@ -39,6 +39,8 @@ function isLive(item: { published: boolean; scheduledAt: Date | null }, now: Dat
 }
 
 export async function GET(request: NextRequest) {
+  const gate = await sectionGate(request, 'blogs', 'enableBlog')
+  if (gate) return gate
   try {
     const { searchParams } = new URL(request.url)
     const slug = searchParams.get('slug')

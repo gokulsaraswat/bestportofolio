@@ -19,6 +19,7 @@ const SECTION_SETTING: Record<string, string> = {
   '/courses': 'enableCourses',
   '/snippets': 'enableSnippets',
   '/contact': 'enableContact',
+  '/about': 'enableAbout',
 }
 
 const navLinks = [
@@ -41,12 +42,13 @@ const bottomLinks = [
   { href: '/courses', label: 'Courses', icon: GraduationCap },
 ]
 
+// Fallbacks only; hrefs come from admin settings (githubUrl etc.).
 const socialLinks = [
-  { href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github, hover: 'hover:text-foreground' },
-  { href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin, hover: 'hover:text-[#0A66C2]' },
-  { href: 'https://x.com/gokulsaraswat', label: 'X.com', icon: Twitter, hover: 'hover:text-foreground dark:hover:text-white' },
-  { href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail, hover: 'hover:text-[#EA4335]' },
-]
+  { key: 'githubUrl', href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github, hover: 'hover:text-foreground' },
+  { key: 'linkedinUrl', href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin, hover: 'hover:text-[#0A66C2]' },
+  { key: 'twitterUrl', href: 'https://x.com/gokulsaraswat', label: 'X.com', icon: Twitter, hover: 'hover:text-foreground dark:hover:text-white' },
+  { key: 'email', href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail, hover: 'hover:text-[#EA4335]' },
+] as const
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
@@ -59,6 +61,16 @@ export function Navbar() {
   const mounted = useMounted()
   const pathname = usePathname()
   const appSettings = useAppSettings()
+  const siteName = typeof appSettings.name === 'string' && appSettings.name ? appSettings.name : 'Gokul Saraswat'
+  const resolvedSocials = socialLinks
+    .map((s) => {
+      const raw = appSettings[s.key]
+      const href = typeof raw === 'string' && raw.trim()
+        ? (s.key === 'email' && !raw.startsWith('mailto:') ? `mailto:${raw}` : raw)
+        : s.href
+      return { ...s, href }
+    })
+    .filter((s) => s.href)
   // Admin section toggles (profile-settings) hide nav entries when
   // explicitly off; unset keeps today's behaviour.
   const visibleLinks = navLinks.filter((link) => {
@@ -109,13 +121,28 @@ export function Navbar() {
     setTheme(isDark ? 'light' : 'dark')
   }, [isDark, setTheme])
 
+  const announcement =
+    appSettings.showAnnouncement === true &&
+    typeof appSettings.announcementText === 'string' &&
+    appSettings.announcementText.trim()
+      ? appSettings.announcementText
+      : ''
   return (
     <>
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
+      {announcement && (
+        <div className="fixed inset-x-0 top-0 z-[55] bg-primary px-4 py-1.5 text-center text-xs font-medium text-primary-foreground">
+          {typeof appSettings.announcementUrl === 'string' && appSettings.announcementUrl ? (
+            <a href={appSettings.announcementUrl} className="underline-offset-2 hover:underline">{announcement}</a>
+          ) : (
+            announcement
+          )}
+        </div>
+      )}
+      <header className={`fixed ${announcement ? 'top-7' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
             <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-            Gokul Saraswat
+            {siteName}
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
@@ -132,22 +159,23 @@ export function Navbar() {
           </div>
 
           <div className="flex items-center gap-2">
-            <GlobalSearch />
-            <NotificationBell />
-            {mounted && (
+            {appSettings.showSearch !== false && <GlobalSearch />}
+            {appSettings.showNotifications !== false && <NotificationBell />}
+            {mounted && appSettings.allowThemeToggle !== false && (
               <Button variant="ghost" size="icon" className="h-11 w-11 md:h-9 md:w-9" data-theme-toggle onClick={toggleTheme} aria-label="Toggle theme">
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
             )}
 
             <div className="hidden md:flex items-center gap-1">
-              {socialLinks.map((s) => (
+              {resolvedSocials.map((s) => (
                 <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`p-2 text-muted-foreground transition-all duration-300 hover:scale-125 ${s.hover}`} aria-label={s.label}>
                   <s.icon className="h-4 w-4" />
                 </a>
               ))}
             </div>
 
+            {appSettings.showVisitorSettingsButton !== false && (
             <Button
               variant="ghost"
               size="icon"
@@ -157,6 +185,7 @@ export function Navbar() {
             >
               <Settings className="h-4 w-4" />
             </Button>
+            )}
 
             {/* Mobile menu trigger */}
             <Button variant="ghost" size="icon" className="h-11 w-11 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
@@ -234,7 +263,7 @@ export function Navbar() {
                 transition={{ delay: 0.1 + visibleLinks.length * 0.06 + 0.1, duration: 0.4 }}
               >
                 <div className="flex items-center gap-3">
-                  {socialLinks.map((s) => (
+                  {resolvedSocials.map((s) => (
                     <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`p-2 text-muted-foreground transition-colors ${s.hover}`} aria-label={s.label}>
                       <s.icon className="h-5 w-5" />
                     </a>
@@ -255,7 +284,7 @@ export function Navbar() {
           Chat/music/back-to-top float above it (see their bottom offsets);
           footer clearance is in globals.css. Hidden from md up, where the
           top bar carries every link, and while the full menu is open. */}
-      {!mobileOpen && (
+      {!mobileOpen && appSettings.showBottomNav !== false && (
         <nav
           aria-label="Primary"
           className="glass fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:hidden"

@@ -9,6 +9,7 @@
 
 import { Plus } from 'lucide-react'
 import { MDX_SNIPPETS } from '@/lib/mdx'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 export function MdxInsertBar({
   textareaId,
@@ -21,6 +22,12 @@ export function MdxInsertBar({
   onChange: (next: string) => void
   disabled?: boolean
 }) {
+  const settings = useAppSettings()
+  const disabledMdx = new Set(
+    typeof settings.mdxDisabledComponents === 'string'
+      ? settings.mdxDisabledComponents.split(',').map((n) => n.trim()).filter(Boolean)
+      : []
+  )
   const insert = (snippet: string) => {
     const el = document.getElementById(textareaId) as HTMLTextAreaElement | null
     const start = el?.selectionStart ?? value.length
@@ -49,7 +56,7 @@ export function MdxInsertBar({
         role="group"
         aria-label="Insert MDX component"
       >
-        {MDX_SNIPPETS.map((item) => (
+        {MDX_SNIPPETS.filter((item) => !disabledMdx.has(item.name)).map((item) => (
           <button
             key={item.name}
             type="button"

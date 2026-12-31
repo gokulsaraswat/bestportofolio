@@ -24,6 +24,7 @@ interface Session {
   username?: string
   role?: string
   mustChangePassword?: boolean
+  permissions?: string[]
 }
 
 function AuthShell({ children }: { children: React.ReactNode }) {
@@ -314,5 +315,5 @@ export default function AdminPage() {
     return <ChangePasswordForm username={session.username || ''} onDone={refresh} />
   }
 
-  return <AdminLayout onLogout={handleLogout} role={session.role || 'admin'} />
+  return <AdminLayout onLogout={handleLogout} role={session.role || 'admin'} permissions={session.permissions} />
 }

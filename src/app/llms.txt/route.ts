@@ -1,10 +1,18 @@
 import { SITE_URL } from '@/lib/site-url'
+import { getSiteSettings } from '@/lib/site-settings'
+import { boolSetting, stringSetting } from '@/lib/settings-registry'
 
-export const dynamic = 'force-static'
+export const dynamic = 'force-dynamic'
 
 /** llms.txt — same facts as the site, for AI crawlers. */
-export function GET() {
-  const body = `# Gokul Saraswat — Backend SDE (Java / Spring Boot)
+export async function GET() {
+  const settings = await getSiteSettings()
+  if (!boolSetting(settings, 'enableLlmsTxt')) {
+    return new Response('Not found', { status: 404 })
+  }
+  const name = typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat'
+  const title = stringSetting(settings, 'title')
+  const body = `# ${name} — ${title}
 
 > APIs and services that stay up when traffic doesn't stay down:
 > microservices, Kafka, Redis and system design.

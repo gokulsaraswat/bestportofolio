@@ -356,3 +356,12 @@ html[data-high-contrast='true']:not(.dark) {
   --background: #fff; --foreground: #000; --muted-foreground: #24352b;
   --border: rgb(0 0 0 / 35%);
 }
+
+/* Admin appearance settings (settings registry -> SiteSettingsApplier) */
+body { font-family: var(--site-font, var(--font-geist-sans), system-ui, sans-serif); }
+html[data-layout='wide'] .max-w-6xl { max-width: 90rem; }
+html[data-layout='compact'] .max-w-6xl { max-width: 64rem; }
+html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+@media (pointer: fine) {
+  html.custom-cursor-on, html.custom-cursor-on a, html.custom-cursor-on button { cursor: none; }
+}

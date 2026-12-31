@@ -1,5 +1,7 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import { useState, useEffect, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
@@ -64,7 +66,7 @@ function getRelevanceScore(item: RelatedItem, currentTags: string[], entityType:
   return itemTags.filter(tag => current.includes(tag)).length
 }
 
-export function RelatedContent({ entityType, currentSlug, currentTags = [], limit = 3 }: RelatedContentProps) {
+function RelatedContentInner({ entityType, currentSlug, currentTags = [], limit = 3 }: RelatedContentProps) {
   const [items, setItems] = useState<RelatedItem[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -218,4 +220,10 @@ export function RelatedContent({ entityType, currentSlug, currentTags = [], limi
       </div>
     </motion.section>
   )
+}
+/** Admin toggle: Settings > Content (showRelatedContent). */
+export function RelatedContent(props: Parameters<typeof RelatedContentInner>[0]) {
+  const settings = useAppSettings()
+  if (settings.showRelatedContent === false) return null
+  return <RelatedContentInner {...props} />
 }

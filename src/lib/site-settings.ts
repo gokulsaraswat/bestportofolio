@@ -15,6 +15,7 @@
  *     explicitly stored `false`.
  */
 import { db } from '@/lib/db'
+import { boolSetting, type SiteSettingKey } from '@/lib/settings-registry'
 
 export function parseSiteSettings(raw: string | null | undefined): Record<string, unknown> {
   if (!raw) return {}
@@ -55,4 +56,42 @@ export async function getFeatureToggles(): Promise<FeatureToggles | null> {
     console.error('Feature toggle read error:', error)
     return null
   }
+}
+
+/**
+ * Full settings record (siteSettings blob + profile identity fields)
+ * for server consumers: metadata, manifest, sitemap, section guards.
+ * Returns {} on DB failure so public pages fall back to registry
+ * defaults instead of erroring.
+ */
+export async function getSiteSettings(): Promise<Record<string, unknown>> {
+  try {
+    const profile = await db.profile.findFirst()
+    if (!profile) return {}
+    return {
+      ...parseSiteSettings(profile.siteSettings),
+      name: profile.name,
+      shortname: profile.shortname,
+      occupation: profile.occupation,
+      company: profile.company,
+      email: profile.email,
+      location: profile.location,
+      bio: profile.bio,
+      tagline: profile.tagline,
+      avatarUrl: profile.avatar,
+      resumeUrl: profile.resumeUrl,
+      githubUrl: profile.github,
+      linkedinUrl: profile.linkedin,
+      twitterUrl: profile.twitter,
+      chatBotEnabled: profile.chatBotEnabled,
+    }
+  } catch (error) {
+    console.error('Site settings read error:', error)
+    return {}
+  }
+}
+
+/** True when a section/feature toggle is on (registry default if unset). */
+export async function isSettingEnabled(key: SiteSettingKey): Promise<boolean> {
+  return boolSetting(await getSiteSettings(), key)
 }

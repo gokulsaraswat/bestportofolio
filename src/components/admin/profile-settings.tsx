@@ -1,11 +1,19 @@
 "use client";
 
+/**
+ * Admin Settings — every control here maps to a key in
+ * src/lib/settings-registry.ts and has a real consumer on the public
+ * site or API (docs/SETTINGS.md). Config-driven rows (Toggle/Text/
+ * Select/Number) replace the old hand-written per-field JSX.
+ * Music playlist UI is the music slice's MusicSettings component;
+ * chat behaviour lives in AI Chat Bot (rag-settings).
+ */
+
 import { useState, useEffect } from "react";
 import {
-  Save, RotateCcw, Loader2, Eye, User, Palette, Layout,
-  Type, Zap, Monitor, Moon, Sun, Globe, Code2, MessageSquare,
-  Plus, Trash2, AlertCircle, CheckCircle2, MousePointer2, Video, Music,
-  Users, GraduationCap,
+  Save, RotateCcw, Loader2, User, Palette, Layout, Type, Zap, Globe,
+  MousePointer2, Music, Smartphone, Share2, Blocks, Database, RefreshCw,
+  Plus, Trash2, AlertCircle, CheckCircle2, Monitor, Moon, Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,42 +21,53 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useTheme } from "next-themes";
+import { MusicSettings } from "./music-settings";
+import { editorPlaylist, sanitizeMusicPlaylist, type MusicTrack } from "@/lib/music";
+import { SITE_SETTINGS } from "@/lib/settings-registry";
+import { MDX_COMPONENT_NAMES } from "@/lib/mdx";
 
-interface SiteSettings {
-  name: string; title: string; description: string; email: string; location: string;
-  avatarUrl: string; resumeUrl: string; githubUrl: string; linkedinUrl: string;
-  twitterUrl: string; websiteUrl: string; heroGreeting: string; heroTypingLines: string;
-  heroCtaText: string; heroCtaUrl: string; primaryColor: string; accentColor: string;
-  fontFamily: string; layoutStyle: string; enableAnimations: boolean; enableParticles: boolean;
-  roundedCorners: boolean; siteUrl: string; ogImage: string; favicon: string;
-  enableComments: boolean; enableRag: boolean; enableContact: boolean; enableBlog: boolean;
-  enableProjects: boolean; enableCourses: boolean; enableSnippets: boolean; contactEmail: string;
-  showVisitorCount: boolean; showGithubStats: boolean; enableCustomCursor: boolean;
-  cursorMagneticSnap: boolean; enableAutoEmbeds: boolean; footerText: string; musicUrl: string; enableMusic: boolean;
-  copyrightName: string; [key: string]: string | boolean | number | undefined;
-}
+type Value = string | boolean | number;
+type Settings = Record<string, Value> & {
+  musicPlaylist: MusicTrack[];
+  musicDefaultVolume: number;
+};
 
-const DEFAULT_SETTINGS: SiteSettings = {
-  name: "Gokul Saraswat", title: "Backend SDE — Java / Spring Boot", description: "", email: "",
-  location: "", avatarUrl: "", resumeUrl: "", githubUrl: "", linkedinUrl: "",
-  twitterUrl: "", websiteUrl: "", heroGreeting: "Hi, I'm",
-  heroTypingLines: '["Backend SDE","Java / Spring Boot"]', heroCtaText: "Get in Touch",
-  heroCtaUrl: "/contact", primaryColor: "#4caf7d", accentColor: "#7fc8a9",
-  fontFamily: "Inter", layoutStyle: "modern", enableAnimations: true, enableParticles: false,
-  roundedCorners: true, siteUrl: "", ogImage: "", favicon: "", enableComments: true,
-  enableRag: false, enableContact: true, enableBlog: true, enableProjects: true,
-  enableCourses: true, enableSnippets: true, contactEmail: "", showVisitorCount: true,
-  showGithubStats: true, enableCustomCursor: false, cursorMagneticSnap: true,
-  enableAutoEmbeds: true, footerText: "", copyrightName: "Gokul Saraswat", musicUrl: "", enableMusic: false,
+const PROFILE_DEFAULTS: Record<string, Value> = {
+  name: "Gokul Saraswat", shortname: "", occupation: "", company: "",
+  email: "", phone: "", location: "", bio: "", tagline: "",
+  avatarUrl: "", resumeUrl: "", githubUrl: "", linkedinUrl: "",
+  twitterUrl: "", websiteUrl: "", youtube: "", spotify: "",
+  codechef: "", leetcode: "", skills: "", certifications: "",
+  carouselImages: "", codeReviewPhilosophy: "", agileExperience: "",
+  heroTypingLines: '["Backend SDE","Java / Spring Boot"]',
+  chatBotEnabled: false,
+};
+
+const DEFAULT_SETTINGS: Settings = {
+  ...(Object.fromEntries(
+    Object.entries(SITE_SETTINGS)
+      .filter(([key]) => key !== "musicPlaylist")
+      .map(([key, def]) => [key, def.default])
+  ) as Record<string, Value>),
+  ...PROFILE_DEFAULTS,
+  enableMusic: true,
+  musicPlaylist: editorPlaylist(undefined),
+  musicDefaultVolume: 0.3,
 };
 
 const TABS = [
   { id: "profile", label: "Profile", icon: User },
   { id: "hero", label: "Hero", icon: Type },
+  { id: "sections", label: "Sections", icon: Layout },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "features", label: "Features", icon: Zap },
   { id: "experiments", label: "Experiments", icon: MousePointer2 },
+  { id: "music", label: "Music", icon: Music },
   { id: "seo", label: "SEO", icon: Globe },
+  { id: "pwa", label: "PWA", icon: Smartphone },
+  { id: "social", label: "Social", icon: Share2 },
+  { id: "mdx", label: "MDX", icon: Blocks },
+  { id: "backup", label: "Backup", icon: Database },
   { id: "footer", label: "Footer", icon: Layout },
 ];
 
@@ -57,293 +76,630 @@ function safeParseStringArray(value: unknown): string[] {
   if (typeof value === "string") {
     const t = value.trim();
     if (!t) return [];
-    try { const p = JSON.parse(t); if (Array.isArray(p)) return p.filter((i: unknown) => typeof i === "string"); if (typeof p === "string") return [p]; return []; } catch { return [t]; }
+    try {
+      const p = JSON.parse(t);
+      if (Array.isArray(p)) return p.filter((i: unknown) => typeof i === "string");
+      if (typeof p === "string") return [p];
+      return [];
+    } catch { return [t]; }
   }
   return [];
 }
 
-function safeStringifyArray(lines: string[]): string { try { return JSON.stringify(lines); } catch { return "[]"; } }
+interface Ctx {
+  settings: Settings;
+  us: (key: string, value: Value) => void;
+}
 
+function Toggle({ ctx, k, label, desc }: { ctx: Ctx; k: string; label: string; desc?: string }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 rounded-lg p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+      <div>
+        <div className="text-sm font-medium text-gray-900 dark:text-white">{label}</div>
+        {desc && <div className="text-[11px] text-gray-500 dark:text-gray-400">{desc}</div>}
+      </div>
+      <Switch
+        checked={ctx.settings[k] === true}
+        onCheckedChange={(v) => ctx.us(k, v)}
+        aria-label={label}
+      />
+    </div>
+  );
+}
 
-function FeatureRow({
-  k, label, desc, icon, settings, us,
+function Text({
+  ctx, k, label, type = "text", wide, placeholder, rows,
 }: {
-  k: keyof SiteSettings
-  label: string
-  desc: string
-  icon: React.ReactNode
-  settings: SiteSettings
-  us: (key: keyof SiteSettings, value: string | boolean) => void
+  ctx: Ctx; k: string; label: string; type?: string; wide?: boolean;
+  placeholder?: string; rows?: number;
+}) {
+  const value = typeof ctx.settings[k] === "string" ? (ctx.settings[k] as string) : "";
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <Label htmlFor={`set-${k}`}>{label}</Label>
+      {rows ? (
+        <Textarea
+          id={`set-${k}`} value={value} rows={rows} placeholder={placeholder}
+          onChange={(e) => ctx.us(k, e.target.value)} className="mt-1"
+        />
+      ) : (
+        <Input
+          id={`set-${k}`} type={type} value={value} placeholder={placeholder}
+          onChange={(e) => ctx.us(k, e.target.value)} className="mt-1"
+        />
+      )}
+    </div>
+  );
+}
+
+function Select({
+  ctx, k, label, options,
+}: {
+  ctx: Ctx; k: string; label: string; options: readonly string[];
 }) {
   return (
-    <div className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-      <div className="flex items-center gap-3">
-        <div className="text-gray-400 dark:text-gray-500">{icon}</div>
-        <div>
-          <div className="text-sm font-medium text-gray-900 dark:text-white">{label}</div>
-          <div className="text-[11px] text-gray-500 dark:text-gray-400">{desc}</div>
-        </div>
-      </div>
-      <Switch checked={!!settings[k]} onCheckedChange={(v) => us(k, v)} />
+    <div>
+      <Label htmlFor={`set-${k}`}>{label}</Label>
+      <select
+        id={`set-${k}`}
+        value={String(ctx.settings[k] ?? options[0])}
+        onChange={(e) => ctx.us(k, e.target.value)}
+        className="mt-1 flex h-11 w-full rounded-md border border-gray-300 bg-transparent px-3 text-sm dark:border-gray-700 sm:h-9"
+      >
+        {options.map((option) => (
+          <option key={option} value={option}>{option}</option>
+        ))}
+      </select>
     </div>
-  )
+  );
+}
+
+function Num({
+  ctx, k, label, min, max, step = 1,
+}: {
+  ctx: Ctx; k: string; label: string; min: number; max: number; step?: number;
+}) {
+  return (
+    <div>
+      <Label htmlFor={`set-${k}`}>{label}</Label>
+      <Input
+        id={`set-${k}`} type="number" min={min} max={max} step={step}
+        value={typeof ctx.settings[k] === "number" ? (ctx.settings[k] as number) : ""}
+        onChange={(e) => ctx.us(k, Number(e.target.value))}
+        className="mt-1"
+      />
+    </div>
+  );
+}
+
+function Heading({ children }: { children: React.ReactNode }) {
+  return <h3 className="mb-2 mt-6 text-sm font-semibold text-gray-900 first:mt-0 dark:text-white">{children}</h3>;
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return <p className="text-xs text-gray-500 dark:text-gray-400">{children}</p>;
 }
 
 export function ProfileSettings() {
   const { theme, setTheme } = useTheme();
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
-  const [originalSettings, setOriginalSettings] = useState<SiteSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [originalSettings, setOriginalSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
-  const [typingLines, setTypingLines] = useState<string[]>(["Full Stack Developer", "Problem Solver"]);
+  const [typingLines, setTypingLines] = useState<string[]>(["Backend SDE", "Java / Spring Boot"]);
 
   const showMessage = (type: "success" | "error", text: string) => {
     setMessage({ type, text });
-    setTimeout(() => setMessage(null), 4000);
+    setTimeout(() => setMessage(null), 5000);
   };
 
- useEffect(() => {
-    let cancelled = false
+  useEffect(() => {
+    let cancelled = false;
     void (async () => {
       try {
-        setLoading(true)
-        const res = await fetch("/api/settings")
+        const res = await fetch("/api/settings");
         if (!cancelled && res.ok) {
-          const data = await res.json()
-          const merged = { ...DEFAULT_SETTINGS, ...data }
-          const pl = safeParseStringArray(merged.heroTypingLines)
-          merged.heroTypingLines = safeStringifyArray(pl.length > 0 ? pl : ["Full Stack Developer", "Problem Solver"])
+          const data = await res.json();
+          const merged: Settings = { ...DEFAULT_SETTINGS, ...data };
+          merged.musicPlaylist = editorPlaylist(data);
+          merged.musicDefaultVolume =
+            typeof data.musicDefaultVolume === "number" ? data.musicDefaultVolume : 0.3;
+          if (data.enableMusic === undefined) merged.enableMusic = true;
+          // One chat switch: chatBotEnabled is the truth, enableRag mirrors it.
+          merged.chatBotEnabled = data.chatBotEnabled === true;
+          const pl = safeParseStringArray(merged.heroTypingLines);
           if (!cancelled) {
-            setTypingLines(pl.length > 0 ? pl : ["Full Stack Developer", "Problem Solver"])
-            setSettings(merged)
-            setOriginalSettings(merged)
+            setTypingLines(pl.length > 0 ? pl : ["Backend SDE", "Java / Spring Boot"]);
+            setSettings(merged);
+            setOriginalSettings(merged);
           }
         }
-      } catch {
-        if (!cancelled) setTypingLines(["Full Stack Developer", "Problem Solver"])
-      } finally {
-        if (!cancelled) setLoading(false)
+      } catch { /* defaults stay */ } finally {
+        if (!cancelled) setLoading(false);
       }
-    })()
-    return () => { cancelled = true }
-  }, [])
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
-  const us = (key: keyof SiteSettings, value: string | boolean) => setSettings((p) => ({ ...p, [key]: value }));
-  const hasChanges = JSON.stringify(settings) !== JSON.stringify(originalSettings);
+  const us = (key: string, value: Value) =>
+    setSettings((p) => ({ ...p, [key]: value }));
+  const ctx: Ctx = { settings, us };
+  const hasChanges =
+    JSON.stringify(settings) !== JSON.stringify(originalSettings) ||
+    JSON.stringify(typingLines) !==
+      JSON.stringify(safeParseStringArray(originalSettings.heroTypingLines));
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const stl = safeStringifyArray(typingLines.filter((l) => l.trim()));
-      const payload = { ...settings, heroTypingLines: stl };
-      const res = await fetch("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const cleanedPlaylist = sanitizeMusicPlaylist(settings.musicPlaylist) ?? [];
+      const payload = {
+        ...settings,
+        heroTypingLines: JSON.stringify(typingLines.filter((l) => l.trim())),
+        musicPlaylist: cleanedPlaylist,
+      };
+      const res = await fetch("/api/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
       if (!res.ok) throw new Error();
-      setOriginalSettings({ ...settings, heroTypingLines: stl });
-      showMessage("success", "Settings saved successfully!");
-    } catch { showMessage("error", "Failed to save settings."); }
-    finally { setSaving(false); }
+      const next = { ...settings, musicPlaylist: cleanedPlaylist };
+      setSettings(next);
+      setOriginalSettings(next);
+      showMessage("success", "Settings saved — live on the public site.");
+    } catch {
+      showMessage("error", "Failed to save settings.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleReset = () => { setSettings(originalSettings); setTypingLines(safeParseStringArray(originalSettings.heroTypingLines)); };
+  const handleReset = () => {
+    setSettings(originalSettings);
+    setTypingLines(safeParseStringArray(originalSettings.heroTypingLines));
+  };
 
-  if (loading) return <div className="flex items-center justify-center py-20"><Loader2 className="w-6 h-6 animate-spin text-gray-400 mr-3" /><span className="text-gray-400">Loading...</span></div>;
+  const handleSocialSync = async () => {
+    setSyncing(true);
+    try {
+      // Sync reads saved settings, so save first if there are edits.
+      if (hasChanges) await handleSave();
+      const res = await fetch("/api/social-sync", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Sync failed");
+      const parts = [
+        data.github ? `GitHub ${data.github.publicRepos} repos / ${data.github.followers} followers` : "",
+        data.youtube ? `YouTube ${data.youtube.videos} videos` : "",
+        ...(data.errors ?? []),
+      ].filter(Boolean);
+      showMessage("success", `Social sync done: ${parts.join(" · ")}`);
+      setSettings((p) => ({ ...p, socialSyncedAt: data.syncedAt ?? p.socialSyncedAt }));
+      setOriginalSettings((p) => ({ ...p, socialSyncedAt: data.syncedAt ?? p.socialSyncedAt }));
+    } catch (error) {
+      showMessage("error", error instanceof Error ? error.message : "Sync failed");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
+  const disabledMdx = new Set(
+    typeof settings.mdxDisabledComponents === "string"
+      ? settings.mdxDisabledComponents.split(",").map((n) => n.trim()).filter(Boolean)
+      : []
+  );
+  const toggleMdx = (name: string, enabled: boolean) => {
+    const next = new Set(disabledMdx);
+    if (enabled) next.delete(name); else next.add(name);
+    us("mdxDisabledComponents", [...next].join(","));
+  };
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="mr-3 h-6 w-6 animate-spin text-gray-400" />
+        <span className="text-gray-400">Loading...</span>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div><h2 className="text-lg font-semibold text-gray-900 dark:text-white">Settings</h2><p className="text-sm text-gray-500 dark:text-gray-400">Manage your portfolio</p></div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Settings</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Every setting here is live on the public site after Save.
+          </p>
+        </div>
         <div className="flex items-center gap-2">
-          {hasChanges && <Button variant="outline" size="sm" onClick={handleReset}><RotateCcw className="w-3.5 h-3.5 mr-1" />Undo</Button>}
-          <Button size="sm" onClick={handleSave} disabled={saving || !hasChanges}>{saving ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Save className="w-3.5 h-3.5 mr-1" />}Save</Button>
+          {hasChanges && (
+            <Button variant="outline" size="sm" onClick={handleReset}>
+              <RotateCcw className="mr-1 h-3.5 w-3.5" />Undo
+            </Button>
+          )}
+          <Button size="sm" onClick={handleSave} disabled={saving || !hasChanges}>
+            {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Save className="mr-1 h-3.5 w-3.5" />}
+            Save
+          </Button>
         </div>
       </div>
-      {message && <div className={`flex items-center gap-2 p-3 rounded-xl border ${message.type === "success" ? "bg-green-50 dark:bg-green-900/10 border-green-200 dark:border-green-800/30 text-green-700 dark:text-green-400" : "bg-red-50 dark:bg-red-900/10 border-red-200 dark:border-red-800/30 text-red-700 dark:text-red-400"}`}>{message.type === "success" ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}<span className="text-sm">{message.text}</span></div>}
 
-      <div className="flex overflow-x-auto gap-1 pb-1 scrollbar-hide border-b border-gray-200 dark:border-gray-700">
+      {message && (
+        <div className={`flex items-center gap-2 rounded-xl border p-3 ${message.type === "success" ? "border-green-200 bg-green-50 text-green-700 dark:border-green-800/30 dark:bg-green-900/10 dark:text-green-400" : "border-red-200 bg-red-50 text-red-700 dark:border-red-800/30 dark:bg-red-900/10 dark:text-red-400"}`}>
+          {message.type === "success"
+            ? <CheckCircle2 className="h-4 w-4 shrink-0" />
+            : <AlertCircle className="h-4 w-4 shrink-0" />}
+          <span className="text-sm">{message.text}</span>
+        </div>
+      )}
+
+      <div className="scrollbar-hide flex gap-1 overflow-x-auto border-b border-gray-200 pb-1 dark:border-gray-700" role="tablist" aria-label="Settings sections">
         {TABS.map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-2.5 text-sm font-medium border-b-2 transition-colors ${activeTab === tab.id ? "border-blue-500 text-blue-600 dark:text-blue-400" : "border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"}`}>
-            <tab.icon className="w-3.5 h-3.5" /><span className="hidden sm:inline">{tab.label}</span>
+          <button
+            key={tab.id}
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"}`}
+          >
+            <tab.icon className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{tab.label}</span>
           </button>
         ))}
       </div>
 
-      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 sm:p-6 bg-white dark:bg-gray-900">
-
-        {/* PROFILE */}
+      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-6">
         {activeTab === "profile" && (
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Profile Information</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><Label>Full Name</Label><Input value={settings.name} onChange={(e) => us("name", e.target.value)} className="mt-1" /></div>
-              <div><Label>Title / Role</Label><Input value={settings.title} onChange={(e) => us("title", e.target.value)} className="mt-1" /></div>
-              <div className="sm:col-span-2"><Label>Bio</Label><Textarea value={settings.description} onChange={(e) => us("description", e.target.value)} rows={3} className="mt-1" /></div>
-              <div><Label>Email</Label><Input type="email" value={settings.email} onChange={(e) => us("email", e.target.value)} className="mt-1" /></div>
-              <div><Label>Location</Label><Input value={settings.location} onChange={(e) => us("location", e.target.value)} className="mt-1" /></div>
-              <div><Label>Avatar URL</Label><Input value={settings.avatarUrl} onChange={(e) => us("avatarUrl", e.target.value)} className="mt-1" /></div>
-              <div><Label>Resume URL</Label><Input value={settings.resumeUrl} onChange={(e) => us("resumeUrl", e.target.value)} className="mt-1" /></div>
+            <Heading>Profile information</Heading>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="name" label="Full Name" />
+              <Text ctx={ctx} k="shortname" label="Short Name" />
+              <Text ctx={ctx} k="title" label="Title / Role (hero + SEO)" />
+              <Text ctx={ctx} k="occupation" label="Occupation (About)" />
+              <Text ctx={ctx} k="company" label="Company (About)" />
+              <Text ctx={ctx} k="tagline" label="Tagline (About)" />
+              <Text ctx={ctx} k="description" label="Hero / SEO Description" wide rows={3} />
+              <Text ctx={ctx} k="bio" label="Bio (About)" wide rows={4} />
+              <Text ctx={ctx} k="email" label="Email" type="email" />
+              <Text ctx={ctx} k="phone" label="Phone" />
+              <Text ctx={ctx} k="location" label="Location" />
+              <Text ctx={ctx} k="avatarUrl" label="Avatar URL" />
+              <Text ctx={ctx} k="resumeUrl" label="Resume URL" />
             </div>
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mt-6 mb-4">Social Links</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><Label>GitHub</Label><Input value={settings.githubUrl} onChange={(e) => us("githubUrl", e.target.value)} className="mt-1" /></div>
-              <div><Label>LinkedIn</Label><Input value={settings.linkedinUrl} onChange={(e) => us("linkedinUrl", e.target.value)} className="mt-1" /></div>
-              <div><Label>Twitter / X</Label><Input value={settings.twitterUrl} onChange={(e) => us("twitterUrl", e.target.value)} className="mt-1" /></div>
-              <div><Label>Website</Label><Input value={settings.websiteUrl} onChange={(e) => us("websiteUrl", e.target.value)} className="mt-1" /></div>
+            <Toggle ctx={ctx} k="showPhone" label="Show phone on Contact" desc="Off hides the number everywhere public" />
+            <Heading>Social links</Heading>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="githubUrl" label="GitHub" />
+              <Text ctx={ctx} k="linkedinUrl" label="LinkedIn" />
+              <Text ctx={ctx} k="twitterUrl" label="Twitter / X" />
+              <Text ctx={ctx} k="websiteUrl" label="Website" />
+              <Text ctx={ctx} k="youtube" label="YouTube" />
+              <Text ctx={ctx} k="spotify" label="Spotify" />
+              <Text ctx={ctx} k="codechef" label="CodeChef" />
+              <Text ctx={ctx} k="leetcode" label="LeetCode" />
+            </div>
+            <Heading>Structured profile (JSON)</Heading>
+            <Note>Skills drive the home Stack matrix. Certifications/carousel are stored profile data used by About/profile consumers.</Note>
+            <div className="grid grid-cols-1 gap-4">
+              <Text ctx={ctx} k="skills" label="Skills JSON" rows={3} placeholder='[{"category":"Backend","skills":["Java","Spring Boot"]}]' />
+              <Text ctx={ctx} k="certifications" label="Certifications JSON" rows={2} />
+              <Text ctx={ctx} k="carouselImages" label="Carousel Images JSON" rows={2} />
+              <Text ctx={ctx} k="codeReviewPhilosophy" label="Code Review Philosophy" rows={2} />
+              <Text ctx={ctx} k="agileExperience" label="Agile Experience" rows={2} />
             </div>
           </div>
         )}
 
-        {/* HERO */}
         {activeTab === "hero" && (
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Hero Section</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Stored profile copy. The landing hero is the fixed one-idea design (Backend SDE — Java / Spring Boot) and does not render typing lines.</p>
-            <div><Label>Greeting</Label><Input value={settings.heroGreeting} onChange={(e) => us("heroGreeting", e.target.value)} className="mt-1" /></div>
-            <div>
-              <div className="flex items-center justify-between mb-2"><Label>Typing Lines</Label><Button type="button" variant="outline" size="sm" onClick={() => setTypingLines([...typingLines, ""])} className="h-7 text-xs"><Plus className="w-3 h-3 mr-1" />Add</Button></div>
-              <div className="space-y-2">{typingLines.map((line, i) => (<div key={i} className="flex items-center gap-2"><span className="text-xs text-gray-400 w-6 shrink-0 text-right">{i + 1}.</span><Input value={line} onChange={(e) => { const n = [...typingLines]; n[i] = e.target.value; setTypingLines(n); }} className="flex-1" /><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-gray-400 hover:text-red-500" onClick={() => typingLines.length > 1 && setTypingLines(typingLines.filter((_, idx) => idx !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></div>))}</div>
-              <div className="mt-3 p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                <div className="text-[10px] text-gray-400 mb-1 font-medium">PREVIEW</div>
-                <div className="text-sm text-gray-700 dark:text-gray-300">{settings.heroGreeting} <span className="text-blue-600 dark:text-blue-400 font-semibold">{typingLines[0] || "..."}</span><span className="animate-pulse text-gray-400">|</span></div>
-              </div>
+            <Heading>Hero section</Heading>
+            <Toggle ctx={ctx} k="showHero" label="Show hero" />
+            <Toggle ctx={ctx} k="showHeroSocials" label="Show hero socials" />
+            <Toggle ctx={ctx} k="showResumeButton" label="Show resume button" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="heroGreeting" label="Greeting" />
+              <Text ctx={ctx} k="heroBadge" label="Badge" />
+              <Text ctx={ctx} k="heroCtaText" label="Primary CTA Text" />
+              <Text ctx={ctx} k="heroCtaUrl" label="Primary CTA URL" />
+              <Text ctx={ctx} k="heroSecondaryCtaText" label="Secondary CTA Text" />
+              <Text ctx={ctx} k="heroSecondaryCtaUrl" label="Secondary CTA URL" />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-              <div><Label>CTA Text</Label><Input value={settings.heroCtaText} onChange={(e) => us("heroCtaText", e.target.value)} className="mt-1" /></div>
-              <div><Label>CTA URL</Label><Input value={settings.heroCtaUrl} onChange={(e) => us("heroCtaUrl", e.target.value)} className="mt-1" /></div>
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <Label>Role lines (shown under hero copy)</Label>
+                <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
+                  onClick={() => setTypingLines([...typingLines, ""])}>
+                  <Plus className="mr-1 h-3 w-3" />Add
+                </Button>
+              </div>
+              <div className="space-y-2">
+                {typingLines.map((line, i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="w-6 shrink-0 text-right text-xs text-gray-400">{i + 1}.</span>
+                    <Input
+                      value={line} className="flex-1" aria-label={`Role line ${i + 1}`}
+                      onChange={(e) => {
+                        const next = [...typingLines];
+                        next[i] = e.target.value;
+                        setTypingLines(next);
+                      }}
+                    />
+                    <Button type="button" variant="ghost" size="icon"
+                      className="h-8 w-8 shrink-0 text-gray-400 hover:text-red-500"
+                      aria-label={`Remove role line ${i + 1}`}
+                      onClick={() => typingLines.length > 1 &&
+                        setTypingLines(typingLines.filter((_, idx) => idx !== i))}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
         )}
 
-        {/* APPEARANCE */}
+        {activeTab === "sections" && (
+          <div className="space-y-2">
+            <Heading>Home sections — hide / edit</Heading>
+            <Toggle ctx={ctx} k="showProof" label="Proof counts strip" />
+            <Toggle ctx={ctx} k="showStack" label="Stack section" />
+            <Toggle ctx={ctx} k="showWriting" label="Writing & courses section" />
+            <Toggle ctx={ctx} k="showApps" label="Also building (apps) section" />
+            <Toggle ctx={ctx} k="showHomeContact" label="Home contact close" />
+            <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+              <Text ctx={ctx} k="projectsHeading" label="Projects Heading" />
+              <Text ctx={ctx} k="projectsSubheading" label="Projects Subheading" />
+              <Text ctx={ctx} k="stackHeading" label="Stack Heading" />
+              <Text ctx={ctx} k="writingHeading" label="Writing Heading" />
+              <Text ctx={ctx} k="appsHeading" label="Apps Heading" />
+              <Num ctx={ctx} k="homeProjectCount" label="Home Projects Shown" min={1} max={12} />
+              <Num ctx={ctx} k="homeBlogCount" label="Home Posts Shown" min={0} max={12} />
+              <Text ctx={ctx} k="homeContactHeading" label="Home Contact Heading" wide />
+              <Text ctx={ctx} k="homeContactText" label="Home Contact Text" wide />
+            </div>
+            <Heading>App cards</Heading>
+            <Toggle ctx={ctx} k="showGspace" label="GSpace card" />
+            <Toggle ctx={ctx} k="showMarkdownStudio" label="Markdown Studio card" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="gspaceUrl" label="GSpace URL" />
+              <Text ctx={ctx} k="markdownStudioUrl" label="Markdown Studio URL" />
+            </div>
+          </div>
+        )}
+
         {activeTab === "appearance" && (
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Theme</h3>
-            <div className="flex items-center justify-between p-3 rounded-lg bg-gray-50 dark:bg-gray-800/50">
-              <div><div className="text-sm font-medium text-gray-900 dark:text-white">Preview</div></div>
+            <Heading>Theme</Heading>
+            <div className="flex items-center justify-between rounded-lg bg-gray-50 p-3 dark:bg-gray-800/50">
+              <div className="text-sm font-medium text-gray-900 dark:text-white">Preview (this device)</div>
               <div className="flex items-center gap-1.5">
-                <button onClick={() => setTheme("light")} className={`p-2 rounded-lg ${theme === "light" ? "bg-white shadow-sm" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}><Sun className="w-4 h-4" /></button>
-                <button onClick={() => setTheme("dark")} className={`p-2 rounded-lg ${theme === "dark" ? "bg-gray-800 shadow-sm" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}><Moon className="w-4 h-4" /></button>
-                <button onClick={() => setTheme("system")} className={`p-2 rounded-lg ${theme === "system" ? "bg-gray-200 shadow-sm" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}><Monitor className="w-4 h-4" /></button>
+                {[
+                  { value: "light", icon: Sun, label: "Light" },
+                  { value: "dark", icon: Moon, label: "Dark" },
+                  { value: "system", icon: Monitor, label: "System" },
+                ].map(({ value, icon: Icon, label }) => (
+                  <button key={value} onClick={() => setTheme(value)} aria-label={`${label} preview`}
+                    aria-pressed={theme === value}
+                    className={`min-h-11 min-w-11 rounded-lg p-2 ${theme === value ? "bg-white shadow-sm dark:bg-gray-800" : "hover:bg-gray-100 dark:hover:bg-gray-800"}`}>
+                    <Icon className="h-4 w-4" />
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><Label>Primary Color</Label><div className="flex items-center gap-2 mt-1"><input type="color" value={settings.primaryColor} onChange={(e) => us("primaryColor", e.target.value)} className="w-10 h-10 rounded-lg border-0 cursor-pointer" /><Input value={settings.primaryColor} onChange={(e) => us("primaryColor", e.target.value)} className="flex-1 font-mono text-sm" /></div></div>
-              <div><Label>Accent</Label><div className="flex items-center gap-2 mt-1"><input type="color" value={settings.accentColor} onChange={(e) => us("accentColor", e.target.value)} className="w-10 h-10 rounded-lg border-0 cursor-pointer" /><Input value={settings.accentColor} onChange={(e) => us("accentColor", e.target.value)} className="flex-1 font-mono text-sm" /></div></div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select ctx={ctx} k="defaultTheme" label="Default Theme (new visitors)" options={["dark", "light", "system"]} />
+              <Select ctx={ctx} k="fontFamily" label="Font Family" options={["geist", "inter", "system", "serif", "mono"]} />
+              <Select ctx={ctx} k="layoutStyle" label="Layout Width" options={["modern", "compact", "wide"]} />
+              <div>
+                <Label htmlFor="set-primaryColor">Primary Color</Label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input id="set-primaryColor" type="color" value={String(settings.primaryColor)}
+                    onChange={(e) => us("primaryColor", e.target.value)}
+                    className="h-11 w-11 cursor-pointer rounded-lg border-0" />
+                  <Input value={String(settings.primaryColor)} className="flex-1 font-mono text-sm"
+                    aria-label="Primary color hex"
+                    onChange={(e) => us("primaryColor", e.target.value)} />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="set-accentColor">Accent Color</Label>
+                <div className="mt-1 flex items-center gap-2">
+                  <input id="set-accentColor" type="color" value={String(settings.accentColor)}
+                    onChange={(e) => us("accentColor", e.target.value)}
+                    className="h-11 w-11 cursor-pointer rounded-lg border-0" />
+                  <Input value={String(settings.accentColor)} className="flex-1 font-mono text-sm"
+                    aria-label="Accent color hex"
+                    onChange={(e) => us("accentColor", e.target.value)} />
+                </div>
+              </div>
             </div>
-            <div className="space-y-3 pt-2">
-              <FeatureRow k="enableAnimations" label="Animations" desc="Transitions and hover effects" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
-              <FeatureRow k="enableParticles" label="Particles" desc="Stored only — no particle background in the current design" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
-              <FeatureRow k="roundedCorners" label="Rounded" desc="Rounded cards and buttons" icon={<Layout className="w-4 h-4" />} settings={settings} us={us} />
-            </div>
+            <Toggle ctx={ctx} k="allowThemeToggle" label="Theme toggle in navbar" />
+            <Toggle ctx={ctx} k="enableAnimations" label="Animations" desc="Transitions and hover effects site-wide" />
+            <Toggle ctx={ctx} k="enableParticles" label="Particles" desc="Soft particle background (desktop, motion-safe)" />
+            <Toggle ctx={ctx} k="roundedCorners" label="Rounded corners" desc="Off = square cards and buttons" />
           </div>
         )}
 
-        {/* FEATURES */}
         {activeTab === "features" && (
-          <div className="space-y-3">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Features</h3>
-            <FeatureRow k="enableBlog" label="Blog" desc="Blog section" icon={<MessageSquare className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableProjects" label="Projects" desc="Projects section" icon={<Layout className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableCourses" label="Courses" desc="Courses section" icon={<GraduationCap className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableSnippets" label="Snippets" desc="Code snippets section" icon={<Code2 className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableComments" label="Comments" desc="Allow comments" icon={<MessageSquare className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableRag" label="AI Chat" desc="RAG chatbot" icon={<Zap className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="enableContact" label="Contact" desc="Contact form" icon={<Globe className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="showVisitorCount" label="Visitor Counter" desc="Stored only — not shown on the public site yet" icon={<Eye className="w-4 h-4" />} settings={settings} us={us} />
-            <FeatureRow k="showGithubStats" label="GitHub Stats" desc="Stored only — not shown on the public site yet" icon={<Code2 className="w-4 h-4" />} settings={settings} us={us} />
-            <div className="pt-2"><Label>Contact Email</Label><Input value={settings.contactEmail} onChange={(e) => us("contactEmail", e.target.value)} className="mt-1" /></div>
+          <div className="space-y-2">
+            <Heading>Sections (nav + page + API)</Heading>
+            <Note>Turning a section off hides it from nav/footer/home, 404s its pages, and stops its public API. Admin managers keep working.</Note>
+            <Toggle ctx={ctx} k="enableBlog" label="Blog" />
+            <Toggle ctx={ctx} k="enableProjects" label="Projects" />
+            <Toggle ctx={ctx} k="enableCourses" label="Courses" />
+            <Toggle ctx={ctx} k="enableSnippets" label="Snippets" />
+            <Toggle ctx={ctx} k="enableAbout" label="About" />
+            <Toggle ctx={ctx} k="enableContact" label="Contact" desc="Page + form API" />
+            <Toggle ctx={ctx} k="enableComments" label="Comments" desc="UI + posting API" />
+            <Toggle ctx={ctx} k="chatBotEnabled" label="AI Chat" desc="Widget + chat API. Behaviour/data: AI Chat Bot section" />
+            <Heading>Chrome & widgets</Heading>
+            <Toggle ctx={ctx} k="showSearch" label="Global search" />
+            <Toggle ctx={ctx} k="showNotifications" label="Notification bell" />
+            <Toggle ctx={ctx} k="showVisitorSettingsButton" label="Visitor display-settings gear" />
+            <Toggle ctx={ctx} k="showBackToTop" label="Back to top" />
+            <Toggle ctx={ctx} k="enableKeyboardShortcuts" label="Keyboard shortcuts overlay" />
+            <Toggle ctx={ctx} k="showBottomNav" label="Phone bottom nav" />
+            <Heading>Announcement & maintenance</Heading>
+            <Toggle ctx={ctx} k="showAnnouncement" label="Announcement bar" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="announcementText" label="Announcement Text" wide />
+              <Text ctx={ctx} k="announcementUrl" label="Announcement URL (optional)" wide />
+            </div>
+            <Toggle ctx={ctx} k="maintenanceMode" label="Maintenance mode" desc="Visitors see the message below; /admin stays open" />
+            <Text ctx={ctx} k="maintenanceMessage" label="Maintenance Message" wide />
+            <Heading>Stats & contact email</Heading>
+            <Toggle ctx={ctx} k="showVisitorCount" label="Visitor counter" desc="Counts sessions, shown in footer" />
+            <Toggle ctx={ctx} k="showGithubStats" label="GitHub stats" desc="From Social sync cache, shown in footer" />
+            <Toggle ctx={ctx} k="showContactEmail" label="Show contact email" desc="Uses the address below instead of profile email" />
+            <Text ctx={ctx} k="contactEmail" label="Contact Email" type="email" wide />
+            <Heading>Content display</Heading>
+            <Toggle ctx={ctx} k="showShareButtons" label="Share buttons" />
+            <Toggle ctx={ctx} k="showRelatedContent" label="Related content" />
+            <Toggle ctx={ctx} k="showToc" label="Table of contents" />
+            <Toggle ctx={ctx} k="showBreadcrumbs" label="Breadcrumbs" />
+            <Toggle ctx={ctx} k="showReadingProgress" label="Reading progress bar" />
+            <Toggle ctx={ctx} k="showViewCounter" label="View counter" />
           </div>
         )}
 
-        {/* EXPERIMENTS — NEW */}
         {activeTab === "experiments" && (
-          <div className="space-y-5">
-            <div><h3 className="text-sm font-semibold text-gray-900 dark:text-white">Experimental</h3><p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Toggle off if issues occur.</p></div>
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center text-violet-600 dark:text-violet-400"><MousePointer2 className="w-5 h-5" /></div>
-                  <div><div className="text-sm font-semibold text-gray-900 dark:text-white">Custom Cursor</div><p className="text-[11px] text-gray-500 dark:text-gray-400">Dot + delayed circle following mouse</p></div>
-                </div>
-                <Switch checked={!!settings.enableCustomCursor} onCheckedChange={(v) => us("enableCustomCursor", v)} />
-              </div>
-              {!!settings.enableCustomCursor && (
-                <div className="ml-[52px]">
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 dark:bg-gray-800/50">
-                    <div><div className="text-xs font-medium text-gray-900 dark:text-white">Magnetic Snap</div><div className="text-[10px] text-gray-500 dark:text-gray-400">Circle snaps to interactive elements</div></div>
-                    <Switch checked={!!settings.cursorMagneticSnap} onCheckedChange={(v) => us("cursorMagneticSnap", v)} className="scale-75" />
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center text-rose-600 dark:text-rose-400"><Video className="w-5 h-5" /></div>
-                  <div><div className="text-sm font-semibold text-gray-900 dark:text-white">Auto-Embed</div><p className="text-[11px] text-gray-500 dark:text-gray-400">YouTube/Spotify/Twitter auto-embed</p></div>
-                </div>
-                <Switch checked={!!settings.enableAutoEmbeds} onCheckedChange={(v) => us("enableAutoEmbeds", v)} />
-              </div>
-              <div className="ml-[52px] mt-2">
-                <p className="text-[10px] text-gray-400">Pasting URLs in blogs, snippets, or courses auto-renders embedded players. You can also add embeds manually via the &quot;Embed URLs&quot; field in each editor.</p>
-                <div className="flex flex-wrap gap-1.5 mt-2">
-                  {[{ l: "YouTube", c: "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400" }, { l: "Spotify", c: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400" }, { l: "Twitter/X", c: "bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300" }, { l: "Custom iframe", c: "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400" }].map((t) => (
-                    <span key={t.l} className={`px-2 py-0.5 rounded text-[10px] font-medium ${t.c}`}>{t.l}</span>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Background Music */}
-            <div className="p-4 rounded-xl border border-gray-200 dark:border-gray-700">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400"><Music className="w-5 h-5" /></div>
-                  <div><div className="text-sm font-semibold text-gray-900 dark:text-white">Background Music</div><p className="text-[11px] text-gray-500 dark:text-gray-400">Plays on first interaction (browser autoplay policy)</p></div>
-                </div>
-                <Switch checked={!!settings.enableMusic} onCheckedChange={(v) => us("enableMusic", v)} />
-              </div>
-              <div className="ml-[52px]">
-                <Label>Music URL (mp3, wav, or audio file URL)</Label>
-                <Input
-                  value={settings.musicUrl || ""}
-                  onChange={(e) => us("musicUrl", e.target.value)}
-                  placeholder="https://example.com/background-music.mp3"
-                  className="mt-1"
-                />
-                <p className="text-[10px] text-gray-400 mt-1">Paste a direct link to an audio file. The music will loop and start playing after the visitor&apos;s first interaction.</p>
-              </div>
-            </div>
+          <div className="space-y-2">
+            <Heading>Experimental</Heading>
+            <Toggle ctx={ctx} k="enableCustomCursor" label="Custom cursor" desc="Dot + ring following the mouse (desktop only)" />
+            {settings.enableCustomCursor === true && (
+              <Toggle ctx={ctx} k="cursorMagneticSnap" label="Magnetic snap" desc="Ring snaps to interactive elements" />
+            )}
+            <Toggle ctx={ctx} k="enableAutoEmbeds" label="Auto-embed" desc="YouTube/Spotify/X players in content; off = plain links" />
           </div>
         )}
 
-        {/* SEO */}
+        {activeTab === "music" && (
+          <MusicSettings
+            enableMusic={settings.enableMusic === true}
+            onEnableMusicChange={(v) => us("enableMusic", v)}
+            playlist={settings.musicPlaylist}
+            onPlaylistChange={(musicPlaylist) =>
+              setSettings((p) => ({ ...p, musicPlaylist }))}
+            defaultVolume={settings.musicDefaultVolume}
+            onDefaultVolumeChange={(musicDefaultVolume) =>
+              setSettings((p) => ({ ...p, musicDefaultVolume }))}
+          />
+        )}
+
         {activeTab === "seo" && (
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">SEO</h3>
-            <p className="text-xs text-gray-500 dark:text-gray-400">Stored only. Canonical/OG/favicon are generated from the live site origin (NEXT_PUBLIC_SITE_URL) so they can never point at a dead domain.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="sm:col-span-2"><Label>Site URL</Label><Input value={settings.siteUrl} onChange={(e) => us("siteUrl", e.target.value)} className="mt-1" /></div>
-              <div className="sm:col-span-2"><Label>OG Image</Label><Input value={settings.ogImage} onChange={(e) => us("ogImage", e.target.value)} className="mt-1" /></div>
-              <div><Label>Favicon</Label><Input value={settings.favicon} onChange={(e) => us("favicon", e.target.value)} className="mt-1" /></div>
+            <Heading>SEO & discovery</Heading>
+            <Note>All live: metadata, canonical, OG/Twitter cards, favicon, robots.txt, sitemap, RSS, llms.txt. Site URL must be https or the live origin is used.</Note>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="siteUrl" label="Site URL (canonical origin)" wide placeholder="https://bestportofolio.vercel.app" />
+              <Text ctx={ctx} k="ogImage" label="OG Image URL" wide />
+              <Text ctx={ctx} k="favicon" label="Favicon URL" />
+              <Text ctx={ctx} k="twitterHandle" label="Twitter Handle" />
+              <Text ctx={ctx} k="seoKeywords" label="Keywords (comma separated)" wide />
+            </div>
+            <Toggle ctx={ctx} k="robotsIndex" label="Allow search indexing" desc="Off = noindex + robots disallow + empty sitemap" />
+            <Toggle ctx={ctx} k="enableRss" label="RSS feed (/feed.xml)" />
+            <Toggle ctx={ctx} k="enableLlmsTxt" label="llms.txt" />
+          </div>
+        )}
+
+        {activeTab === "pwa" && (
+          <div className="space-y-4">
+            <Heading>Progressive Web App</Heading>
+            <Toggle ctx={ctx} k="enablePwa" label="PWA / offline" desc="Off unregisters the service worker for visitors" />
+            <Toggle ctx={ctx} k="enablePwaInstallPrompt" label="Install prompt" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="pwaName" label="App Name (manifest)" wide />
+              <Text ctx={ctx} k="pwaShortName" label="Short Name (home screen)" />
+              <Num ctx={ctx} k="pwaInstallDelaySec" label="iOS Install Hint Delay (sec)" min={0} max={300} />
+              <Text ctx={ctx} k="pwaDescription" label="App Description" wide rows={2} />
+              <Text ctx={ctx} k="pwaThemeColor" label="Theme Color (#hex)" />
+              <Text ctx={ctx} k="pwaBackgroundColor" label="Background Color (#hex)" />
             </div>
           </div>
         )}
 
-        {/* FOOTER */}
+        {activeTab === "social" && (
+          <div className="space-y-4">
+            <Heading>Social sync</Heading>
+            <Note>
+              GitHub (public API) and YouTube (channel RSS) sync into the site cache.
+              X/LinkedIn have no public read API without a token, so they stay link-only
+              (Profile tab) — no fake toggle.
+            </Note>
+            <Toggle ctx={ctx} k="socialSyncEnabled" label="Enable social sync" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="githubUsername" label="GitHub Username" />
+              <Text ctx={ctx} k="youtubeChannelId" label="YouTube Channel ID" />
+            </div>
+            <Toggle ctx={ctx} k="showLatestVideos" label="Latest videos on home" desc="From the synced YouTube cache" />
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Button type="button" variant="outline" onClick={handleSocialSync}
+                disabled={syncing || settings.socialSyncEnabled !== true}>
+                {syncing
+                  ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  : <RefreshCw className="mr-1.5 h-4 w-4" />}
+                Sync now
+              </Button>
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {typeof settings.socialSyncedAt === "string" && settings.socialSyncedAt
+                  ? `Last synced ${new Date(settings.socialSyncedAt).toLocaleString()}`
+                  : "Never synced"}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "mdx" && (
+          <div className="space-y-2">
+            <Heading>MDX components</Heading>
+            <Note>Off = the component renders as plain markdown on the site and leaves the editor insert bar. Existing content is untouched.</Note>
+            {MDX_COMPONENT_NAMES.map((name) => (
+              <div key={name} className="flex min-h-11 items-center justify-between gap-3 rounded-lg p-3 hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                <span className="font-mono text-sm text-gray-900 dark:text-white">&lt;{name} /&gt;</span>
+                <Switch
+                  checked={!disabledMdx.has(name)}
+                  onCheckedChange={(v) => toggleMdx(name, v)}
+                  aria-label={`${name} component`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === "backup" && (
+          <div className="space-y-2">
+            <Heading>Backup defaults</Heading>
+            <Note>Used by Backup export when no entities are picked there. Export/restore itself lives in the Backup section.</Note>
+            <Toggle ctx={ctx} k="backupIncludeUsers" label="Include admin users by default" desc="Usernames/roles only, never password hashes" />
+            <Toggle ctx={ctx} k="backupIncludeMessages" label="Include contact messages by default" />
+          </div>
+        )}
+
         {activeTab === "footer" && (
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-4">Footer</h3>
-            <div><Label>Footer Text</Label><Textarea value={settings.footerText} onChange={(e) => us("footerText", e.target.value)} rows={2} className="mt-1" /></div>
-            <div><Label>Copyright Name</Label><Input value={settings.copyrightName} onChange={(e) => us("copyrightName", e.target.value)} className="mt-1" /></div>
+            <Heading>Footer</Heading>
+            <Text ctx={ctx} k="footerText" label="Footer Text" wide rows={2} />
+            <Text ctx={ctx} k="copyrightName" label="Copyright / Site Name" wide />
           </div>
         )}
       </div>
 
-      {hasChanges && <div className="fixed bottom-0 left-0 right-0 p-3 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700 lg:hidden z-40"><Button onClick={handleSave} disabled={saving} className="w-full">{saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Save className="w-4 h-4 mr-1.5" />}Save</Button></div>}
+      {hasChanges && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900 lg:hidden">
+          <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full">
+            {saving
+              ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              : <Save className="mr-1.5 h-4 w-4" />}
+            Save settings
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

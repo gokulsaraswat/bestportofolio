@@ -32,12 +32,15 @@ const ALL_PERMISSIONS = [
   { key: 'backup', label: 'Backup', icon: Database },
   { key: 'logs', label: 'Operation Logs', icon: History },
   { key: 'users', label: 'Manage Users', icon: UserPlus },
+  { key: 'blog-ideas', label: 'Blog Ideas', icon: FileText },
+  { key: 'comments', label: 'Comments', icon: Mail },
+  { key: 'rag-bot', label: 'AI Chat Bot', icon: Settings },
 ]
 
 interface UserPermissions {
   blogs?: boolean; projects?: boolean; courses?: boolean; snippets?: boolean;
   todos?: boolean; messages?: boolean; settings?: boolean; backup?: boolean;
-  logs?: boolean; users?: boolean;
+  logs?: boolean; users?: boolean; 'blog-ideas'?: boolean; comments?: boolean; 'rag-bot'?: boolean;
 }
 
 interface User {
@@ -191,7 +194,7 @@ export function UserManager() {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Note: these checkboxes are stored but not yet enforced — access is decided by role alone until granular permissions are switched on. Admin role gets all sections automatically.</p>
+            <p className="text-xs text-muted-foreground mt-2">Checked boxes grant that section on top of the role (enforced in the nav and the API). Unchecking never removes a section the role already gives. Admin role gets all sections automatically.</p>
           </div>
         </CardContent>
       </Card>

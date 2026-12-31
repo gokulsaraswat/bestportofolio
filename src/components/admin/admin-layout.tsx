@@ -49,7 +49,7 @@ import { SnippetManager } from './snippet-manager'
 import { CommentManager } from './comment-manager'
 import OperationLogsViewer from "./operation-logs-viewer";
 import { BlogIdeasManager } from './blog-ideas-manager'
-import { hasPermission } from '@/lib/permissions'
+import { hasPermission, type AdminSection } from '@/lib/permissions'
 
 type Section = 'dashboard' | 'blogs' | 'blog-ideas' | 'projects' | 'courses' | 'snippets' | 'messages' | 'comments' | 'todos' | 'backup' | 'rag-bot' | 'users' | 'settings' | 'logs';
 
@@ -211,11 +211,11 @@ const pageVariants = {
     duration: 0.2,
   }
 
-export function AdminLayout({ onLogout, role = 'admin' }: { onLogout: () => void; role?: string }) {
+export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogout: () => void; role?: string; permissions?: string[] }) {
   const [activeSection, setActiveSection] = useState<Section>('dashboard')
   const [mobileOpen, setMobileOpen] = useState(false)
 
-  const filteredNavItems = navItems.filter(item => hasPermission(role, item.id))
+  const filteredNavItems = navItems.filter(item => hasPermission(role, item.id, permissions as AdminSection[] | undefined))
 
   const handleNavigate = (section: string) => {
     setActiveSection(section as Section)

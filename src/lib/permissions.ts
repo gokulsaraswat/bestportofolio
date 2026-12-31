@@ -14,12 +14,11 @@
  *     snippets) sees unpublished items; viewer and other editors get the
  *     public, published-only view.
  *
- * Granular `AdminUser.permissions` checkboxes (user-manager.tsx) are stored
- * but deliberately NOT enforced: the role map above is the sole authority.
- * Enforcing them needs an Ft decision first -- additive grants would suddenly
- * activate any stale checked boxes (incl. backup/users/settings), while
- * restrictive checks could lock existing editors out. Until then the UI
- * labels them as not yet enforced; do not treat a checked box as access.
+ * Granular `AdminUser.permissions` checkboxes (user-manager.tsx) are
+ * additive grants on top of the role map (Ft all-permissions decision,
+ * 2026-12-31): a checked box grants that section, unchecking never
+ * removes a section the role already gives. Enforced identically in
+ * the admin nav and in requirePermission on the server.
  */
 
 export const ADMIN_SECTIONS = [
@@ -51,8 +50,35 @@ export const ROLE_PERMISSIONS: Record<AdminRole, readonly AdminSection[]> = {
   viewer: ['dashboard'],
 }
 
-/** True when `role` may use `section`. Unknown or missing roles return false. */
-export function hasPermission(role: string | null | undefined, section: AdminSection): boolean {
+/** Parse the stored AdminUser.permissions JSON into granted sections. */
+export function parsePermissionGrants(raw: string | null | undefined): AdminSection[] {
+  if (!raw) return []
+  try {
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    return ADMIN_SECTIONS.filter((section) => parsed[section] === true)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * True when `role` may use `section`, by role map or by an additive
+ * granular grant. Unknown or missing roles get nothing beyond grants.
+ */
+export function hasPermission(
+  role: string | null | undefined,
+  section: AdminSection,
+  grants?: readonly AdminSection[]
+): boolean {
+  if (grants?.includes(section)) return true
   if (!role || !Object.prototype.hasOwnProperty.call(ROLE_PERMISSIONS, role)) return false
   return ROLE_PERMISSIONS[role as AdminRole].includes(section)
+}
+
+/** Every section a user may use: role map union granular grants. */
+export function effectiveSections(
+  role: string | null | undefined,
+  grants?: readonly AdminSection[]
+): AdminSection[] {
+  return ADMIN_SECTIONS.filter((section) => hasPermission(role, section, grants))
 }

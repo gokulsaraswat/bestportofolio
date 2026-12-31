@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
-import { getFeatureToggles } from '@/lib/site-settings'
+import { getFeatureToggles, getSiteSettings } from '@/lib/site-settings'
+import { numberSetting, stringSetting } from '@/lib/settings-registry'
 
 /**
  * ============================================================================
@@ -89,6 +90,7 @@ export async function POST(request: NextRequest) {
     // Per-IP rate limiting lives in src/proxy.ts (20 requests / 10 min);
     // the caps below bound what one allowed request can spend.
     const toggles = await getFeatureToggles()
+    const chatSettings = await getSiteSettings()
     if (!toggles?.chatEnabled) {
       return Response.json({ error: 'Chat is disabled' }, { status: 403 })
     }
@@ -250,8 +252,8 @@ export async function POST(request: NextRequest) {
 
         body: JSON.stringify({
           query_embedding: queryEmbedding,
-          match_threshold: 0.20,
-          match_count: 5,
+          match_threshold: numberSetting(chatSettings, 'chatMatchThreshold'),
+          match_count: Math.round(numberSetting(chatSettings, 'chatMatchCount')),
           filter_type: null,
         }),
       }
@@ -318,8 +320,12 @@ export async function POST(request: NextRequest) {
     // Build Final Prompt (RAG)
     //---------------------------------------------------
 
+    const extraPrompt = stringSetting(chatSettings, 'chatSystemPromptExtra')
+    const maxWords = Math.round(numberSetting(chatSettings, 'chatMaxWords'))
     const finalPrompt = `
 ${SYSTEM_PROMPT}
+${extraPrompt ? `\nAdditional admin instructions:\n${extraPrompt}\n` : ''}
+Maximum response: ${maxWords} words unless the question requires more.
 
 ==================================================
 CONTEXT
@@ -375,7 +381,7 @@ Use bullet points where appropriate.
 
     try {
       result = await ai.models.generateContentStream({
-        model: 'gemini-2.5-flash',
+        model: stringSetting(chatSettings, 'chatModel'),
         contents: finalPrompt,
       })
     } catch (err) {

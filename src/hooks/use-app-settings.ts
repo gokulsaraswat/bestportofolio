@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { SITE_SETTINGS } from "@/lib/settings-registry";
 
 /**
  * Shared, fetch-once access to the public site settings.
@@ -12,24 +13,15 @@ import { useState, useEffect } from "react";
  * subscriber when they arrive.
  */
 
-interface AppSettings {
-  enableCustomCursor?: boolean;
-  cursorMagneticSnap?: boolean;
-  enableAutoEmbeds?: boolean;
-  enableAnimations?: boolean;
-  enableComments?: boolean;
-  enableMusic?: boolean;
-  musicUrl?: string;
-  [key: string]: unknown;
-}
+export type AppSettings = Record<string, unknown> & {
+  [K in keyof typeof SITE_SETTINGS]?: (typeof SITE_SETTINGS)[K]["default"];
+} & { name?: string; email?: string; githubUrl?: string; linkedinUrl?: string; twitterUrl?: string; resumeUrl?: string; avatarUrl?: string; heroTypingLines?: string; chatBotEnabled?: boolean };
 
-const DEFAULTS: AppSettings = {
-  enableCustomCursor: false,
-  cursorMagneticSnap: true,
-  enableAutoEmbeds: true,
-  enableAnimations: true,
-  enableComments: true,
-};
+// Defaults come from the registry (single source of truth) so the
+// client can never drift from the API/admin defaults again.
+const DEFAULTS: AppSettings = Object.fromEntries(
+  Object.entries(SITE_SETTINGS).map(([key, def]) => [key, def.default])
+) as AppSettings;
 
 let cachedSettings: AppSettings | null = null;
 let inFlight: Promise<AppSettings> | null = null;

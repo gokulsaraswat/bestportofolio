@@ -181,17 +181,72 @@ export function VisitorSettings() {
   )
 }
 
+const FONT_STACKS: Record<string, string> = {
+  geist: "var(--font-geist-sans), system-ui, sans-serif",
+  inter: "Inter, system-ui, sans-serif",
+  system: "system-ui, -apple-system, 'Segoe UI', sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "var(--font-geist-mono), ui-monospace, monospace",
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/
+
 /**
- * Applies admin site settings that are presentational: animations and
- * rounded corners. (Colours/hero copy stay design-token driven; the
- * settings screen labels those as stored-only.)
+ * Applies admin site settings that are presentational, live:
+ * animations, rounded corners, primary/accent colours, font family,
+ * layout width, default theme (only until the visitor picks their
+ * own), and maintenance mode (overlay everywhere except /admin).
  */
 export function SiteSettingsApplier() {
   const settings = useAppSettings()
+  const { theme, setTheme } = useTheme()
+  const [pathname, setPathname] = useState("")
+
+  useEffect(() => {
+    setPathname(window.location.pathname)
+  }, [])
+
   useEffect(() => {
     const root = document.documentElement
     root.dataset.adminMotion = settings.enableAnimations === false ? 'off' : 'on'
     root.dataset.rounded = settings.roundedCorners === false ? 'false' : 'true'
-  }, [settings.enableAnimations, settings.roundedCorners])
+    root.dataset.layout = typeof settings.layoutStyle === 'string' ? settings.layoutStyle : 'modern'
+    if (typeof settings.primaryColor === 'string' && HEX.test(settings.primaryColor)) {
+      root.style.setProperty('--primary', settings.primaryColor)
+      root.style.setProperty('--ring', settings.primaryColor)
+    }
+    if (typeof settings.accentColor === 'string' && HEX.test(settings.accentColor)) {
+      root.style.setProperty('--accent', settings.accentColor)
+    }
+    const stack = FONT_STACKS[String(settings.fontFamily ?? 'geist')]
+    if (stack) root.style.setProperty('--site-font', stack)
+  }, [settings.enableAnimations, settings.roundedCorners, settings.layoutStyle, settings.primaryColor, settings.accentColor, settings.fontFamily])
+
+  // Admin default theme applies only while the visitor has never
+  // chosen a theme themselves (next-themes stores their pick).
+  useEffect(() => {
+    if (settings.loading) return
+    try {
+      if (!localStorage.getItem('theme') && typeof settings.defaultTheme === 'string' && theme !== settings.defaultTheme) {
+        setTheme(settings.defaultTheme)
+      }
+    } catch { /* storage unavailable */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.loading, settings.defaultTheme])
+
+  if (settings.maintenanceMode === true && pathname && !pathname.startsWith('/admin')) {
+    return (
+      <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background p-6 text-center" role="alert">
+        <div>
+          <p className="text-2xl font-bold">{typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat'}</p>
+          <p className="mt-2 text-muted-foreground">
+            {typeof settings.maintenanceMessage === 'string' && settings.maintenanceMessage
+              ? settings.maintenanceMessage
+              : 'Back soon — doing a quick upgrade.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
   return null
 }

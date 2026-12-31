@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { isSettingEnabled } from '@/lib/site-settings'
 
 export const metadata: Metadata = {
   title: 'Projects',
@@ -6,6 +8,7 @@ export const metadata: Metadata = {
   openGraph: { title: 'Projects | Gokul Saraswat', description: 'Featured projects and work by Gokul Saraswat.' },
 }
 
-export default function ProjectsLayout({ children }: { children: React.ReactNode }) {
+export default async function ProjectsLayout({ children }: { children: React.ReactNode }) {
+  if (!(await isSettingEnabled('enableProjects'))) notFound()
   return children
 }

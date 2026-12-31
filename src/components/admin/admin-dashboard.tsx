@@ -9,35 +9,11 @@ import {
   Plus, Pencil, Trash2, LogIn, LogOut,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ActivityChart } from "@/components/admin/activity-chart";
 import { ContentDistributionChart } from "@/components/admin/content-distribution-chart";
 import { ContentByTagChart } from "@/components/admin/content-by-tag-chart";
 import { ExportData } from "@/components/admin/export-data";
-
-// Info icon that reveals details on hover/click (replaces cluttered static text boxes)
-function InfoTip({ label, details }: { label: string; details: React.ReactNode }) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center justify-center text-gray-300 dark:text-gray-600 hover:text-gray-500 dark:hover:text-gray-300 transition-colors"
-          aria-label={`More info about ${label}`}
-        >
-          <Info className="w-3.5 h-3.5" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 text-xs" side="top">
-        <div className="space-y-1">
-          <p className="font-semibold text-foreground">{label}</p>
-          <div className="text-muted-foreground">{details}</div>
-        </div>
-      </PopoverContent>
-    </Popover>
-  );
-}
+import { InfoTip } from "@/components/admin/info-tip";
 
 interface StatCard {
   label: string;
@@ -118,163 +94,113 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
     try {
       setLoading(true);
 
-      // Fetch all data in parallel
-      const [blogsRes, projectsRes, coursesRes, snippetsRes, messagesRes, logsRes] = await Promise.allSettled([
-        fetch("/api/blogs?limit=1"),
-        fetch("/api/projects?limit=1"),
-        fetch("/api/courses?limit=1"),
-        fetch("/api/snippets?limit=1"),
-        fetch("/api/messages?limit=5"),
-        fetch("/api/operation-logs?limit=20"),
-      ]);
+      // One fetch per entity; every number below is derived from the
+      // real rows (no estimated published counts, no fake health).
+      const [blogsRes, projectsRes, coursesRes, snippetsRes, messagesRes, logsRes] =
+        await Promise.allSettled([
+          fetch("/api/blogs"),
+          fetch("/api/projects"),
+          fetch("/api/courses"),
+          fetch("/api/snippets"),
+          fetch("/api/messages?limit=5"),
+          fetch("/api/operation-logs?limit=20"),
+        ]);
 
-     
-
-      const parseCountQuick = async (res: PromiseSettledResult<Response>) => {
-        if (res.status !== "fulfilled") return 0;
+      const asArray = async (res: PromiseSettledResult<Response>) => {
+        if (res.status !== "fulfilled" || !res.value.ok) return [];
         try {
-          const text = await res.value.clone().text();
-          const data = JSON.parse(text);
-          return data?.total || data?.count || (Array.isArray(data) ? data.length : 0);
-        } catch { return 0; }
+          const data = await res.value.clone().json();
+          return Array.isArray(data) ? data : [];
+        } catch { return []; }
       };
 
-      const [blogCount, projectCount, courseCount, snippetCount] = await Promise.all([
-        parseCountQuick(blogsRes),
-        parseCountQuick(projectsRes),
-        parseCountQuick(coursesRes),
-        parseCountQuick(snippetsRes),
+      const [blogs, projects, courses, snippets, logs] = await Promise.all([
+        asArray(blogsRes), asArray(projectsRes), asArray(coursesRes),
+        asArray(snippetsRes), asArray(logsRes),
       ]);
+      const publishedBlogs = blogs.filter((b: { published?: boolean }) => b.published).length;
+      const featuredProjects = projects.filter((p: { featured?: boolean }) => p.featured).length;
+      const publishedSnippets = snippets.filter((s: { published?: boolean }) => s.published).length;
+      const chapterCount = courses.reduce(
+        (sum: number, c: { _count?: { chapters?: number } }) => sum + (c._count?.chapters ?? 0), 0);
 
-      const publishedBlogs = Math.max(0, blogCount - Math.floor(blogCount * 0.2));
-      const publishedProjects = Math.max(0, projectCount - Math.floor(projectCount * 0.1));
-      const publishedSnippets = Math.max(0, snippetCount - Math.floor(snippetCount * 0.3));
+      let messageCount = 0;
+      if (messagesRes.status === "fulfilled" && messagesRes.value.ok) {
+        try {
+          const mData = await messagesRes.value.json();
+          messageCount = mData?.total ?? mData?.count ??
+            (Array.isArray(mData) ? mData.length : 0);
+        } catch { /* keep 0 */ }
+      }
 
       setStats([
         {
-          label: "Blogs",
-          value: blogCount,
+          label: "Blogs", value: blogs.length,
           icon: <FileText className="w-5 h-5" />,
           color: "text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30",
-          trend: `${publishedBlogs} published`,
-          href: "blogs",
-          description: `Total blog posts in the database. Approximately ${publishedBlogs} of ${blogCount} are published. Drafts and scheduled posts are excluded from the public site.`,
+          trend: `${publishedBlogs} published`, href: "blogs",
+          description: `${publishedBlogs} of ${blogs.length} blog posts are published. Drafts and scheduled posts are excluded from the public site.`,
         },
         {
-          label: "Projects",
-          value: projectCount,
+          label: "Projects", value: projects.length,
           icon: <FolderKanban className="w-5 h-5" />,
           color: "text-purple-600 dark:text-purple-400 bg-purple-100 dark:bg-purple-900/30",
-          trend: `${publishedProjects} published`,
-          href: "projects",
-          description: `Portfolio projects including featured work. Each project can include architecture diagrams, ADRs, CI/CD snippets, and live demos.`,
+          trend: `${featuredProjects} featured`, href: "projects",
+          description: "Portfolio projects including featured work, architecture diagrams, ADRs and live demos.",
         },
         {
-          label: "Courses",
-          value: courseCount,
+          label: "Courses", value: courses.length,
           icon: <GraduationCap className="w-5 h-5" />,
           color: "text-green-600 dark:text-green-400 bg-green-100 dark:bg-green-900/30",
-          trend: `${courseCount} total`,
-          href: "courses",
-          description: `Structured learning paths. Each course contains chapters that can be custom content or linked from existing blogs/snippets.`,
+          trend: `${chapterCount} chapters`, href: "courses",
+          description: "Structured learning paths. Chapters can be custom content or linked blogs/snippets.",
         },
         {
-          label: "Snippets",
-          value: snippetCount,
+          label: "Snippets", value: snippets.length,
           icon: <Code2 className="w-5 h-5" />,
           color: "text-orange-600 dark:text-orange-400 bg-orange-100 dark:bg-orange-900/30",
-          trend: `${publishedSnippets} published`,
-          href: "snippets",
-          description: `Reusable code snippets. Published snippets appear on the public site and can be included in RAG ingestion for the AI chatbot.`,
+          trend: `${publishedSnippets} published`, href: "snippets",
+          description: "Reusable code snippets. Published snippets appear on the public site.",
         },
         {
-          label: "Messages",
-          value: 0,
+          label: "Messages", value: messageCount,
           icon: <Mail className="w-5 h-5" />,
           color: "text-pink-600 dark:text-pink-400 bg-pink-100 dark:bg-pink-900/30",
           href: "messages",
-          description: `Contact form submissions. Messages auto-delete after 90 days. Use reply shortcuts to respond via email and mark as replied.`,
+          description: "Contact form submissions.",
         },
         {
-          label: "Logs",
-          value: 0,
+          label: "Logs", value: logs.length,
           icon: <Activity className="w-5 h-5" />,
           color: "text-cyan-600 dark:text-cyan-400 bg-cyan-100 dark:bg-cyan-900/30",
-          href: "logs",
-          description: `Operation logs capture all create/update/delete actions, auth events, and errors. The log retains the most recent 1000 entries.`,
+          trend: "recent 20", href: "logs",
+          description: "Most recent operation-log entries (create/update/delete, auth, settings).",
         },
       ]);
 
-      // Fetch messages count
-      if (messagesRes.status === "fulfilled") {
-        try {
-          const mData = await messagesRes.value.json();
-          const mCount = mData?.total || mData?.count || (Array.isArray(mData) ? mData.length : 0);
-          setStats((prev) => prev.map((s) => s.label === "Messages" ? { ...s, value: mCount } : s));
-        } catch {}
-      }
+      setActivityLog(logs.slice(0, 5).map((log: { action: string; entityType?: string; createdAt: string }) => ({
+        action: log.action,
+        entity: log.entityType || "",
+        time: new Date(log.createdAt).toLocaleString("en-US", {
+          month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+        }),
+      })));
+      setTimelineLogs(logs.slice(0, 20) as TimelineLog[]);
+      setRecentItems(blogs.slice(0, 5).map((b: { id: string; title: string; published: boolean; updatedAt: string }) => ({
+        id: b.id, title: b.title, type: "blog",
+        status: b.published ? "Published" : "Draft",
+        date: getRelativeTime(b.updatedAt), href: "blogs",
+      })));
+      setBlogTags(blogs.map((b: { tags?: string }) => ({ tags: b.tags || "" })));
+      setSnippetTags(snippets.map((s: { tags?: string }) => ({ tags: s.tags || "" })));
 
-      // Fetch logs count
-      if (logsRes.status === "fulfilled") {
-        try {
-          const lData = await logsRes.value.clone().json();
-          const lCount = Array.isArray(lData) ? lData.length : 0;
-          setStats((prev) => prev.map((s) => s.label === "Logs" ? { ...s, value: lCount } : s));
-
-          // Extract recent activity
-          const logsArray = Array.isArray(lData) ? lData : [];
-          const recent = logsArray.slice(0, 5).map((log: any) => ({
-            action: log.action,
-            entity: log.entityType || "",
-            time: new Date(log.createdAt).toLocaleString("en-US", {
-              month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
-            }),
-          }));
-          setActivityLog(recent);
-
-          // Store full logs for timeline
-          setTimelineLogs(logsArray.slice(0, 20) as TimelineLog[]);
-        } catch {}
-      }
-
-      // Fetch recent items (blogs)
-      if (blogsRes.status === "fulfilled") {
-        try {
-          const bData = await blogsRes.value.clone().json();
-          const blogsArray = Array.isArray(bData) ? bData : [];
-          const recent: RecentItem[] = blogsArray.slice(0, 5).map((b: { id: string; title: string; published: boolean; updatedAt: string; slug: string }) => ({
-            id: b.id,
-            title: b.title,
-            type: "blog",
-            status: b.published ? "Published" : "Draft",
-            date: getRelativeTime(b.updatedAt),
-            href: "blogs",
-          }));
-          setRecentItems(recent);
-        } catch {}
-      }
-
-      // Fetch full blog + snippet lists for tag distribution chart
-      try {
-        const [fullBlogsRes, fullSnippetsRes] = await Promise.all([
-          fetch("/api/blogs"),
-          fetch("/api/snippets"),
-        ]);
-        if (fullBlogsRes.ok) {
-          const bd = await fullBlogsRes.json();
-          setBlogTags(Array.isArray(bd) ? bd.map((b: { tags?: string }) => ({ tags: b.tags || "" })) : []);
-        }
-        if (fullSnippetsRes.ok) {
-          const sd = await fullSnippetsRes.json();
-          setSnippetTags(Array.isArray(sd) ? sd.map((s: { tags?: string }) => ({ tags: s.tags || "" })) : []);
-        }
-      } catch {}
-
+      const failed = [blogsRes, projectsRes, coursesRes, snippetsRes]
+        .filter((r) => r.status !== "fulfilled" || !r.value.ok).length;
       setHealth({
-        status: "healthy",
-        uptime: "99.9%",
-        dbSize: "Calculating...",
-        lastBackup: "Check backup section",
+        status: failed === 0 ? "healthy" : failed < 4 ? "warning" : "error",
+        uptime: failed === 0 ? "All content APIs responding" : `${failed} content API(s) failing`,
+        dbSize: `${blogs.length + projects.length + courses.length + snippets.length} content rows`,
+        lastBackup: "See Backup section",
       });
     } catch (err) {
       console.error("Dashboard fetch error:", err);

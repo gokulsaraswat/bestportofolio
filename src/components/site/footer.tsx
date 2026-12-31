@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { Github, Linkedin, Twitter, Mail } from 'lucide-react'
 import { Footer as SharedFooter, type FooterColumn, type FooterSocial } from '@gokulsaraswat/ui'
@@ -32,22 +33,53 @@ const columns: FooterColumn[] = [
 ]
 
 const iconClass = 'h-4 w-4'
-const socials: FooterSocial[] = [
-  { label: 'GitHub', href: 'https://github.com/gokulsaraswat', icon: <Github className={iconClass} /> },
-  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/gokulsaraswat', icon: <Linkedin className={iconClass} /> },
-  { label: 'X.com', href: 'https://x.com/gokulsaraswat', icon: <Twitter className={iconClass} /> },
-  { label: 'Email', href: 'mailto:gokulsaraswat07@gmail.com', icon: <Mail className={iconClass} /> },
-]
+// Fallbacks only; hrefs come from admin settings.
+const socialDefs = [
+  { key: 'githubUrl', label: 'GitHub', href: 'https://github.com/gokulsaraswat', icon: <Github className={iconClass} /> },
+  { key: 'linkedinUrl', label: 'LinkedIn', href: 'https://www.linkedin.com/in/gokulsaraswat', icon: <Linkedin className={iconClass} /> },
+  { key: 'twitterUrl', label: 'X.com', href: 'https://x.com/gokulsaraswat', icon: <Twitter className={iconClass} /> },
+  { key: 'email', label: 'Email', href: 'mailto:gokulsaraswat07@gmail.com', icon: <Mail className={iconClass} /> },
+] as const
 
 const SECTION_SETTING: Record<string, string> = {
   '/projects': 'enableProjects',
   '/blog': 'enableBlog',
   '/courses': 'enableCourses',
   '/snippets': 'enableSnippets',
+  '/contact': 'enableContact',
 }
 
 export function Footer() {
   const settings = useAppSettings()
+  const [visitorCount, setVisitorCount] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (settings.showVisitorCount !== true) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const counted = sessionStorage.getItem('visit-counted')
+        const res = await fetch('/api/visit', { method: counted ? 'GET' : 'POST' })
+        if (!counted) sessionStorage.setItem('visit-counted', '1')
+        const data = res.ok ? await res.json() : null
+        if (!cancelled && data?.enabled) setVisitorCount(Number(data.count) || 0)
+      } catch { /* counter is decorative */ }
+    })()
+    return () => { cancelled = true }
+  }, [settings.showVisitorCount])
+
+  const socials: FooterSocial[] = socialDefs.map((s) => {
+    const raw = settings[s.key]
+    const href = typeof raw === 'string' && raw.trim()
+      ? (s.key === 'email' && !raw.startsWith('mailto:') ? `mailto:${raw}` : raw)
+      : s.href
+    return { label: s.label, href, icon: s.icon }
+  })
+
+  let githubStats: { publicRepos?: number; followers?: number } | null = null
+  if (settings.showGithubStats === true && typeof settings.githubStatsCache === 'string' && settings.githubStatsCache) {
+    try { githubStats = JSON.parse(settings.githubStatsCache) } catch { githubStats = null }
+  }
   const visibleColumns = columns
     .map((column) => ({
       ...column,
@@ -66,12 +98,23 @@ export function Footer() {
       ? settings.copyrightName
       : 'Gokul Saraswat'
   return (
-    <SharedFooter
-      siteName={copyrightName}
-      tagline={footerText}
-      columns={visibleColumns}
-      socials={socials}
-      linkComponent={Link}
-    />
+    <>
+      <SharedFooter
+        siteName={copyrightName}
+        tagline={footerText}
+        columns={visibleColumns}
+        socials={socials}
+        linkComponent={Link}
+      />
+      {(visitorCount !== null || githubStats) && (
+        <div className="border-t px-4 py-3 text-center text-xs text-muted-foreground">
+          {githubStats && (
+            <span>GitHub: {githubStats.publicRepos ?? 0} public repos · {githubStats.followers ?? 0} followers</span>
+          )}
+          {githubStats && visitorCount !== null && <span> · </span>}
+          {visitorCount !== null && <span>{visitorCount.toLocaleString()} visits</span>}
+        </div>
+      )}
+    </>
   )
 }

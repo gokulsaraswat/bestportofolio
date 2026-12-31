@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getAdminSession, requireRole } from '@/lib/require-admin'
+import { getAdminSession, requirePermission } from '@/lib/require-admin'
 import { hashPassword, validatePasswordStrength } from '@/lib/password'
 
 // Must match AdminRole in src/lib/permissions.ts. An unknown or empty role
@@ -9,7 +9,7 @@ const VALID_ROLES = ['admin', 'blog_editor', 'project_editor', 'course_editor', 
 
 export async function GET(request: NextRequest) {
   // Enumerating admin usernames is reconnaissance for a brute-force attempt.
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'users')
   if (denied) return denied
 
   try {
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'users')
   if (denied) return denied
 
   try {
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'users')
   if (denied) return denied
 
   try {
@@ -117,7 +117,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'users')
   if (denied) return denied
 
   try {

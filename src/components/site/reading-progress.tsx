@@ -1,8 +1,10 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import { useEffect, useState } from 'react'
 
-export function ReadingProgress() {
+function ReadingProgressInner() {
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {
@@ -40,4 +42,11 @@ export function ReadingProgress() {
 
     </>
   )
+}
+
+/** Admin toggle: Settings > Content (showReadingProgress). */
+export function ReadingProgress() {
+  const settings = useAppSettings()
+  if (settings.showReadingProgress === false) return null
+  return <ReadingProgressInner />
 }

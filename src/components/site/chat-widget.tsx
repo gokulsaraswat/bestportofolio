@@ -20,6 +20,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { motion, AnimatePresence } from 'framer-motion'
 
 interface ChatSource {
@@ -34,6 +35,7 @@ interface Message {
   sources?: ChatSource[]
 }
 
+// Fallback only; admin-editable via Settings > AI Chat (chatSuggestions).
 const SUGGESTED_QUESTIONS = [
   'What backend systems has Gokul built?',
   'What is his Java / Spring Boot experience?',
@@ -92,14 +94,25 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 }
 
 export function ChatWidget() {
+  const appSettings = useAppSettings()
+  const chatTitle = typeof appSettings.chatTitle === 'string' && appSettings.chatTitle ? appSettings.chatTitle : 'Ask about Gokul'
+  const chatWelcome = typeof appSettings.chatWelcome === 'string' && appSettings.chatWelcome ? appSettings.chatWelcome : "Hi! I'm Gokul's AI assistant. Ask me anything about his projects, blog posts, skills, or experience."
+  const chatPlaceholder = typeof appSettings.chatPlaceholder === 'string' && appSettings.chatPlaceholder ? appSettings.chatPlaceholder : 'Ask about projects, skills, blogs…'
+  const suggestedQuestions =
+    typeof appSettings.chatSuggestions === 'string' && appSettings.chatSuggestions.trim()
+      ? appSettings.chatSuggestions.split('\n').map((q) => q.trim()).filter(Boolean)
+      : SUGGESTED_QUESTIONS
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content:
-        "Hi! I'm Gokul's AI assistant. Ask me anything about his projects, blog posts, skills, or experience.",
-    },
+    { role: 'assistant', content: chatWelcome },
   ])
+  useEffect(() => {
+    setMessages((prev) =>
+      prev.length === 1 && prev[0].role === 'assistant'
+        ? [{ role: 'assistant', content: chatWelcome }]
+        : prev
+    )
+  }, [chatWelcome])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -417,7 +430,7 @@ export function ChatWidget() {
                 </div>
                 <div>
                   <p className="text-sm font-semibold leading-tight">
-                    Ask about Gokul
+                    {chatTitle}
                   </p>
                   <p className="text-[10px] text-muted-foreground">
                     AI-powered portfolio assistant
@@ -465,7 +478,7 @@ export function ChatWidget() {
                           </span>
                         )}
                       </span>
-                      {msg.sources && msg.sources.length > 0 && msg.content && (
+                      {appSettings.chatShowSources !== false && msg.sources && msg.sources.length > 0 && msg.content && (
                         <span className="mt-2 block border-t border-border/60 pt-2">
                           <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                             Sources
@@ -502,7 +515,7 @@ export function ChatWidget() {
                   )}
                 {messages.length <= 1 && !loading && (
                   <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Suggested questions">
-                    {SUGGESTED_QUESTIONS.map((question) => (
+                    {appSettings.chatShowSuggestions !== false && suggestedQuestions.map((question) => (
                       <button
                         key={question}
                         type="button"
@@ -535,7 +548,7 @@ export function ChatWidget() {
                   }}
                   onKeyDown={handleKeyDown}
                   placeholder={
-                    listening ? 'Listening… speak now' : 'Ask about projects, skills, blogs…'
+                    listening ? 'Listening… speak now' : chatPlaceholder
                   }
                   disabled={loading}
                   className="flex-1 h-10 text-sm rounded-full px-4"

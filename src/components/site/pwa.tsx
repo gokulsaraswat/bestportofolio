@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Download, Share, X } from 'lucide-react'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -29,17 +30,29 @@ function recentlyDismissed() {
  * Never shown in /admin (installing is a visitor action).
  */
 export function Pwa() {
+  const settings = useAppSettings()
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null)
   const [iosHint, setIosHint] = useState(false)
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
+    if (settings.loading) return
+    if (settings.enablePwa === false) {
+      // Admin turned the PWA off: unregister so offline cache stops.
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then((regs) => regs.forEach((reg) => reg.unregister()))
+          .catch(() => {})
+      }
+      return
+    }
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
         // Offline support is progressive enhancement; never break the page.
       })
     }
 
+    if (settings.enablePwaInstallPrompt === false) return
     if (window.location.pathname.startsWith('/admin')) return
     const standalone =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -61,13 +74,13 @@ export function Pwa() {
       timer = setTimeout(() => {
         setIosHint(true)
         setVisible(true)
-      }, 20000)
+      }, (typeof settings.pwaInstallDelaySec === 'number' ? settings.pwaInstallDelaySec : 20) * 1000)
     }
     return () => {
       window.removeEventListener('beforeinstallprompt', onPrompt)
       if (timer) clearTimeout(timer)
     }
-  }, [])
+  }, [settings.loading, settings.enablePwa, settings.enablePwaInstallPrompt, settings.pwaInstallDelaySec])
 
   if (!visible || (!installEvent && !iosHint)) return null
 
@@ -99,7 +112,7 @@ export function Pwa() {
         {iosHint ? <Share className="h-5 w-5" aria-hidden="true" /> : <Download className="h-5 w-5" aria-hidden="true" />}
       </span>
       <p className="min-w-0 flex-1 text-sm leading-snug">
-        <span className="font-semibold">Install Gokul Saraswat</span>
+        <span className="font-semibold">Install {typeof settings.pwaShortName === 'string' && settings.pwaShortName ? settings.pwaShortName : 'Gokul Saraswat'}</span>
         <span className="block text-xs text-muted-foreground">
           {iosHint
             ? 'Tap Share, then “Add to Home Screen”. Works offline after that.'

@@ -9,6 +9,7 @@
  * Video reuses the existing embed-renderer instead of duplicating it.
  */
 
+import { useAppSettings } from '@/hooks/use-app-settings'
 import { useState, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import {
@@ -773,7 +774,15 @@ export const MDX_COMPONENTS: Record<
 }
 
 export function ContentRenderer({ content }: { content: string }) {
+  const settings = useAppSettings()
   if (!content) return null
+  // Admin MDX toggles (Settings > MDX): disabled components render
+  // their children as plain markdown, never the component itself.
+  const disabledMdx = new Set(
+    typeof settings.mdxDisabledComponents === 'string'
+      ? settings.mdxDisabledComponents.split(',').map((n) => n.trim()).filter(Boolean)
+      : []
+  )
   return (
     <>
       {parseMdxSegments(content).map((segment, index) => {
@@ -781,7 +790,7 @@ export function ContentRenderer({ content }: { content: string }) {
           return <Markdown key={index} text={segment.text} />
         }
         const Component = MDX_COMPONENTS[segment.name]
-        if (!Component) return <Markdown key={index} text={segment.children} />
+        if (!Component || disabledMdx.has(segment.name)) return <Markdown key={index} text={segment.children} />
         return (
           <span key={index} className="contents">
             {Component({

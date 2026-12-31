@@ -1,5 +1,7 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -75,7 +77,7 @@ function ensureHeadingIds(container: HTMLElement | null): Heading[] {
   return items
 }
 
-export function TableOfContents({ containerRef }: { containerRef: React.RefObject<HTMLElement | null> }) {
+function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<HTMLElement | null> }) {
   const [headings, setHeadings] = useState<Heading[]>([])
   const [activeId, setActiveId] = useState<string>('')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -240,4 +242,10 @@ export function TableOfContents({ containerRef }: { containerRef: React.RefObjec
       </div>
     </>
   )
+}
+/** Admin toggle: Settings > Content (showToc). */
+export function TableOfContents(props: Parameters<typeof TableOfContentsInner>[0]) {
+  const settings = useAppSettings()
+  if (settings.showToc === false) return null
+  return <TableOfContentsInner {...props} />
 }

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireRole } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 
 export async function GET(request: NextRequest) {
   // Operation logs record admin activity and failed-login usernames.
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'logs')
   if (denied) return denied
 
   try {

@@ -9,6 +9,7 @@ import {
   verifySessionToken,
 } from '@/lib/session'
 import { getAdminSession } from '@/lib/require-admin'
+import { parsePermissionGrants } from '@/lib/permissions'
 
 /**
  * Admin authentication.
@@ -33,6 +34,7 @@ export async function GET(request: NextRequest) {
     username: session.username,
     role: session.role,
     mustChangePassword: session.mustChangePassword === true,
+    permissions: parsePermissionGrants(session.permissions),
   })
 }
 

@@ -26,6 +26,7 @@ const LIMITS = {
   chat: { max: 20, windowMs: 10 * 60 * 1000 },
   contact: { max: 5, windowMs: 60 * 60 * 1000 },
   comments: { max: 10, windowMs: 60 * 60 * 1000 },
+  visit: { max: 30, windowMs: 60 * 60 * 1000 },
 } as const
 
 function clientIp(request: NextRequest): string {
@@ -68,6 +69,7 @@ const PUBLIC_WRITE_ROUTES = [
   '/api/comments', // visitors posting comments
   '/api/auth', // sign in / sign out / change own password
   '/api/chat', // the public RAG assistant
+  '/api/visit', // visitor counter (no-op while disabled)
 ]
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH'])
@@ -79,6 +81,7 @@ function rateLimitKey(pathname: string, method: string): keyof typeof LIMITS | n
   if (pathname === '/api/chat') return 'chat'
   if (pathname === '/api/contact') return 'contact'
   if (pathname === '/api/comments') return 'comments'
+  if (pathname === '/api/visit') return 'visit'
   return null
 }
 

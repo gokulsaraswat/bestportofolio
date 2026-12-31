@@ -1,5 +1,7 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import { useState, useEffect } from 'react'
 import { Eye } from 'lucide-react'
 
@@ -8,7 +10,7 @@ import { Eye } from 'lucide-react'
  * Increments once per page visit (per entity) per browser.
  * No tracking, no cookies, no backend — purely local engagement signal.
  */
-export function ViewCounter({ id, label = 'views' }: { id: string; label?: string }) {
+function ViewCounterInner({ id, label = 'views' }: { id: string; label?: string }) {
   const [count, setCount] = useState<number | null>(null)
 
   useEffect(() => {
@@ -40,4 +42,11 @@ export function ViewCounter({ id, label = 'views' }: { id: string; label?: strin
       {count.toLocaleString('en-US')} {label}
     </span>
   )
+}
+
+/** Admin toggle: Settings > Content (showViewCounter). */
+export function ViewCounter(props: Parameters<typeof ViewCounterInner>[0]) {
+  const settings = useAppSettings()
+  if (settings.showViewCounter === false) return null
+  return <ViewCounterInner {...props} />
 }

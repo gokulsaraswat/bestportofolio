@@ -18,6 +18,8 @@ export interface SessionPayload {
   role: string
   /** True while the account still has a password the user must replace. */
   mustChangePassword?: boolean
+  /** Stored granular grants JSON (AdminUser.permissions), DB-rechecked. */
+  permissions?: string
   iat: number
   exp: number
 }

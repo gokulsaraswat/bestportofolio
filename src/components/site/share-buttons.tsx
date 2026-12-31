@@ -1,5 +1,7 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import { useState, useCallback } from 'react'
 import { Twitter, Linkedin, Facebook, Link2, Check, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,7 +11,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-export function ShareButtons() {
+function ShareButtonsInner() {
   const [copied, setCopied] = useState(false)
 
   const getUrl = useCallback(() => {
@@ -170,4 +172,11 @@ export function ShareButtons() {
       )}
     </div>
   )
+}
+
+/** Admin toggle: Settings > Content (showShareButtons). */
+export function ShareButtons() {
+  const settings = useAppSettings()
+  if (settings.showShareButtons === false) return null
+  return <ShareButtonsInner />
 }

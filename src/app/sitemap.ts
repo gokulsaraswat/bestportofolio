@@ -1,12 +1,22 @@
 import { db } from '@/lib/db'
 import type { MetadataRoute } from 'next'
 
-import { SITE_URL as BASE_URL } from '@/lib/site-url'
+import { SITE_URL } from '@/lib/site-url'
+import { getSiteSettings } from '@/lib/site-settings'
+import { boolSetting, stringSetting } from '@/lib/settings-registry'
 import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
 
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const settings = await getSiteSettings()
+  if (!boolSetting(settings, 'robotsIndex')) return []
+  let BASE_URL = SITE_URL
+  try {
+    const url = new URL(stringSetting(settings, 'siteUrl'))
+    if (url.protocol === 'https:') BASE_URL = url.origin
+  } catch { /* keep live origin */ }
+  const on = (key: Parameters<typeof boolSetting>[1]) => boolSetting(settings, key)
   const [blogs, projects, courses, snippets] = await Promise.all([
     db.blogPost.findMany({ where: { published: true, slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] } }, select: { slug: true, updatedAt: true } }),
     db.project.findMany({ where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.projects] } }, select: { slug: true, updatedAt: true } }),
@@ -64,5 +74,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }))
 
-  return [...staticPages, ...blogPages, ...projectPages, ...coursePages, ...snippetPages]
+  const sectionOn: Record<string, boolean> = {
+    '/about': on('enableAbout'),
+    '/projects': on('enableProjects'),
+    '/blog': on('enableBlog'),
+    '/courses': on('enableCourses'),
+    '/snippets': on('enableSnippets'),
+    '/contact': on('enableContact'),
+  }
+  return [
+    ...staticPages.filter((page) => {
+      const path = page.url.replace(BASE_URL, '') || '/'
+      return sectionOn[path] !== false
+    }),
+    ...(on('enableBlog') ? blogPages : []),
+    ...(on('enableProjects') ? projectPages : []),
+    ...(on('enableCourses') ? coursePages : []),
+    ...(on('enableSnippets') ? snippetPages : []),
+  ]
 }

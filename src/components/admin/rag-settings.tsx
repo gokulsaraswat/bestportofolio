@@ -42,6 +42,32 @@ export function RagSettings() {
   const [chatBotEnabled, setChatBotEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  // Chat behaviour (settings registry chat* keys, saved via /api/settings)
+  const [chat, setChat] = useState<Record<string, string | boolean | number>>({})
+  const [chatOriginal, setChatOriginal] = useState<Record<string, string | boolean | number>>({})
+  const [chatSaving, setChatSaving] = useState(false)
+  const setChatKey = (key: string, value: string | boolean | number) =>
+    setChat((prev) => ({ ...prev, [key]: value }))
+  const chatDirty = JSON.stringify(chat) !== JSON.stringify(chatOriginal)
+
+  const saveChat = async () => {
+    setChatSaving(true)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(chat),
+      })
+      if (!res.ok) throw new Error()
+      setChatOriginal(chat)
+      toast({ title: 'Chat settings saved' })
+    } catch {
+      toast({ title: 'Failed to save chat settings', variant: 'destructive' })
+    } finally {
+      setChatSaving(false)
+    }
+  }
+
   // Ingestion
   const [ingestText, setIngestText] = useState('')
   const [ingestType, setIngestType] = useState('general')
@@ -77,6 +103,19 @@ useEffect(() => {
         if (!cancelled && res.ok) {
           const data = await res.json()
           setChatBotEnabled(data.chatBotEnabled === true)
+        }
+        const settingsRes = await fetch('/api/settings')
+        if (!cancelled && settingsRes.ok) {
+          const data = await settingsRes.json()
+          const keys = [
+            'chatTitle', 'chatWelcome', 'chatPlaceholder', 'chatSuggestions',
+            'chatShowSuggestions', 'chatShowSources', 'chatModel',
+            'chatSystemPromptExtra', 'chatMaxWords', 'chatMatchThreshold', 'chatMatchCount',
+          ]
+          const picked: Record<string, string | boolean | number> = {}
+          for (const key of keys) if (data[key] !== undefined) picked[key] = data[key]
+          setChat(picked)
+          setChatOriginal(picked)
         }
       } catch { /* ignore */ }
       finally {
@@ -272,6 +311,91 @@ useEffect(() => {
             </div>
             <Switch checked={chatBotEnabled} onCheckedChange={handleToggleBot} />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Chat behaviour */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Sparkles className="h-4 w-4" />
+            Chat Behaviour
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="chat-title">Widget Title</Label>
+              <Input id="chat-title" className="mt-1" value={String(chat.chatTitle ?? '')}
+                placeholder="Ask about Gokul"
+                onChange={(e) => setChatKey('chatTitle', e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="chat-placeholder">Input Placeholder</Label>
+              <Input id="chat-placeholder" className="mt-1" value={String(chat.chatPlaceholder ?? '')}
+                onChange={(e) => setChatKey('chatPlaceholder', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="chat-welcome">Welcome Message</Label>
+              <Textarea id="chat-welcome" className="mt-1" rows={2} value={String(chat.chatWelcome ?? '')}
+                onChange={(e) => setChatKey('chatWelcome', e.target.value)} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="chat-suggestions">Suggested Questions (one per line)</Label>
+              <Textarea id="chat-suggestions" className="mt-1" rows={4} value={String(chat.chatSuggestions ?? '')}
+                onChange={(e) => setChatKey('chatSuggestions', e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="chat-model">Model</Label>
+              <select id="chat-model" className="mt-1 flex h-11 w-full rounded-md border bg-transparent px-3 text-sm sm:h-9"
+                value={String(chat.chatModel ?? 'gemini-2.5-flash')}
+                onChange={(e) => setChatKey('chatModel', e.target.value)}>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="chat-max-words">Max Answer Words</Label>
+              <Input id="chat-max-words" type="number" min={50} max={1000} className="mt-1"
+                value={typeof chat.chatMaxWords === 'number' ? chat.chatMaxWords : 200}
+                onChange={(e) => setChatKey('chatMaxWords', Number(e.target.value))} />
+            </div>
+            <div>
+              <Label htmlFor="chat-threshold">Match Threshold (0–1)</Label>
+              <Input id="chat-threshold" type="number" min={0} max={1} step={0.05} className="mt-1"
+                value={typeof chat.chatMatchThreshold === 'number' ? chat.chatMatchThreshold : 0.2}
+                onChange={(e) => setChatKey('chatMatchThreshold', Number(e.target.value))} />
+            </div>
+            <div>
+              <Label htmlFor="chat-count">Context Documents</Label>
+              <Input id="chat-count" type="number" min={1} max={20} className="mt-1"
+                value={typeof chat.chatMatchCount === 'number' ? chat.chatMatchCount : 5}
+                onChange={(e) => setChatKey('chatMatchCount', Number(e.target.value))} />
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="chat-extra">Extra System Instructions (admin only)</Label>
+              <Textarea id="chat-extra" className="mt-1" rows={3} value={String(chat.chatSystemPromptExtra ?? '')}
+                placeholder="Appended to the built-in system prompt"
+                onChange={(e) => setChatKey('chatSystemPromptExtra', e.target.value)} />
+            </div>
+          </div>
+          <div className="flex min-h-11 items-center justify-between">
+            <p className="text-sm font-medium">Show suggested questions</p>
+            <Switch checked={chat.chatShowSuggestions !== false}
+              onCheckedChange={(v) => setChatKey('chatShowSuggestions', v)}
+              aria-label="Show suggested questions" />
+          </div>
+          <div className="flex min-h-11 items-center justify-between">
+            <p className="text-sm font-medium">Show sources under answers</p>
+            <Switch checked={chat.chatShowSources !== false}
+              onCheckedChange={(v) => setChatKey('chatShowSources', v)}
+              aria-label="Show sources" />
+          </div>
+          <Button onClick={saveChat} disabled={!chatDirty || chatSaving} className="min-h-11">
+            {chatSaving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+            Save chat settings
+          </Button>
         </CardContent>
       </Card>
 

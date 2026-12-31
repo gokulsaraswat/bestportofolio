@@ -1,5 +1,7 @@
 import { db } from '@/lib/db'
 import { SITE_URL } from '@/lib/site-url'
+import { getSiteSettings } from '@/lib/site-settings'
+import { boolSetting, stringSetting } from '@/lib/settings-registry'
 import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
 
 export const dynamic = 'force-dynamic'
@@ -14,6 +16,10 @@ function esc(value: string): string {
 
 /** RSS 2.0 for published writing — generated from the same DB source. */
 export async function GET() {
+  const settings = await getSiteSettings()
+  if (!boolSetting(settings, 'enableRss') || !boolSetting(settings, 'enableBlog')) {
+    return new Response('Not found', { status: 404 })
+  }
   const now = new Date()
   const blogs = await db.blogPost
     .findMany({

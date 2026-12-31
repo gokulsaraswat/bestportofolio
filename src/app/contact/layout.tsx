@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
+import { isSettingEnabled } from '@/lib/site-settings'
 
 export const metadata: Metadata = {
   title: 'Contact',
@@ -6,6 +8,7 @@ export const metadata: Metadata = {
   openGraph: { title: 'Contact | Gokul Saraswat', description: 'Get in touch for collaboration.' },
 }
 
-export default function ContactLayout({ children }: { children: React.ReactNode }) {
+export default async function ContactLayout({ children }: { children: React.ReactNode }) {
+  if (!(await isSettingEnabled('enableContact'))) notFound()
   return children
 }

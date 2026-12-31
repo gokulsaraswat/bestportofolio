@@ -30,6 +30,8 @@ const BACKUP_ENTITIES = [
   { key: "profile", label: "Profile & Settings", icon: <Database className="w-4 h-4" />, color: "text-cyan-500" },
   { key: "comments", label: "Comments", icon: <FileText className="w-4 h-4" />, color: "text-teal-500" },
   { key: "users", label: "Admin Users", icon: <Database className="w-4 h-4" />, color: "text-rose-500" },
+  { key: "blogIdeas", label: "Blog Ideas", icon: <FileText className="w-4 h-4" />, color: "text-yellow-500" },
+  { key: "operationLogs", label: "Operation Logs (export only)", icon: <FileText className="w-4 h-4" />, color: "text-gray-500" },
 ] as const;
 
 type BackupEntityKey = typeof BACKUP_ENTITIES[number]["key"];

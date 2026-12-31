@@ -1,78 +1,79 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireRole } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 import { parseSiteSettings } from '@/lib/site-settings'
 import { publicCacheHeaders } from '@/lib/cache-headers'
+import { logOperation } from '@/lib/log-operation'
+import { isDataAudioUrl, isPlayableUrl, sanitizeMusicPlaylist } from '@/lib/music'
+import {
+  SITE_SETTINGS,
+  PROFILE_FIELD_MAP,
+  PUBLIC_PROFILE_KEYS,
+  coerceSetting,
+} from '@/lib/settings-registry'
 
-// ─── Mapping: settings UI keys → Profile model fields ────────────
-const PROFILE_FIELD_MAP: Record<string, string> = {
-  name: 'name',
-  email: 'email',
-  location: 'location',
-  avatarUrl: 'avatar',
-  resumeUrl: 'resumeUrl',
-  githubUrl: 'github',
-  linkedinUrl: 'linkedin',
-  twitterUrl: 'twitter',
-  websiteUrl: 'website',
-  youtube: 'youtube',
-  spotify: 'spotify',
-  heroTypingLines: 'typingLines',
-  chatBotEnabled: 'chatBotEnabled',
+/**
+ * Settings API. Key definitions, defaults, types and public/admin-only
+ * visibility all come from src/lib/settings-registry.ts — this route
+ * only moves values between the request, the Profile row (mapped
+ * columns + siteSettings JSON blob) and the response.
+ *
+ * GET: anonymous visitors get public keys only (presentational
+ * settings + public profile fields). contactEmail is included only
+ * when the admin turned on showContactEmail; phone and admin-only
+ * keys (chat prompt, backup defaults) never leave without a session.
+ * PUT: admin only, values validated/coerced against the registry,
+ * unknown keys ignored, one DB update.
+ */
+
+function mergedSettings(profile: Record<string, unknown>): Record<string, unknown> {
+  const result: Record<string, unknown> = {
+    ...parseSiteSettings(profile.siteSettings as string),
+  }
+  for (const [settingsKey, profileField] of Object.entries(PROFILE_FIELD_MAP)) {
+    const val = profile[profileField]
+    if (val !== undefined && val !== null && val !== '' && val !== '[]' && val !== '{}') {
+      result[settingsKey] = val
+    }
+  }
+  return result
 }
-
-// Keys that should be stored in the siteSettings JSON blob (not direct Profile fields)
-const SITE_SETTINGS_KEYS = new Set([
-  'title', 'description', 'heroGreeting', 'heroCtaText', 'heroCtaUrl',
-  'primaryColor', 'accentColor', 'fontFamily', 'layoutStyle',
-  'enableAnimations', 'enableParticles', 'roundedCorners',
-  'siteUrl', 'ogImage', 'favicon',
-  'enableComments', 'enableRag', 'enableContact', 'enableBlog',
-  'enableProjects', 'enableCourses', 'enableSnippets', 'contactEmail',
-  'showVisitorCount', 'showGithubStats', 'enableCustomCursor',
-  'cursorMagneticSnap', 'enableAutoEmbeds', 'footerText', 'copyrightName',
-  'musicUrl', 'enableMusic',
-])
-
-// Keys an anonymous visitor may read: the presentational settings the public
-// site actually renders from, plus the public profile fields already exposed
-// by GET /api/profile. Everything else -- contactEmail and any unknown key
-// that ever landed in the siteSettings blob -- is admin-only. The admin
-// settings screen sends its session cookie and still receives the full set.
-const PUBLIC_SETTINGS_KEYS = new Set([
-  ...SITE_SETTINGS_KEYS,
-  ...Object.keys(PROFILE_FIELD_MAP),
-  'name', 'email', 'location',
-])
-PUBLIC_SETTINGS_KEYS.delete('contactEmail')
 
 export async function GET(request: NextRequest) {
   try {
     const profile = await db.profile.findFirst()
-    if (!profile) {
-      return NextResponse.json({})
-    }
+    if (!profile) return NextResponse.json({})
 
-    // Start with siteSettings JSON blob
-    const siteSettings = parseSiteSettings(profile.siteSettings)
-    const result: Record<string, unknown> = { ...siteSettings }
+    const result = mergedSettings(profile as Record<string, unknown>)
 
-    // Overlay direct Profile field mappings
-    for (const [settingsKey, profileField] of Object.entries(PROFILE_FIELD_MAP)) {
-      const val = (profile as Record<string, unknown>)[profileField]
-      if (val !== undefined && val !== null && val !== '' && val !== '[]' && val !== '{}') {
-        result[settingsKey] = val
-      }
-    }
-
-    // Also expose raw profile fields that the frontend expects
-    result.name = profile.name
-    result.email = profile.email
-    result.location = profile.location
-
-    if (await requireRole(request, 'admin')) {
+    if (await requirePermission(request, 'settings')) {
+      const showContactEmail = result.showContactEmail === true
+      const showPhone = result.showPhone !== false
       for (const key of Object.keys(result)) {
-        if (!PUBLIC_SETTINGS_KEYS.has(key)) delete result[key]
+        const def = (SITE_SETTINGS as Record<string, { public: boolean }>)[key]
+        const isPublic =
+          (def?.public ?? false) ||
+          PUBLIC_PROFILE_KEYS.has(key) ||
+          (key === 'contactEmail' && showContactEmail) ||
+          (key === 'phone' && showPhone)
+        if (!isPublic) delete result[key]
+      }
+      // Visitors get the sanitised playlist with uploaded (data:)
+      // tracks rewritten to the streaming endpoint, so audio bytes
+      // never ride along in settings. Admins keep raw values so an
+      // /admin save cannot destroy an upload.
+      const playlist = sanitizeMusicPlaylist(result.musicPlaylist)
+      if (playlist) {
+        result.musicPlaylist = playlist.map((track) =>
+          isDataAudioUrl(track.url)
+            ? { ...track, url: `/api/music/${encodeURIComponent(track.id)}` }
+            : track,
+        )
+      } else {
+        delete result.musicPlaylist
+      }
+      if (!isPlayableUrl(result.musicUrl) || isDataAudioUrl(result.musicUrl as string)) {
+        delete result.musicUrl
       }
     }
 
@@ -84,72 +85,64 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'settings')
   if (denied) return denied
 
   try {
-    const body = await request.json()
+    const body = (await request.json()) as Record<string, unknown>
     const existing = await db.profile.findFirst()
 
-    if (!existing) {
-      // Create profile with defaults
-      const profileData: Record<string, unknown> = { name: 'Gokul Saraswat' }
-      const ss: Record<string, unknown> = {}
-
-      for (const [key, value] of Object.entries(body)) {
-        if (PROFILE_FIELD_MAP[key]) {
-          profileData[PROFILE_FIELD_MAP[key]] = value
-        } else if (SITE_SETTINGS_KEYS.has(key)) {
-          ss[key] = value
-        }
-      }
-
-      profileData.siteSettings = JSON.stringify(ss)
-      const profile = await db.profile.create({ data: profileData as never })
-      return NextResponse.json(profile, { status: 201 })
-    }
-
-    // Separate updates into Profile fields and siteSettings JSON
     const profileData: Record<string, unknown> = {}
-    const siteSettings = parseSiteSettings(existing.siteSettings)
+    const siteSettings = parseSiteSettings(existing?.siteSettings)
+    const changed: string[] = []
 
     for (const [key, value] of Object.entries(body)) {
       if (PROFILE_FIELD_MAP[key]) {
-        profileData[PROFILE_FIELD_MAP[key]] = value
-      } else if (SITE_SETTINGS_KEYS.has(key)) {
-        siteSettings[key] = value
+        // Profile columns: strings, except the chat boolean.
+        if (key === 'chatBotEnabled') {
+          if (typeof value !== 'boolean') continue
+          profileData.chatBotEnabled = value
+          // Keep the legacy enableRag twin in sync: one chat, one truth.
+          siteSettings.enableRag = value
+        } else {
+          if (typeof value !== 'string') continue
+          profileData[PROFILE_FIELD_MAP[key]] = value.slice(0, 20000)
+        }
+        changed.push(key)
+      } else if (key === 'musicPlaylist') {
+        const playlist = sanitizeMusicPlaylist(value)
+        if (!playlist) continue
+        siteSettings.musicPlaylist = playlist
+        changed.push(key)
+      } else {
+        const coerced = coerceSetting(key, value)
+        if (key === 'musicUrl' && coerced !== '' && !isPlayableUrl(coerced)) continue
+        if (coerced === undefined) continue
+        siteSettings[key] = coerced
+        if (key === 'enableRag' && typeof coerced === 'boolean') {
+          profileData.chatBotEnabled = coerced
+        }
+        changed.push(key)
       }
     }
 
-    // Update Profile fields
-    if (Object.keys(profileData).length > 0) {
-      await db.profile.update({
-        where: { id: existing.id },
-        data: profileData,
-      })
-    }
+    const data = { ...profileData, siteSettings: JSON.stringify(siteSettings) }
+    const profile = existing
+      ? await db.profile.update({ where: { id: existing.id }, data })
+      : await db.profile.create({ data: { name: 'Gokul Saraswat', ...data } })
 
-    // Update siteSettings JSON blob
-    await db.profile.update({
-      where: { id: existing.id },
-      data: { siteSettings: JSON.stringify(siteSettings) },
+    await logOperation({
+      action: 'update',
+      entityType: 'settings',
+      entityId: profile.id,
+      details: `Settings updated: ${changed.join(', ') || 'none'}`,
+    }).catch(() => {})
+
+    return NextResponse.json(mergedSettings(profile as Record<string, unknown>), {
+      status: existing ? 200 : 201,
     })
-
-    // Return merged result
-    const updated = await db.profile.findFirst({ where: { id: existing.id } })
-    const finalSettings = { ...parseSiteSettings(updated?.siteSettings || '{}') }
-    for (const [settingsKey, profileField] of Object.entries(PROFILE_FIELD_MAP)) {
-      if (updated && (updated as Record<string, unknown>)[profileField]) {
-        finalSettings[settingsKey] = (updated as Record<string, unknown>)[profileField]
-      }
-    }
-
-    return NextResponse.json(finalSettings)
   } catch (error) {
     console.error('Update settings error:', error)
-    return NextResponse.json(
-      { error: 'Failed to save settings' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Failed to save settings' }, { status: 500 })
   }
 }

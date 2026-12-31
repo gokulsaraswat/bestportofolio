@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { requireRole } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
+import { getSiteSettings } from '@/lib/site-settings'
+import { boolSetting } from '@/lib/settings-registry'
 
 export async function GET(request: NextRequest) {
   // This endpoint dumps every table, including contact messages and admin
   // accounts. It was previously reachable by anyone.
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'backup')
   if (denied) return denied
 
   try {
@@ -14,16 +16,20 @@ export async function GET(request: NextRequest) {
     const entitiesParam = searchParams.get('entities')
     const entities = entitiesParam ? entitiesParam.split(',').map(e => e.trim()) : null
 
-    // If no entities specified, export all
+    // If no entities specified, export all except users/messages when
+    // the admin turned those backup defaults off (Settings > Backup).
+    const settings = entities ? {} : await getSiteSettings()
     const includeBlogs = !entities || entities.includes('blogs')
     const includeProjects = !entities || entities.includes('projects')
     const includeCourses = !entities || entities.includes('courses')
     const includeSnippets = !entities || entities.includes('snippets')
-    const includeMessages = !entities || entities.includes('messages')
+    const includeMessages = entities ? entities.includes('messages') : boolSetting(settings, 'backupIncludeMessages')
     const includeTodos = !entities || entities.includes('todos')
     const includeProfile = !entities || entities.includes('profile')
     const includeComments = !entities || entities.includes('comments')
-    const includeUsers = !entities || entities.includes('users')
+    const includeBlogIdeas = !entities || entities.includes('blogIdeas')
+    const includeOperationLogs = !entities || entities.includes('operationLogs')
+    const includeUsers = entities ? entities.includes('users') : boolSetting(settings, 'backupIncludeUsers')
 
     const queries: Promise<[string, unknown]>[] = []
     if (includeProfile) queries.push(db.profile.findFirst().then(p => ['profile', p]))
@@ -35,6 +41,9 @@ export async function GET(request: NextRequest) {
     if (includeTodos) queries.push(db.todo.findMany({ orderBy: { createdAt: 'desc' } }).then(p => ['todos', p]))
     if (includeComments) queries.push(db.comment.findMany({ orderBy: { createdAt: 'desc' } }).then(p => ['comments', p]))
     if (includeUsers) queries.push(db.adminUser.findMany({ orderBy: { createdAt: 'desc' }, select: { id: true, username: true, role: true, permissions: true, totpEnabled: true } }).then(p => ['users', p]))
+
+    if (includeBlogIdeas) queries.push(db.blogIdea.findMany({ orderBy: { createdAt: 'desc' } }).then(p => ['blogIdeas', p]))
+    if (includeOperationLogs) queries.push(db.operationLog.findMany({ orderBy: { createdAt: 'desc' }, take: 1000 }).then(p => ['operationLogs', p]))
 
     const results = await Promise.all(queries)
 
@@ -63,7 +72,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'backup')
   if (denied) return denied
 
   try {
@@ -188,7 +197,38 @@ export async function POST(request: NextRequest) {
       restored.comments = data.comments.length
     }
 
-    // Messages are read-only (don't restore contact messages from backup)
+    // Restore blog ideas (dedup by title+createdAt so re-imports are safe)
+    if (Array.isArray(data.blogIdeas)) {
+      let count = 0
+      for (const idea of data.blogIdeas) {
+        const { id, createdAt, updatedAt, ...rest } = idea
+        const exists = await db.blogIdea.findFirst({
+          where: { title: idea.title, createdAt: createdAt ? new Date(createdAt) : undefined },
+        })
+        if (!exists) { await db.blogIdea.create({ data: rest }); count++ }
+      }
+      restored.blogIdeas = count
+    }
+
+    // Restore contact messages (dedup by email+message+createdAt)
+    if (Array.isArray(data.messages)) {
+      let count = 0
+      for (const message of data.messages) {
+        const { id, createdAt, updatedAt, ...rest } = message
+        const exists = await db.contactMessage.findFirst({
+          where: {
+            email: message.email,
+            message: message.message,
+            createdAt: createdAt ? new Date(createdAt) : undefined,
+          },
+        })
+        if (!exists) { await db.contactMessage.create({ data: rest }); count++ }
+      }
+      restored.messages = count
+    }
+
+    // Operation logs and admin users are export-only: restoring logs
+    // would forge history, and user rows carry no password hashes.
 
     const parts = Object.entries(restored).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(', ')
     return NextResponse.json({

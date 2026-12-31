@@ -49,14 +49,18 @@ public/             robots.txt, logo.svg, resume PDF, background music mp3s
   `gemini-2.5-flash` answer as `text/plain` with deduped source citations in `X-Chat-Sources`. Enabled by
   `Profile.chatBotEnabled` (`/api/chat-status`). Widget + music player mount in the root layout on every page,
   code-split via `src/components/site/lazy-widgets.tsx` (ssr false) so they do not block LCP. Music is opt-in
-  only, defaults to `/background-music.mp3`, Media Session + pause-on-hidden.
+  only (preload none until Play, never autoplays/resumes), playlist from `musicPlaylist` in the siteSettings blob (legacy `musicUrl`, else built-in mp3s; admin Settings → Music), Media Session next/prev/seek, keeps playing backgrounded, localStorage persistence; uploaded tracks (data:audio in blob) stream via `/api/music/[id]` with Range support.
 - Content: blog/course/project bodies are markdown + restricted MDX components (`src/lib/mdx.ts` parser,
   `src/components/content/content-renderer.tsx` registry; docs/MDX.md). Data-only props, no JS execution from
   DB content. RAG ingest strips markdown/MDX to plain text, chunks and replaces per (type, source_id).
 - Landing: one-idea hero (Backend SDE, Java/Spring Boot), proof from live content counts only, 2-4 featured
   systems, grouped stack once, GSpace/Markdown Studio tiles. Dark-main soft-green tokens in `globals.css`;
-  glass only on nav/overlays. Stored `siteSettings.primaryColor` is not consumed publicly.
-- Settings: `Profile` row holds profile fields plus a `siteSettings` JSON string; `/api/settings` merges both for the client.
+  glass only on nav/overlays.
+- Settings: `src/lib/settings-registry.ts` is the single source of truth (114 site keys + profile columns);
+  `/api/settings` validates/coerces against it, public GET returns public keys only. Every key has a consumer —
+  full inventory in docs/SETTINGS.md. Section toggles gate nav, pages (layout notFound) and public APIs
+  (`sectionGate`). Social sync (`POST /api/social-sync`: GitHub + YouTube RSS) and visitor counter
+  (`/api/visit`) cache/count in existing tables, no schema change.
 
 ## Data model (prisma/schema.prisma)
 AdminUser, Profile, BlogPost, BlogIdea, Project, Course, CourseChapter, ContactMessage, Todo, TodoHistory, Comment,

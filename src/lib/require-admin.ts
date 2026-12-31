@@ -12,7 +12,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { SESSION_COOKIE, verifySessionToken, type SessionPayload } from '@/lib/session'
-import { hasPermission, type AdminSection } from '@/lib/permissions'
+import { hasPermission, parsePermissionGrants, type AdminSection } from '@/lib/permissions'
 import { db } from '@/lib/db'
 
 /**
@@ -37,7 +37,7 @@ export async function getAdminSession(request: NextRequest): Promise<SessionPayl
   try {
     const user = await db.adminUser.findUnique({
       where: { id: token.sub },
-      select: { username: true, role: true, mustChangePassword: true },
+      select: { username: true, role: true, mustChangePassword: true, permissions: true },
     })
     if (!user) return null
     return {
@@ -45,6 +45,7 @@ export async function getAdminSession(request: NextRequest): Promise<SessionPayl
       username: user.username,
       role: user.role || token.role,
       mustChangePassword: user.mustChangePassword,
+      permissions: user.permissions,
     }
   } catch (error) {
     console.error('Admin session DB recheck error:', error)
@@ -98,7 +99,7 @@ export async function requirePermission(
   const denied = await requireAdmin(request)
   if (denied) return denied
   const session = await getAdminSession(request)
-  if (!hasPermission(session?.role, section)) {
+  if (!hasPermission(session?.role, section, parsePermissionGrants(session?.permissions))) {
     return NextResponse.json(
       { error: `Forbidden. Your role cannot access ${section}.` },
       { status: 403 }
@@ -116,4 +117,37 @@ export async function requireRole(request: NextRequest, role: string): Promise<N
     return NextResponse.json({ error: `Forbidden. Requires ${role} role.` }, { status: 403 })
   }
   return null
+}
+
+/**
+ * Public section gate: when the admin switched a section off
+ * (Settings > Features), its public API stops serving content too —
+ * hiding the nav link alone left every post/project/course/snippet
+ * readable by direct API call. Callers who may use the admin section
+ * still get through, so the admin managers keep working while the
+ * section is hidden from visitors.
+ */
+export async function sectionGate(
+  request: NextRequest,
+  section: AdminSection,
+  settingKey: 'enableBlog' | 'enableProjects' | 'enableCourses' | 'enableSnippets'
+): Promise<NextResponse | null> {
+  const { isSettingEnabled } = await import('@/lib/site-settings')
+  if (await isSettingEnabled(settingKey)) return null
+  if (!(await requirePermission(request, section))) return null
+  return NextResponse.json({ error: 'Not found' }, { status: 404 })
+}
+
+/** Passes when the caller may use ANY of the given sections. */
+export async function requireAnyPermission(
+  request: NextRequest,
+  sections: readonly AdminSection[]
+): Promise<NextResponse | null> {
+  for (const section of sections) {
+    if (!(await requirePermission(request, section))) return null
+  }
+  return NextResponse.json(
+    { error: `Forbidden. Your role cannot access ${sections.join(' or ')}.` },
+    { status: 403 }
+  )
 }

@@ -1,6 +1,6 @@
 import { GoogleGenAI } from '@google/genai'
 import { NextRequest, NextResponse } from 'next/server'
-import { requireRole } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 import { contentToPlainText } from '@/lib/mdx'
 
 /**
@@ -69,7 +69,7 @@ async function deleteSource(
 
 // POST /api/ingest — ingest (replace) one source into Supabase
 export async function POST(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'rag-bot')
   if (denied) return denied
 
   try {
@@ -163,7 +163,7 @@ export async function POST(request: NextRequest) {
 
 // DELETE /api/ingest — remove documents by source (stale cleanup)
 export async function DELETE(request: NextRequest) {
-  const denied = await requireRole(request, 'admin')
+  const denied = await requirePermission(request, 'rag-bot')
   if (denied) return denied
 
   try {

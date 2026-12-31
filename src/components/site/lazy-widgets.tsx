@@ -7,6 +7,7 @@
  */
 
 import dynamic from 'next/dynamic'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 const ChatBotWrapper = dynamic(
   () => import('@/components/site/chat-bot-wrapper').then(m => m.ChatBotWrapper),
@@ -35,21 +36,32 @@ const Pwa = dynamic(
   () => import('@/components/site/pwa').then(m => m.Pwa),
   { ssr: false },
 )
+const Particles = dynamic(
+  () => import('@/components/site/site-effects').then(m => m.Particles),
+  { ssr: false },
+)
+const CustomCursor = dynamic(
+  () => import('@/components/site/site-effects').then(m => m.CustomCursor),
+  { ssr: false },
+)
 const BackToTop = dynamic(
   () => import('@/components/site/back-to-top').then(m => m.BackToTop),
   { ssr: false },
 )
 
 export function LazyWidgets() {
+  const settings = useAppSettings()
   return (
     <>
       <ChatBotWrapper />
       <MusicPlayer />
-      <KeyboardShortcutsOverlay />
-      <BackToTop />
+      {settings.enableKeyboardShortcuts !== false && <KeyboardShortcutsOverlay />}
+      {settings.showBackToTop !== false && <BackToTop />}
       <Pwa />
       <VisitorSettings />
       <SiteSettingsApplier />
+      <Particles />
+      <CustomCursor />
     </>
   )
 }

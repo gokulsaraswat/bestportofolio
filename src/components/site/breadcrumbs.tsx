@@ -1,5 +1,7 @@
 'use client'
 
+import { useAppSettings } from '@/hooks/use-app-settings'
+
 import Link from 'next/link'
 import { ChevronRight, Home } from 'lucide-react'
 
@@ -12,7 +14,7 @@ interface BreadcrumbItem {
  * Breadcrumbs — navigation breadcrumb for detail pages.
  * Shows the path: Home > Section > Current item
  */
-export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
+function BreadcrumbsInner({ items }: { items: BreadcrumbItem[] }) {
   return (
     <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted-foreground mb-4">
       <Link
@@ -41,4 +43,11 @@ export function Breadcrumbs({ items }: { items: BreadcrumbItem[] }) {
       ))}
     </nav>
   )
+}
+
+/** Admin toggle: Settings > Content (showBreadcrumbs). */
+export function Breadcrumbs(props: Parameters<typeof BreadcrumbsInner>[0]) {
+  const settings = useAppSettings()
+  if (settings.showBreadcrumbs === false) return null
+  return <BreadcrumbsInner {...props} />
 }
