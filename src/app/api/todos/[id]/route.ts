@@ -6,6 +6,7 @@ function diffFields(oldRec: Record<string, unknown>, newBody: Record<string, unk
   const changes: Array<{ field: string; oldValue: string; newValue: string }> = []
   const trackFields = ['title', 'description', 'status', 'priority', 'assignee', 'remarks', 'dueDate']
   for (const f of trackFields) {
+    if (!(f in newBody)) continue
     const ov = String(oldRec[f] ?? '')
     const nv = String(newBody[f] ?? '')
     if (ov !== nv) changes.push({ field: f, oldValue: ov, newValue: nv })

@@ -52,9 +52,13 @@ export async function PUT(
     if (body.demoOutput !== undefined) data.demoOutput = body.demoOutput
     if (body.published !== undefined) data.published = body.published
     if (body.includeInRag !== undefined) data.includeInRag = body.includeInRag
+    if (body.embeds !== undefined) data.embeds = body.embeds
+    if (body.scheduledAt !== undefined) data.scheduledAt = body.scheduledAt ? new Date(body.scheduledAt) : null
 
-    if (body.title && body.title !== existing.title) {
-      data.slug = body.slug || generateSlug(body.title)
+    if (body.slug) {
+      data.slug = body.slug
+    } else if (body.title && body.title !== existing.title) {
+      data.slug = generateSlug(body.title)
     }
 
     const snippet = await db.codeSnippet.update({ where: { id }, data })

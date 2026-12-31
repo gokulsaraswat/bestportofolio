@@ -71,7 +71,7 @@ export async function GET(request: NextRequest) {
     const snippets = await db.codeSnippet.findMany({
       where: Object.keys(where).length > 0 ? where : undefined,
       orderBy: { createdAt: 'desc' },
-      take: limit ? parseInt(limit) : undefined,
+      take: limit && Number.isFinite(parseInt(limit)) ? Math.min(Math.max(parseInt(limit), 1), 1000) : undefined,
     })
 
     return NextResponse.json(snippets)
@@ -112,6 +112,7 @@ export async function POST(request: NextRequest) {
         published: body.published ?? false,
         scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
         includeInRag: body.includeInRag ?? false,
+        embeds: body.embeds ?? '',
       },
     })
 

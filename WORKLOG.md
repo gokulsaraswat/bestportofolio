@@ -12,6 +12,11 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2026-12-31 static admin trace (branch muse/perfect-state-2026-12-31, local only, NOT pushed per Ft instruction)
+- Read-only trace of every /admin section vs API route vs Prisma model; no install/build/run (no node_modules), so nothing here is runtime-verified. Next step needs Ft go-ahead: `npm ci` (needs NODE_AUTH_TOKEN for @gokulsaraswat/ui) + lint/typecheck/build + signed-in admin click-through per section.
+- Fixed (PRT-B-020): field drops on create/update, todo history false diffs, limit NaN clamps, admin-user role validation + last-admin/self-delete guards, RAG batch profile crash + published-only blogs, setup-guide text, ARCHITECTURE RAG client correction.
+- Open gaps logged as PRT-B-012..019 + PRT-D-001 (authz/session staleness, backup restore, profile/settings coverage + dead toggles, chapter embeds schema, migration drift, toggle enforcement/RAG lifecycle, dashboard fake stats, validation/actor/logs, platform redundancy). Decisions needed from Ft before fixing those (see backlog notes).
+
 ## Current state (2026-10-31, end of session)
 - Live: https://bestportofolio.vercel.app (Vercel, auto-deploys `main`; builds failed from `9c4146a` until the PRT-B-001 fix `03972c2`, so live still serves the last good deploy until Vercel's rate limit resets). `gokulsaraswat.com` does not resolve.
 - Data: OLD Supabase project (Prisma). Most live content is the old sample seed (Learn Go, System Design, 5 blogs, Banking Microservices project, snippets), plus test rows like project `asdfasf`.

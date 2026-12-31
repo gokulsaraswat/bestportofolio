@@ -64,6 +64,7 @@ export async function POST(request: NextRequest) {
         slug,
         description: body.description ?? '',
         banner: body.banner ?? '',
+        embeds: body.embeds ?? '',
       },
     })
 

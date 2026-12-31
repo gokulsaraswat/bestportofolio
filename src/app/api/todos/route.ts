@@ -48,6 +48,8 @@ export async function POST(request: NextRequest) {
         assignee: body.assignee ?? '',
         remarks: body.remarks ?? '',
         dueDate: body.dueDate ?? '',
+        completedAt: body.status === 'done' ? new Date() : null,
+        archived: body.status === 'done',
       },
     })
 

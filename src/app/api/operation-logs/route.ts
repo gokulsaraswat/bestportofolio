@@ -9,11 +9,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url)
-    const limit = parseInt(searchParams.get('limit') || '1000', 10)
+    const parsedLimit = parseInt(searchParams.get('limit') || '1000', 10)
+    const limit = Number.isFinite(parsedLimit) ? Math.min(Math.max(parsedLimit, 1), 1000) : 1000
 
     const logs = await db.operationLog.findMany({
       orderBy: { createdAt: 'desc' },
-      take: Math.min(limit, 1000),
+      take: limit,
     })
 
     return NextResponse.json(logs)

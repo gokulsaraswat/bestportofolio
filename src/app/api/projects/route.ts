@@ -90,6 +90,7 @@ export async function POST(request: NextRequest) {
         stack: normalizeJsonArrayField(body.stack, '[]'),
         screenshots: normalizeJsonArrayField(body.screenshots, '[]'),
         featured: body.featured ?? false,
+        complexity: typeof body.complexity === 'number' ? body.complexity : 1,
         role: body.role ?? '',
         process: body.process ?? '',
         results: body.results ?? '',

@@ -151,12 +151,14 @@ useEffect(() => {
         setBatchProgress(`Fetching ${bt}...`)
         let endpoint = '/api/profile'
         let type = 'profile'
-        if (bt === 'blogs') { endpoint = '/api/blogs'; type = 'blog' }
+        if (bt === 'blogs') { endpoint = '/api/blogs?published=true'; type = 'blog' }
         else if (bt === 'projects') { endpoint = '/api/projects'; type = 'project' }
 
         const res = await fetch(endpoint)
         if (!res.ok) throw new Error(`Failed to fetch ${bt}`)
-        const items = await res.json()
+        const fetched = await res.json()
+        // /api/profile returns one object; blogs/projects return arrays.
+        const items = Array.isArray(fetched) ? fetched : [fetched]
 
         // If replace mode, delete existing docs for this type first
         if (batchMode === 'replace') {
@@ -432,8 +434,8 @@ useEffect(() => {
           <ol className="text-sm text-muted-foreground space-y-2 list-decimal list-inside">
             <li>Create a <strong>Supabase</strong> project at supabase.com (Free Tier)</li>
             <li>Go to SQL Editor and run the contents of <code className="bg-muted px-1 rounded text-xs">supabase/migrations/001_rag_schema.sql</code></li>
-            <li>Copy <code className="bg-muted px-1 rounded text-xs">.env.example</code> to <code className="bg-muted px-1 rounded text-xs">.env.local</code> and fill in your keys</li>
-            <li>Get an <strong>OpenAI</strong> API key from platform.openai.com</li>
+            <li>Copy <code className="bg-muted px-1 rounded text-xs">.env.example</code> to <code className="bg-muted px-1 rounded text-xs">.env</code> and fill in your keys (also set them in Vercel for production)</li>
+            <li>Get a <strong>Gemini</strong> API key from Google AI Studio (aistudio.google.com)</li>
             <li>Use &quot;Batch Ingest&quot; above to index your content</li>
             <li>Toggle the chat bot on and test it on your website</li>
           </ol>

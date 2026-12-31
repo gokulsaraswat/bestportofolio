@@ -140,6 +140,8 @@ export async function POST(request: NextRequest) {
         resourceLinks: normalizeResourceLinks(body.resourceLinks),
         writtenBy: body.writtenBy ?? '',
         acceptedBy: body.acceptedBy ?? '',
+        behindTheScenes: body.behindTheScenes ?? '',
+        status: typeof body.status === 'string' && body.status ? body.status : (body.published ? 'published' : 'draft'),
         published: body.published ?? false,
         scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
       },

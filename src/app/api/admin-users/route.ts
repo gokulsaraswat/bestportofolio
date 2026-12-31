@@ -3,6 +3,10 @@ import { db } from '@/lib/db'
 import { getAdminSession, requireRole } from '@/lib/require-admin'
 import { hashPassword, validatePasswordStrength } from '@/lib/password'
 
+// Must match AdminRole in src/lib/permissions.ts. An unknown or empty role
+// must never be stored: login falls back to 'admin' for an empty role.
+const VALID_ROLES = ['admin', 'blog_editor', 'project_editor', 'course_editor', 'viewer']
+
 export async function GET(request: NextRequest) {
   // Enumerating admin usernames is reconnaissance for a brute-force attempt.
   const denied = await requireRole(request, 'admin')
@@ -31,13 +35,17 @@ export async function POST(request: NextRequest) {
     }
     const weak = validatePasswordStrength(body.password)
     if (weak) return NextResponse.json({ error: weak }, { status: 400 })
-    const existing = await db.adminUser.findUnique({ where: { username: body.username } })
+    if (body.role !== undefined && !VALID_ROLES.includes(body.role)) {
+      return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+    }
+    const username = String(body.username).trim()
+    const existing = await db.adminUser.findUnique({ where: { username } })
     if (existing) {
       return NextResponse.json({ error: 'Username already exists' }, { status: 409 })
     }
     const user = await db.adminUser.create({
       data: {
-        username: body.username,
+        username,
         password: hashPassword(body.password),
         mustChangePassword: true,
         role: body.role || 'viewer',
@@ -71,6 +79,15 @@ export async function PUT(request: NextRequest) {
     const updateData: Record<string, unknown> = {}
 
     if (body.role !== undefined) {
+      if (!VALID_ROLES.includes(body.role)) {
+        return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+      }
+      if (existing.role === 'admin' && body.role !== 'admin') {
+        const adminCount = await db.adminUser.count({ where: { role: 'admin' } })
+        if (adminCount <= 1) {
+          return NextResponse.json({ error: 'Cannot demote the last admin user' }, { status: 400 })
+        }
+      }
       updateData.role = body.role
     }
 
@@ -110,6 +127,10 @@ export async function DELETE(request: NextRequest) {
     const adminCount = await db.adminUser.count({ where: { role: 'admin' } })
     const user = await db.adminUser.findUnique({ where: { id } })
     if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    const session = await getAdminSession(request)
+    if (session?.sub === id) {
+      return NextResponse.json({ error: 'Cannot delete your own account' }, { status: 400 })
+    }
     if (user.role === 'admin' && adminCount <= 1) {
       return NextResponse.json({ error: 'Cannot delete the last admin user' }, { status: 400 })
     }

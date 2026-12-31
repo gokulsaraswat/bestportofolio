@@ -7,7 +7,7 @@ public site + admin in the `admin` repo): workspace `PORTFOLIO-ADMIN-ASTRO-PLAN.
 - Next.js 16 App Router (Turbopack build), React 19, TypeScript 5, Tailwind CSS 4 + shadcn/ui (`src/components/ui`),
   `@gokulsaraswat/ui` (shared tokens, styles, Footer, LegalPage; GitHub Packages, needs `NODE_AUTH_TOKEN`).
 - Data: Prisma 6.19 (`prisma-client-js`) on the OLD Supabase Postgres (`DATABASE_URL`, `DIRECT_URL`); singleton client in
-  `src/lib/db.ts` (no driver adapter). RAG: Supabase vector table via `@supabase/supabase-js` + Google Gemini
+  `src/lib/db.ts` (no driver adapter). RAG: Supabase vector table via PostgREST `fetch` (service-role key, server-side only) + Google Gemini
   (`@google/genai`), schema in `supabase/migrations/001_rag_schema.sql`.
 - Node 24 (`.nvmrc`, `engines >=24 <25`), npm with one lockfile. Env names: `.env.example`.
 - Hosting: Vercel (auto-deploys `main`). Optional self-host: `Dockerfile` (`NEXT_OUTPUT=standalone`) + `Caddyfile`.
