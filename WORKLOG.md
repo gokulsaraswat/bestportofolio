@@ -265,3 +265,8 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Ask AI: plain small "Ask about my work" text, no background, above glassy launcher, bold/unbold + back-forth 2s pulse (verified, +nowrap guard).
 - Tests: bun transpile 2/2, static spec checks 11/11, diff-check clean. No Next build (no node_modules/NODE_AUTH_TOKEN).
 - Build fix: stray ` )}` after Education section in about/page.tsx broke Turbopack production build (deployment dpl_8Hrc9arQ ERROR, not daily-limit); removed, all src TS/TSX transpile PASS.
+
+## 2027-01-01 Music 3-state exact (Ft refine, local)
+- States exactly: (1) play/pause orb ONLY initially; (2) click orb -> horizontal glassy mini player animates out (spring width, play/pause + title/artist + eq + progress line + expand chevron, width capped clear of Ask AI on phones); (3) click mini background/expand area -> full glassy player above the mini player. Play/pause inside mini/full keeps state and re-times; auto-collapse to orb after settings seconds (admin 10/15/20, visitor override); full chevron/Escape steps back to mini, Escape again to orb; focus handed back each step.
+- Admin verify: live /api/auth login with Ft's admin credentials -> 200 success role admin (deploy of latest code later per Ft; live still older READY build). Admin audit: 14 sections (Dashboard/Blogs/Ideas/Projects/Courses/Snippets/Logs/Messages/Comments/Todos/AI Chat/Backup/Users/Settings), all CRUD API routes present, sidebar lg+ / sheet below, tables overflow-x-auto, coarse-pointer 44px targets, save-bar clearance pb-32.
+- Tests: bun transpile music-player PASS, static 3-state checks 8/8.
