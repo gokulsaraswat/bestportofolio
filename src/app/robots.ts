@@ -15,7 +15,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     return { rules: { userAgent: '*', disallow: '/' } }
   }
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/api/'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/admin', '/admin-access-denied', '/api/'] },
     sitemap: `${origin}/sitemap.xml`,
   }
 }

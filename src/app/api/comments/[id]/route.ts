@@ -20,7 +20,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
   const { id } = await params
 
   try {
-    const { content } = await request.json()
+    const { content } = (await request.json().catch(() => null)) ?? {}
 
     if (typeof content !== 'string' || !content.trim()) {
       return NextResponse.json({ error: 'content is required' }, { status: 400 })

@@ -11,8 +11,8 @@
  * What authors write is MDX syntax for the supported subset:
  *
  *   <Callout type="tip" title="Note">Markdown **inside** works.</Callout>
- *   <Chart type="bar" title="Latency" data={[{"label":"p50","value":42}]} />
- *   <Quiz question="2+2?" options={["3","4"]} answer={1} />
+ *   <Chart type="bar" title="Latency" data="p50:42,p95:120" />
+ *   <Quiz question="2+2?" options="3|4" answer="4" />
  *
  * Props are data only: strings, numbers, booleans and JSON literals in
  * braces. Expressions, imports/exports and unknown components never
@@ -78,7 +78,11 @@ const COMPONENT_SET = new Set<string>(MDX_COMPONENT_NAMES)
 /** Components whose children are raw text, not markdown. */
 export const RAW_CHILDREN_COMPONENTS = new Set<string>(['Code', 'Mermaid'])
 
-/** Insert snippets shown in the admin editor (single source of truth). */
+/** Insert snippets shown in the admin editor (single source of truth).
+ * Registry components teach the platform registry string shapes so the
+ * same content previews in InkForge; legacy JSON props (Chart data
+ * array/unit, Quiz options array/index/explanation, Timeline items,
+ * Calendar year/month/events) are still accepted on read only. */
 export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: string }[] = [
   {
     name: 'Callout',
@@ -89,7 +93,7 @@ export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: str
     name: 'Chart',
     label: 'Chart',
     snippet:
-      '<Chart type="bar" title="Chart title" unit="ms" data={[{"label":"Before","value":120},{"label":"After","value":45}]} />',
+      '<Chart type="bar" title="Chart title" data="Before:120,After:45" />',
   },
   {
     name: 'Code',
@@ -111,19 +115,19 @@ export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: str
     name: 'Quiz',
     label: 'Quiz',
     snippet:
-      '<Quiz question="Question?" options={["Option A","Option B"]} answer={0} explanation="Why A is right." />',
+      '<Quiz question="Question?" options="Option A|Option B" answer="Option A" />',
   },
   {
     name: 'Timeline',
     label: 'Timeline',
     snippet:
-      '<Timeline items={[{"date":"2026-01","title":"Started","text":"What happened."},{"date":"2026-06","title":"Shipped","text":"Result."}]} />',
+      '<Timeline title="Journey">\n2026-01 — Started\n2026-06 — Shipped\n</Timeline>',
   },
   {
     name: 'Calendar',
     label: 'Calendar',
     snippet:
-      '<Calendar year={2027} month={1} title="January 2027" events={[{"date":"2027-01-15","label":"Milestone"}]} />',
+      '<Calendar date="2027-01-15" title="Milestone" description="What happens" />',
   },
   {
     name: 'YouTube',
@@ -187,6 +191,13 @@ export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: str
   },
 ]
 
+/** True when source[i] is escaped by an odd run of backslashes. */
+function isEscaped(source: string, i: number): boolean {
+  let slashes = 0
+  for (let j = i - 1; j >= 0 && source[j] === '\\'; j--) slashes++
+  return slashes % 2 === 1
+}
+
 /** Parse one attribute value: "str" | 'str' | {JSON / number / boolean} | bare. */
 function parsePropValue(raw: string): MdxPropValue {
   const value = raw.trim()
@@ -247,7 +258,7 @@ export function parseMdxProps(attrText: string): MdxProps {
       while (i < n) {
         const c = attrText[i]
         if (inString) {
-          if (c === inString && attrText[i - 1] !== '\\') inString = null
+          if (c === inString && !isEscaped(attrText, i)) inString = null
         } else if (c === '"' || c === "'") {
           inString = c
         } else if (c === '{' || c === '[') {
@@ -281,6 +292,10 @@ interface TagMatch {
 function readOpeningTag(source: string, index: number): TagMatch | null {
   const head = /^<([A-Z][A-Za-z0-9]*)/.exec(source.slice(index, index + 64))
   if (!head) return null
+  // Name must end at a boundary: <Callout-foo> / <Callout.foo> are not
+  // Callout tags (they rendered as one, swallowing the suffix as props).
+  const after = source[index + head[0].length]
+  if (after !== undefined && !/[\s/>]/.test(after)) return null
   const name = head[1]
   if (!COMPONENT_SET.has(name)) return null
   let i = index + head[0].length
@@ -290,7 +305,7 @@ function readOpeningTag(source: string, index: number): TagMatch | null {
   while (i < source.length) {
     const c = source[i]
     if (inString) {
-      if (c === inString && source[i - 1] !== '\\') inString = null
+      if (c === inString && !isEscaped(source, i)) inString = null
     } else if (c === '"' || c === "'") {
       inString = c
     } else if (c === '{') {
@@ -341,14 +356,18 @@ function findCloseTag(
 
 /**
  * Split content into markdown and component segments. Component tags
- * inside fenced code blocks are left alone (they are examples, not UI).
+ * inside fenced code blocks (``` or ~~~, any run length, up to 3 leading
+ * spaces), inline code spans, or escaped as \<Tag> are left alone —
+ * they are examples, not UI. (Only bare ``` at column 0 was recognised
+ * before, so a component shown inside a ~~~ fence or `code span`
+ * rendered live instead of as the example the author wrote.)
  */
 export function parseMdxSegments(source: string): MdxSegment[] {
   if (!source) return []
   const segments: MdxSegment[] = []
   let buffer = ''
   let i = 0
-  let inFence = false
+  let fence: { char: string; length: number } | null = null
 
   const flush = () => {
     if (buffer) segments.push({ kind: 'markdown', text: buffer })
@@ -356,13 +375,53 @@ export function parseMdxSegments(source: string): MdxSegment[] {
   }
 
   while (i < source.length) {
-    if (source.startsWith('```', i) && (i === 0 || source[i - 1] === '\n')) {
-      inFence = !inFence
-      buffer += '```'
-      i += 3
+    const atLineStart = i === 0 || source[i - 1] === '\n'
+    if (atLineStart) {
+      const lineEnd = source.indexOf('\n', i)
+      const line = source.slice(i, lineEnd === -1 ? source.length : lineEnd)
+      const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line)
+      if (fenceMatch) {
+        const run = fenceMatch[1]
+        const rest = fenceMatch[2]
+        if (!fence) {
+          // A backtick fence's info string may not contain backticks.
+          if (run[0] === '~' || !rest.includes('`')) {
+            fence = { char: run[0], length: run.length }
+          }
+        } else if (run[0] === fence.char && run.length >= fence.length && !rest.trim()) {
+          fence = null
+        }
+        if (fence || fenceMatch) {
+          buffer += line
+          i += line.length
+          continue
+        }
+      }
+    }
+    if (!fence && source[i] === '\\' && source[i + 1] === '<') {
+      buffer += '\\<'
+      i += 2
       continue
     }
-    if (!inFence && source[i] === '<') {
+    if (!fence && source[i] === '`') {
+      // Inline code span: copy through the matching backtick run so a
+      // component named inside `code` stays literal.
+      let runEnd = i
+      while (runEnd < source.length && source[runEnd] === '`') runEnd++
+      const run = source.slice(i, runEnd)
+      const blankLine = source.indexOf('\n\n', runEnd)
+      const searchEnd = blankLine === -1 ? source.length : blankLine
+      const close = source.indexOf(run, runEnd)
+      if (close !== -1 && close < searchEnd) {
+        buffer += source.slice(i, close + run.length)
+        i = close + run.length
+        continue
+      }
+      buffer += run
+      i = runEnd
+      continue
+    }
+    if (!fence && source[i] === '<') {
       const tag = readOpeningTag(source, i)
       if (tag) {
         if (tag.selfClosing) {
@@ -407,7 +466,7 @@ function propText(value: MdxPropValue): string {
  * their human-readable prop values and children are kept, markdown syntax
  * and raw HTML are stripped. Never returns markup.
  */
-export function contentToPlainText(source: string): string {
+export function contentToPlainText(source: string, depth = 0): string {
   if (!source) return ''
   const parts: string[] = []
   for (const segment of parseMdxSegments(source)) {
@@ -421,7 +480,7 @@ export function contentToPlainText(source: string): string {
         .join(' ')
       const children = RAW_CHILDREN_COMPONENTS.has(segment.name)
         ? ''
-        : contentToPlainText(segment.children)
+        : depth >= 24 ? segment.children : contentToPlainText(segment.children, depth + 1)
       parts.push([props, children].filter(Boolean).join(' '))
     }
   }

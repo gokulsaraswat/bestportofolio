@@ -29,6 +29,10 @@ interface Props {
   onPlaylistChange: (playlist: MusicTrack[]) => void;
   defaultVolume: number;
   onDefaultVolumeChange: (value: number) => void;
+  defaultShuffle: boolean;
+  onDefaultShuffleChange: (value: boolean) => void;
+  defaultRepeat: string;
+  onDefaultRepeatChange: (value: string) => void;
 }
 
 function newTrack(partial: Partial<MusicTrack> = {}): MusicTrack {
@@ -45,6 +49,7 @@ function newTrack(partial: Partial<MusicTrack> = {}): MusicTrack {
 export function MusicSettings({
   enableMusic, onEnableMusicChange, playlist, onPlaylistChange,
   defaultVolume, onDefaultVolumeChange,
+  defaultShuffle, onDefaultShuffleChange, defaultRepeat, onDefaultRepeatChange,
 }: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -163,6 +168,30 @@ export function MusicSettings({
         <p className="text-[10px] text-gray-400">
           Visitors keep their own volume/mute/track/position on their device after first use.
         </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
+          <Switch
+            checked={defaultShuffle}
+            onCheckedChange={onDefaultShuffleChange}
+            aria-label="Shuffle by default for new visitors"
+          />
+          Shuffle by default
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
+          Repeat by default
+          <select
+            value={defaultRepeat}
+            onChange={(e) => onDefaultRepeatChange(e.target.value)}
+            aria-label="Repeat by default for new visitors"
+            className="h-11 rounded-md border bg-transparent px-2 text-base sm:h-9 sm:text-sm"
+          >
+            <option value="all">All tracks</option>
+            <option value="one">One track</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

@@ -7,6 +7,7 @@
 import { db } from '@/lib/db'
 
 import { SITE_URL } from '@/lib/site-url'
+import { safeHref, safeMailto } from '@/lib/safe-url'
 
 export async function getPersonJsonLd(): Promise<Record<string, unknown>> {
   const profile = await db.profile.findFirst().catch(() => null)
@@ -26,9 +27,13 @@ export async function getPersonJsonLd(): Promise<Record<string, unknown>> {
     '@id': `${SITE_URL}/#person`,
     name: profile?.name || 'Gokul Saraswat',
     jobTitle: profile?.occupation || 'Backend SDE',
-    email: `mailto:${profile?.email || 'gokulsaraswat07@gmail.com'}`,
+    email: safeMailto(profile?.email) ?? 'mailto:gokulsaraswat07@gmail.com',
     url: SITE_URL,
-    sameAs: [profile?.github, profile?.linkedin, profile?.twitter].filter(Boolean),
+    // Stored profile URLs: a javascript:/data: value must not be emitted
+    // as a sameAs identity claim to crawlers.
+    sameAs: [profile?.github, profile?.linkedin, profile?.twitter]
+      .map((u) => safeHref(u))
+      .filter((u): u is string => !!u && /^https?:\/\//i.test(u)),
     knowsAbout,
   }
   if (profile?.company) {

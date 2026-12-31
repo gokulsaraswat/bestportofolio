@@ -15,6 +15,8 @@ export interface AdminSession {
   username?: string
   role?: string
   mustChangePassword?: boolean
+  /** Granular section grants from /api/auth (additive over role). */
+  permissions?: string[]
 }
 
 export function useAdminSession() {

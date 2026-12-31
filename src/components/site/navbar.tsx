@@ -11,6 +11,7 @@ import { GlobalSearch } from '@/components/site/global-search'
 import { NotificationBell } from '@/components/site/notification-bell'
 import { useMounted } from '@/hooks/use-mounted'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import { safeHref } from '@/lib/safe-url'
 export { Footer } from '@/components/site/footer'
 
 const SECTION_SETTING: Record<string, string> = {
@@ -65,10 +66,10 @@ export function Navbar() {
   const resolvedSocials = socialLinks
     .map((s) => {
       const raw = appSettings[s.key]
-      const href = typeof raw === 'string' && raw.trim()
-        ? (s.key === 'email' && !raw.startsWith('mailto:') ? `mailto:${raw}` : raw)
+      const candidate = typeof raw === 'string' && raw.trim()
+        ? (s.key === 'email' && !raw.startsWith('mailto:') ? `mailto:${raw.trim()}` : raw)
         : s.href
-      return { ...s, href }
+      return { ...s, href: safeHref(candidate) ?? s.href }
     })
     .filter((s) => s.href)
   // Admin section toggles (profile-settings) hide nav entries when
@@ -118,6 +119,7 @@ export function Navbar() {
   const isDark = resolvedTheme === 'dark'
 
   const toggleTheme = useCallback(() => {
+    try { localStorage.removeItem('portfolio-theme-from-default') } catch { /* noop */ }
     setTheme(isDark ? 'light' : 'dark')
   }, [isDark, setTheme])
 
@@ -130,19 +132,19 @@ export function Navbar() {
   return (
     <>
       {announcement && (
-        <div className="fixed inset-x-0 top-0 z-[55] bg-primary px-4 py-1.5 text-center text-xs font-medium text-primary-foreground">
-          {typeof appSettings.announcementUrl === 'string' && appSettings.announcementUrl ? (
-            <a href={appSettings.announcementUrl} className="underline-offset-2 hover:underline">{announcement}</a>
+        <div className="fixed inset-x-0 top-0 z-[55] flex min-h-11 items-center justify-center bg-primary px-4 text-center text-xs font-medium text-primary-foreground">
+          {safeHref(appSettings.announcementUrl) ? (
+            <a href={safeHref(appSettings.announcementUrl)!} className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">{announcement}</a>
           ) : (
             announcement
           )}
         </div>
       )}
-      <header className={`fixed ${announcement ? 'top-7' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
+      <header className={`fixed ${announcement ? 'top-11' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
-            <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-            {siteName}
+          <Link href="/" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            <span className="truncate">{siteName}</span>
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
@@ -158,7 +160,7 @@ export function Navbar() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {appSettings.showSearch !== false && <GlobalSearch />}
             {appSettings.showNotifications !== false && <NotificationBell />}
             {mounted && appSettings.allowThemeToggle !== false && (
@@ -169,7 +171,7 @@ export function Navbar() {
 
             <div className="hidden md:flex items-center gap-1">
               {resolvedSocials.map((s) => (
-                <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`p-2 text-muted-foreground transition-all duration-300 hover:scale-125 ${s.hover}`} aria-label={s.label}>
+                <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary ${s.hover}`} aria-label={s.label}>
                   <s.icon className="h-4 w-4" />
                 </a>
               ))}
@@ -264,7 +266,7 @@ export function Navbar() {
               >
                 <div className="flex items-center gap-3">
                   {resolvedSocials.map((s) => (
-                    <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`p-2 text-muted-foreground transition-colors ${s.hover}`} aria-label={s.label}>
+                    <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary ${s.hover}`} aria-label={s.label}>
                       <s.icon className="h-5 w-5" />
                     </a>
                   ))}

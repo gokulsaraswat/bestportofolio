@@ -26,10 +26,12 @@ interface Heading {
 function slugify(text: string): string {
   return text
     .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
+    // \w is ASCII-only: Hindi/Unicode headings all collapsed to the
+    // heading-N fallback. Keep letters/numbers/marks of any script.
+    .replace(/[^\p{L}\p{N}\p{M}\s-]/gu, '')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
-    .trim()
+    .replace(/^-|-$/g, '')
 }
 
 function ensureHeadingIds(container: HTMLElement | null): Heading[] {
@@ -162,7 +164,10 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
     const el = document.getElementById(id)
     if (el) {
       const top = el.getBoundingClientRect().top + window.scrollY - 80
-      window.scrollTo({ top, behavior: 'smooth' })
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+      // Keep the URL shareable at the section without a second jump.
+      window.history.replaceState(null, '', `#${id}`)
       setMobileOpen(false)
     }
   }
@@ -179,7 +184,7 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
               <button
                 onClick={() => handleClick(h.id)}
                 className={cn(
-                  'block w-full text-left text-sm leading-relaxed transition-all hover:text-foreground border-l-2',
+                  'flex min-h-11 w-full items-center text-left text-sm leading-relaxed transition-all hover:text-foreground border-l-2',
                   h.level === 3 ? 'pl-4' : 'pl-3',
                   isActive
                     ? 'text-primary font-medium border-primary bg-primary/5'
@@ -216,7 +221,7 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
           <DrawerTrigger asChild>
             <Button
               size="icon"
-              className="h-10 w-10 rounded-full shadow-lg"
+              className="h-11 w-11 rounded-full shadow-lg"
               aria-label="Table of contents"
             >
               <List className="h-4 w-4" />

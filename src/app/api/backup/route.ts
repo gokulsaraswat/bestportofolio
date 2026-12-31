@@ -3,6 +3,8 @@ import { db } from '@/lib/db'
 import { requirePermission } from '@/lib/require-admin'
 import { getSiteSettings } from '@/lib/site-settings'
 import { boolSetting } from '@/lib/settings-registry'
+import { Prisma } from '@prisma/client'
+import { pickFields } from '@/lib/pick-fields'
 
 export async function GET(request: NextRequest) {
   // This endpoint dumps every table, including contact messages and admin
@@ -71,12 +73,31 @@ export async function GET(request: NextRequest) {
   }
 }
 
+const MAX_BACKUP_BYTES = 10 * 1024 * 1024
+const MAX_ROWS_PER_ENTITY = 5000
+
+type Row = Record<string, unknown>
+
+function rows(value: unknown): Row[] {
+  if (!Array.isArray(value)) return []
+  return value
+    .slice(0, MAX_ROWS_PER_ENTITY)
+    .filter((r): r is Row => !!r && typeof r === 'object' && !Array.isArray(r))
+}
+
+function validDate(value: unknown): Date | undefined {
+  if (typeof value !== 'string' && !(value instanceof Date)) return undefined
+  const d = new Date(value as string)
+  return Number.isFinite(d.getTime()) ? d : undefined
+}
+
 export async function POST(request: NextRequest) {
   const denied = await requirePermission(request, 'backup')
   if (denied) return denied
 
   try {
-    // Support both JSON body and FormData
+    // Support both JSON body and FormData, size-capped either way: an
+    // unbounded upload was parsed and row-by-row inserted as-is.
     let body: { data?: Record<string, unknown> }
 
     const contentType = request.headers.get('content-type') || ''
@@ -87,142 +108,181 @@ export async function POST(request: NextRequest) {
       if (!file) {
         return NextResponse.json({ error: 'No file provided' }, { status: 400 })
       }
-      const text = await file.text()
-      body = JSON.parse(text)
+      if (file.size > MAX_BACKUP_BYTES) {
+        return NextResponse.json({ error: 'Backup file too large' }, { status: 413 })
+      }
+      body = JSON.parse(await file.text())
     } else {
-      body = await request.json()
+      const text = await request.text()
+      if (text.length > MAX_BACKUP_BYTES) {
+        return NextResponse.json({ error: 'Backup payload too large' }, { status: 413 })
+      }
+      body = JSON.parse(text)
     }
 
-    const { data } = body
-
-    if (!data) {
+    const data = body?.data
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
       return NextResponse.json({ error: 'Invalid backup format: missing data' }, { status: 400 })
     }
 
-    let restored: Record<string, number> = {}
+    // Every row goes through pickFields: unknown keys / nested relation
+    // objects previously reached Prisma verbatim and aborted the restore
+    // half-way (after earlier entities were already written).
+    const restored: Record<string, number> = {}
 
-    // Restore profile
-    if (data.profile) {
+    if (data.profile && typeof data.profile === 'object' && !Array.isArray(data.profile)) {
+      const rest = pickFields(data.profile as Row, Prisma.ProfileScalarFieldEnum)
       const existing = await db.profile.findFirst()
       if (existing) {
-        const { id, createdAt, updatedAt, ...rest } = data.profile as Record<string, unknown>
-        await db.profile.update({ where: { id: existing.id }, data: rest })
+        await db.profile.update({ where: { id: existing.id }, data: rest as any })
       } else {
-        const { id, ...rest } = data.profile as Record<string, unknown>
         await db.profile.create({ data: rest as any })
       }
       restored.profile = 1
     }
 
-    // Restore blogs
-    if (Array.isArray(data.blogs)) {
-      for (const blog of data.blogs) {
-        const { id, createdAt, updatedAt, ...rest } = blog
-        await db.blogPost.upsert({
-          where: { slug: blog.slug },
-          create: rest,
-          update: rest,
-        })
+    // Slug-keyed upserts; rows without a usable slug are skipped and
+    // not counted (previously slug: undefined crashed mid-restore).
+    const upsertBySlug = async (
+      list: Row[],
+      fields: Record<string, string>,
+      upsert: (slug: string, rest: Row) => Promise<unknown>,
+    ) => {
+      let count = 0
+      for (const row of list) {
+        if (typeof row.slug !== 'string' || !row.slug.trim()) continue
+        await upsert(row.slug, pickFields(row, fields))
+        count++
       }
-      restored.blogs = data.blogs.length
+      return count
     }
 
-    // Restore projects
-    if (Array.isArray(data.projects)) {
-      for (const project of data.projects) {
-        const { id, createdAt, updatedAt, ...rest } = project
-        await db.project.upsert({
-          where: { slug: project.slug },
-          create: rest,
-          update: rest,
-        })
-      }
-      restored.projects = data.projects.length
-    }
+    restored.blogs = await upsertBySlug(rows(data.blogs), Prisma.BlogPostScalarFieldEnum, (slug, rest) =>
+      db.blogPost.upsert({ where: { slug }, create: rest as any, update: rest as any }))
+    restored.projects = await upsertBySlug(rows(data.projects), Prisma.ProjectScalarFieldEnum, (slug, rest) =>
+      db.project.upsert({ where: { slug }, create: rest as any, update: rest as any }))
+    restored.snippets = await upsertBySlug(rows(data.snippets), Prisma.CodeSnippetScalarFieldEnum, (slug, rest) =>
+      db.codeSnippet.upsert({ where: { slug }, create: rest as any, update: rest as any }))
 
-    // Restore courses with chapters
-    if (Array.isArray(data.courses)) {
-      for (const course of data.courses) {
-        const { id, createdAt, updatedAt, chapters, ...courseRest } = course
+    // Courses with chapters. Chapter parentId is remapped old-id ->
+    // new-id in a second pass; it was previously dropped, flattening
+    // every restored course hierarchy.
+    {
+      let count = 0
+      for (const course of rows(data.courses)) {
+        if (typeof course.slug !== 'string' || !course.slug.trim()) continue
+        const courseRest = pickFields(course, Prisma.CourseScalarFieldEnum)
         const existingCourse = await db.course.findUnique({ where: { slug: course.slug } })
-        let resolvedCourseId: string | undefined
-
+        let resolvedCourseId: string
         if (existingCourse) {
-          await db.course.update({ where: { slug: course.slug }, data: courseRest })
+          await db.course.update({ where: { slug: course.slug }, data: courseRest as any })
           await db.courseChapter.deleteMany({ where: { courseId: existingCourse.id } })
           resolvedCourseId = existingCourse.id
         } else {
-          const created = await db.course.create({ data: courseRest })
-          resolvedCourseId = created.id
+          resolvedCourseId = (await db.course.create({ data: courseRest as any })).id
         }
-
-        if (Array.isArray(chapters) && resolvedCourseId) {
-          for (const chapter of chapters) {
-            const { id: cid, createdAt: cca, updatedAt: cua, parentId: cp, ...chRest } = chapter
-            await db.courseChapter.create({ data: { ...chRest, courseId: resolvedCourseId } as any })
+        const idMap = new Map<string, string>()
+        const chapters = rows(course.chapters)
+        for (const chapter of chapters) {
+          if (typeof chapter.title !== 'string' || typeof chapter.slug !== 'string') continue
+          const { parentId: _parent, courseId: _course, ...chRest } =
+            pickFields(chapter, Prisma.CourseChapterScalarFieldEnum)
+          const created = await db.courseChapter.create({
+            data: { ...chRest, courseId: resolvedCourseId } as any,
+          })
+          if (typeof chapter.id === 'string') idMap.set(chapter.id, created.id)
+        }
+        for (const chapter of chapters) {
+          const newId = typeof chapter.id === 'string' ? idMap.get(chapter.id) : undefined
+          const newParent = typeof chapter.parentId === 'string' ? idMap.get(chapter.parentId) : undefined
+          if (newId && newParent && newId !== newParent) {
+            await db.courseChapter.update({ where: { id: newId }, data: { parentId: newParent } })
           }
         }
+        count++
       }
-      restored.courses = data.courses.length
+      restored.courses = count
     }
 
-    // Restore snippets (v2 format)
-    if (Array.isArray(data.snippets)) {
-      for (const snippet of data.snippets) {
-        const { id, createdAt, updatedAt, ...rest } = snippet
-        await db.codeSnippet.upsert({
-          where: { slug: snippet.slug },
-          create: rest,
-          update: rest,
-        })
-      }
-      restored.snippets = data.snippets.length
-    }
-
-    // Restore todos
-    if (Array.isArray(data.todos)) {
-      for (const todo of data.todos) {
-        const { id, createdAt, updatedAt, ...rest } = todo
-        await db.todo.create({ data: rest })
-      }
-      restored.todos = data.todos.length
-    }
-
-    // Restore comments (v2 format)
-    if (Array.isArray(data.comments)) {
-      for (const comment of data.comments) {
-        const { id, createdAt, updatedAt, ...rest } = comment
-        await db.comment.create({ data: rest })
-      }
-      restored.comments = data.comments.length
-    }
-
-    // Restore blog ideas (dedup by title+createdAt so re-imports are safe)
-    if (Array.isArray(data.blogIdeas)) {
+    // Append-only entities dedupe on natural key + original createdAt,
+    // and createdAt is preserved on insert — without that, the dedupe
+    // check could never match a previously restored row (its createdAt
+    // was the first restore time), so every re-import duplicated
+    // todos/comments/blog-ideas/messages.
+    {
       let count = 0
-      for (const idea of data.blogIdeas) {
-        const { id, createdAt, updatedAt, ...rest } = idea
-        const exists = await db.blogIdea.findFirst({
-          where: { title: idea.title, createdAt: createdAt ? new Date(createdAt) : undefined },
+      for (const todo of rows(data.todos)) {
+        if (typeof todo.title !== 'string' || !todo.title.trim()) continue
+        const createdAt = validDate(todo.createdAt)
+        const exists = await db.todo.findFirst({
+          where: { title: todo.title, ...(createdAt ? { createdAt } : {}) },
         })
-        if (!exists) { await db.blogIdea.create({ data: rest }); count++ }
+        if (!exists) {
+          await db.todo.create({
+            data: { ...pickFields(todo, Prisma.TodoScalarFieldEnum), ...(createdAt ? { createdAt } : {}) } as any,
+          })
+          count++
+        }
+      }
+      restored.todos = count
+    }
+    {
+      let count = 0
+      for (const comment of rows(data.comments)) {
+        if (typeof comment.content !== 'string' || typeof comment.email !== 'string') continue
+        const createdAt = validDate(comment.createdAt)
+        const exists = await db.comment.findFirst({
+          where: {
+            email: comment.email,
+            content: comment.content,
+            ...(typeof comment.entityId === 'string' ? { entityId: comment.entityId } : {}),
+            ...(createdAt ? { createdAt } : {}),
+          },
+        })
+        if (!exists) {
+          await db.comment.create({
+            data: { ...pickFields(comment, Prisma.CommentScalarFieldEnum), ...(createdAt ? { createdAt } : {}) } as any,
+          })
+          count++
+        }
+      }
+      restored.comments = count
+    }
+    {
+      let count = 0
+      for (const idea of rows(data.blogIdeas)) {
+        if (typeof idea.title !== 'string' || !idea.title.trim()) continue
+        const createdAt = validDate(idea.createdAt)
+        const exists = await db.blogIdea.findFirst({
+          where: { title: idea.title, ...(createdAt ? { createdAt } : {}) },
+        })
+        if (!exists) {
+          await db.blogIdea.create({
+            data: { ...pickFields(idea, Prisma.BlogIdeaScalarFieldEnum), ...(createdAt ? { createdAt } : {}) } as any,
+          })
+          count++
+        }
       }
       restored.blogIdeas = count
     }
-
-    // Restore contact messages (dedup by email+message+createdAt)
-    if (Array.isArray(data.messages)) {
+    {
       let count = 0
-      for (const message of data.messages) {
-        const { id, createdAt, updatedAt, ...rest } = message
+      for (const message of rows(data.messages)) {
+        if (typeof message.email !== 'string' || typeof message.message !== 'string') continue
+        const createdAt = validDate(message.createdAt)
         const exists = await db.contactMessage.findFirst({
           where: {
             email: message.email,
             message: message.message,
-            createdAt: createdAt ? new Date(createdAt) : undefined,
+            ...(createdAt ? { createdAt } : {}),
           },
         })
-        if (!exists) { await db.contactMessage.create({ data: rest }); count++ }
+        if (!exists) {
+          await db.contactMessage.create({
+            data: { ...pickFields(message, Prisma.ContactMessageScalarFieldEnum), ...(createdAt ? { createdAt } : {}) } as any,
+          })
+          count++
+        }
       }
       restored.messages = count
     }
@@ -237,7 +297,8 @@ export async function POST(request: NextRequest) {
       message: `Restored: ${parts || 'nothing'}`,
     })
   } catch (error) {
+    // Generic message: the raw Prisma error leaked schema/column detail.
     console.error('Restore failed:', error)
-    return NextResponse.json({ error: 'Restore failed: ' + (error instanceof Error ? error.message : 'Unknown error') }, { status: 500 })
+    return NextResponse.json({ error: 'Restore failed. Check the backup file format.' }, { status: 500 })
   }
 }

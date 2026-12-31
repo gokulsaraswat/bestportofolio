@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { useToast } from '@/hooks/use-toast'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import { safeHref, safeMailto } from '@/lib/safe-url'
 
 export default function ContactPage() {
   const { toast } = useToast()
@@ -22,6 +23,8 @@ export default function ContactPage() {
     settings.showContactEmail === true
       ? str('contactEmail', str('email', 'gokulsaraswat07@gmail.com'))
       : str('email', 'gokulsaraswat07@gmail.com')
+  const url = (key: string, fallback: string) => safeHref(str(key, fallback)) ?? fallback
+  const emailHref = safeMailto(displayEmail) ?? 'mailto:gokulsaraswat07@gmail.com'
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
 
@@ -59,7 +62,7 @@ export default function ContactPage() {
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="lg:col-span-2 space-y-6">
               <div className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Email</p><a href={`mailto:${displayEmail}`} className="text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
+                <div><p className="text-sm font-medium">Email</p><a href={emailHref} className="text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
               </div>
               <div className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary mt-0.5 shrink-0" />
@@ -74,9 +77,9 @@ export default function ContactPage() {
               <div className="pt-4 border-t">
                 <p className="text-sm font-medium mb-3">Connect</p>
                 <div className="flex gap-3">
-                  <a href={str('githubUrl', 'https://github.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-accent transition-all duration-300 hover:scale-125 hover:rotate-3" aria-label="GitHub"><Github className="h-5 w-5" /></a>
-                  <a href={str('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-[#0A66C2]/10 hover:border-[#0A66C2]/30 hover:text-[#0A66C2] transition-all duration-300 hover:scale-125" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
-                  <a href={str('twitterUrl', 'https://x.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="p-2 rounded-lg border hover:bg-black/5 hover:border-black/30 hover:text-black dark:hover:bg-white/5 dark:hover:border-white/30 dark:hover:text-white transition-all duration-300 hover:scale-125" aria-label="X.com"><svg 
+                  <a href={url('githubUrl', 'https://github.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="GitHub"><Github className="h-5 w-5" /></a>
+                  <a href={url('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
+                  <a href={url('twitterUrl', 'https://x.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="X.com"><svg
                     viewBox="0 0 24 24" 
                     aria-hidden="true" 
                     className="h-5 w-5 fill-current"
@@ -93,20 +96,20 @@ export default function ContactPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="name">Name *</Label>
-                    <Input id="name" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" />
+                    <Input id="name" autoComplete="name" maxLength={80} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email *</Label>
-                    <Input id="email" type="email" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" />
+                    <Input id="email" type="email" autoComplete="email" maxLength={160} value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" />
                   </div>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="subject">Subject</Label>
-                  <Input id="subject" value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="What's this about?" />
+                  <Input id="subject" maxLength={200} value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="What's this about?" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="message">Message *</Label>
-                  <Textarea id="message" rows={5} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} placeholder="Tell me about your project or idea..." />
+                  <Textarea id="message" rows={5} maxLength={4000} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} placeholder="Tell me about your project or idea..." />
                 </div>
                 <Button type="submit" disabled={sending} className="w-full gap-2">
                   {sending ? 'Sending...' : <><Send className="h-4 w-4" /> Send Message</>}

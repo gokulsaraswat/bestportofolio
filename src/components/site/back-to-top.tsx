@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowUp } from 'lucide-react'
+import { loadPrefs } from '@/components/site/visitor-settings'
 
 /**
  * BackToTop — floating button that appears after scrolling down.
@@ -19,7 +20,8 @@ export function BackToTop() {
   }, [])
 
   const scrollToTop = () => {
-    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches || loadPrefs().reduceMotion
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
   }
 
   return (

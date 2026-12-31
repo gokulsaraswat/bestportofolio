@@ -782,7 +782,7 @@ function IdeaCard({
             </Badge>
             <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
               <span className={`capitalize font-medium ${PRIORITY_STYLES[idea.priority]}`}>
-                {PRIORITY_LABELS[idea.priority]}
+                {Object.hasOwn(PRIORITY_LABELS, idea.priority) ? PRIORITY_LABELS[idea.priority] : idea.priority}
               </span>
               <span aria-hidden>·</span>
               <span>{format(new Date(idea.createdAt), 'MMM d')}</span>

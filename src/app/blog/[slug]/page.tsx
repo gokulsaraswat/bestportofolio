@@ -13,7 +13,8 @@ import { Navbar, Footer } from '@/components/site/navbar'
 import { CommentSection } from '@/components/site/comment-section'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
-import { EmbedList } from "@/components/embed-renderer"
+import { EmbedList, EmbedRenderer } from "@/components/embed-renderer"
+import { safeHref, safeMediaSrc } from "@/lib/safe-url"
 import { ReadingProgress } from '@/components/site/reading-progress'
 import { Breadcrumbs } from '@/components/site/breadcrumbs'
 import { TableOfContents } from '@/components/site/table-of-contents'
@@ -126,21 +127,32 @@ export default function BlogDetailPage() {
   const { toast } = useToast()
   const [blog, setBlog] = useState<Blog | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    setLoading(true); setLoadError(false)
     fetch(`/api/blogs?slug=${encodeURIComponent(String(params.slug))}`)
-      .then(async r => (r.ok ? ((await r.json()) as Blog) : null))
+      .then(async r => {
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(String(r.status))
+        return (await r.json()) as Blog
+      })
       .then(found => {
         if (found && found.slug) setBlog(found)
         setLoading(false)
       })
-      .catch(() => setLoading(false))
-  }, [params.slug])
+      .catch(() => { setLoadError(true); setLoading(false) })
+  }, [params.slug, reloadKey])
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href)
-    toast({ title: 'Link copied!' })
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      toast({ title: 'Link copied!' })
+    } catch {
+      toast({ title: 'Could not copy link', variant: 'destructive' })
+    }
   }
 
   const resourceLinks = useMemo(
@@ -168,7 +180,14 @@ export default function BlogDetailPage() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <main id="main-content" className="flex-1 py-20 px-4 text-center">
+          {loadError ? (
+            <div role="alert">
+              <p className="text-muted-foreground">Couldn&apos;t load this post. Check your connection and try again.</p>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            </div>
+          ) : (
           <p className="text-muted-foreground mb-4">Post not found</p>
+          )}
           <Button asChild variant="outline"><Link href="/blog" className="gap-2"><ArrowLeft className="h-4 w-4" />Back to Blog</Link></Button>
         </main>
         <Footer />
@@ -176,7 +195,7 @@ export default function BlogDetailPage() {
     )
   }
 
-  const TypeIcon = typeIcons[blog.type] || FileText
+  const TypeIcon = (Object.hasOwn(typeIcons, blog.type) ? typeIcons[blog.type] : undefined) || FileText
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -234,14 +253,14 @@ export default function BlogDetailPage() {
           </motion.header>
 
           {/* Cover Image */}
-          {blog.coverImage && (
+          {safeMediaSrc(blog.coverImage) && (
             <motion.div
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.2 }}
               className="mb-8 aspect-video rounded-xl overflow-hidden bg-muted"
             >
-              <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
+              <img src={safeMediaSrc(blog.coverImage)!} alt={blog.title} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
             </motion.div>
           )}
 
@@ -253,31 +272,19 @@ export default function BlogDetailPage() {
               transition={{ delay: 0.25 }}
               className="mb-8"
             >
-              {blog.type === 'youtube' && (
-                <div className="aspect-video rounded-xl overflow-hidden">
-                  <iframe
-                    src={blog.embedUrl.replace('watch?v=', 'embed/')}
-                    className="h-full w-full"
-                    allowFullScreen
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  />
-                </div>
-              )}
-              {blog.type === 'spotify' && (
-                <iframe
-                  src={blog.embedUrl}
-                  className="w-full rounded-xl"
-                  style={{ minHeight: 352 }}
-                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-                  loading="lazy"
-                />
+              {/* Host-validated embed (was raw iframe src = stored embedUrl,
+                  so a javascript:/foreign URL framed in this origin). */}
+              {(blog.type === 'youtube' || blog.type === 'spotify') && (
+                <EmbedRenderer url={blog.embedUrl} title={blog.title} className="" />
               )}
               {blog.type === 'tweet' && (
                 <div className="border-y border-border py-4">
                   <blockquote className="text-sm">{blog.content || blog.excerpt}</blockquote>
-                  <a href={blog.embedUrl} target="_blank" rel="noreferrer" className="text-xs text-primary mt-2 inline-block hover:underline">
-                    View on X.com
-                  </a>
+                  {safeHref(blog.embedUrl) && (
+                    <a href={safeHref(blog.embedUrl)!} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-11 items-center text-sm text-primary hover:underline">
+                      View on X.com
+                    </a>
+                  )}
                 </div>
               )}
             </motion.div>

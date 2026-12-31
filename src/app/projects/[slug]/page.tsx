@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { format } from 'date-fns'
 import { EmbedList } from "@/components/embed-renderer"
+import { safeEmbedUrl, safeHref, safeMediaSrc } from "@/lib/safe-url"
 import { ContributorsDisplay } from "@/components/contributors-input"
 import { ReadingProgress } from '@/components/site/reading-progress'
 import { Breadcrumbs } from '@/components/site/breadcrumbs'
@@ -107,7 +108,8 @@ function CodeBlock({ title, code, language }: { title: string; code: string; lan
 }
 
 function ImageBlock({ title, url }: { title: string; url: string }) {
-  if (!url) return null
+  const src = safeMediaSrc(url)
+  if (!src) return null
   return (
     <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
       <Card>
@@ -118,7 +120,7 @@ function ImageBlock({ title, url }: { title: string; url: string }) {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-2">
-          <img src={url} alt={title} className="w-full rounded-lg" loading="lazy" />
+          <img src={src} alt={title} className="w-full rounded-lg" loading="lazy" />
         </CardContent>
       </Card>
     </motion.div>
@@ -155,7 +157,7 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
   // Build the list of lightboxable images (raster images only). SVG + embed URLs
   // are not lightboxable via the existing ImageLightbox component (which uses <img>).
   const lightboxImages = useMemo(
-    () => diagrams.filter((d) => d.url && (isImageUrl(d.url) || isSvgUrl(d.url))).map((d) => d.url),
+    () => diagrams.filter((d) => d.url && safeMediaSrc(d.url) && (isImageUrl(d.url) || isSvgUrl(d.url))).map((d) => safeMediaSrc(d.url)!),
     [diagrams]
   )
 
@@ -198,7 +200,7 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {diagrams.map((d, i) => {
           const meta = DIAGRAM_TYPE_META[d.type] ?? DIAGRAM_TYPE_META.other
-          const hasImg = d.url && (isImageUrl(d.url) || isSvgUrl(d.url))
+          const hasImg = d.url && safeMediaSrc(d.url) && (isImageUrl(d.url) || isSvgUrl(d.url))
           const isSvg = d.url && isSvgUrl(d.url)
           return (
             <motion.div key={`${d.url}-${i}`} variants={itemVariants}>
@@ -221,7 +223,7 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
                         aria-label={`Open ${d.title || 'diagram'} in lightbox`}
                       >
                         <img
-                          src={d.url}
+                          src={safeMediaSrc(d.url)!}
                           alt={d.title || `Diagram ${i + 1}`}
                           loading="lazy"
                           className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.02]"
@@ -239,13 +241,19 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
                     ) : (
                       // Embed URL (Mermaid, Excalidraw, etc.) — render in an iframe.
                       <div className="overflow-hidden rounded-lg border aspect-video bg-background">
-                        <iframe
-                          src={d.url}
-                          title={d.title || `Diagram ${i + 1}`}
-                          loading="lazy"
-                          className="h-full w-full"
-                          sandbox="allow-scripts allow-same-origin allow-popups"
-                        />
+                        {safeEmbedUrl(d.url) ? (
+                          <iframe
+                            src={safeEmbedUrl(d.url)!}
+                            title={d.title || `Diagram ${i + 1}`}
+                            loading="lazy"
+                            className="h-full w-full"
+                            sandbox="allow-scripts allow-popups"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center px-4 text-center text-xs text-muted-foreground">
+                            Diagram URL is not an https embed — open the original below.
+                          </div>
+                        )}
                       </div>
                     )
                   ) : (
@@ -258,12 +266,12 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
                     <p className="text-xs text-muted-foreground leading-relaxed">{d.description}</p>
                   )}
 
-                  {d.url && (
+                  {safeHref(d.url) && (
                     <a
-                      href={d.url}
+                      href={safeHref(d.url)!}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-auto inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+                      className="mt-auto inline-flex min-h-11 items-center gap-1 text-xs text-primary hover:underline"
                     >
                       <ExternalLink className="h-3 w-3" />
                       Open original
@@ -294,19 +302,25 @@ export default function ProjectDetailPage() {
   const params = useParams()
   const [project, setProject] = useState<Project | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [activeTab, setActiveTab] = useState('overview')
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    fetch(`/api/projects`)
-      .then(r => r.json())
-      .then(data => {
-        const found = data.find((p: Project) => p.slug === params.slug)
-        if (found) setProject(found)
+    setLoading(true); setLoadError(false)
+    fetch(`/api/projects?slug=${encodeURIComponent(String(params.slug))}`)
+      .then(async r => {
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(String(r.status))
+        return r.json()
+      })
+      .then((found: Project | null) => {
+        if (found && found.id) setProject(found)
         setLoading(false)
       })
-      .catch(() => setLoading(false))
-  }, [params.slug])
+      .catch(() => { setLoadError(true); setLoading(false) })
+  }, [params.slug, reloadKey])
 
   if (loading) {
     return (
@@ -327,7 +341,14 @@ export default function ProjectDetailPage() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <main id="main-content" className="flex-1 py-20 px-4 text-center">
+          {loadError ? (
+            <div role="alert">
+              <p className="text-muted-foreground">Couldn&apos;t load this project. Check your connection and try again.</p>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            </div>
+          ) : (
           <p className="text-muted-foreground mb-4">Project not found</p>
+          )}
           <Button asChild variant="outline"><Link href="/projects" className="gap-2"><ArrowLeft className="h-4 w-4" />Back to Projects</Link></Button>
         </main>
         <Footer />
@@ -335,9 +356,16 @@ export default function ProjectDetailPage() {
     )
   }
 
-  const stack: string[] = project.stack ? JSON.parse(project.stack) : []
-  const screenshots: string[] = project.screenshots ? JSON.parse(project.screenshots) : []
-  const allImages = [project.banner, ...screenshots].filter(Boolean) as string[]
+  // Admin-entered JSON strings: one malformed row must not crash the page.
+  const parseStringList = (raw: string | null | undefined): string[] => {
+    try {
+      const parsed = raw ? JSON.parse(raw) : []
+      return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []
+    } catch { return [] }
+  }
+  const stack = parseStringList(project.stack)
+  const screenshots = parseStringList(project.screenshots)
+  const allImages = [project.banner, ...screenshots].map((u) => safeMediaSrc(u)).filter(Boolean) as string[]
   const diagrams = parseArchitectureDiagrams(project.architectureDiagrams)
 
   const tabs = [
@@ -384,14 +412,14 @@ export default function ProjectDetailPage() {
               ))}
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
-              {project.website && (
-                <Button size="sm" asChild><a href={project.website} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Visit</a></Button>
+              {safeHref(project.website) && (
+                <Button size="sm" asChild><a href={safeHref(project.website)!} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Visit</a></Button>
               )}
-              {project.downloadLink && (
-                <Button size="sm" variant="outline" asChild><a href={project.downloadLink} target="_blank" rel="noreferrer" className="gap-1.5"><Download className="h-3.5 w-3.5" />Download</a></Button>
+              {safeHref(project.downloadLink) && (
+                <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} target="_blank" rel="noreferrer" className="gap-1.5"><Download className="h-3.5 w-3.5" />Download</a></Button>
               )}
-              {project.repository && (
-                <Button size="sm" variant="outline" asChild><a href={project.repository} target="_blank" rel="noreferrer" className="gap-1.5"><Github className="h-3.5 w-3.5" />Source</a></Button>
+              {safeHref(project.repository) && (
+                <Button size="sm" variant="outline" asChild><a href={safeHref(project.repository)!} target="_blank" rel="noreferrer" className="gap-1.5"><Github className="h-3.5 w-3.5" />Source</a></Button>
               )}
             </div>
           </motion.div>
@@ -404,7 +432,7 @@ export default function ProjectDetailPage() {
           )}
 
           {/* Video */}
-          {project.videoUrl && (
+          {safeMediaSrc(project.videoUrl) && (
             <motion.div
               initial={{ opacity: 0, scale: 0.98 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -413,7 +441,7 @@ export default function ProjectDetailPage() {
             >
               <div className="aspect-video rounded-xl overflow-hidden bg-black">
                 <video
-                  src={project.videoUrl}
+                  src={safeMediaSrc(project.videoUrl)!}
                   controls
                   autoPlay
                   muted
@@ -493,7 +521,7 @@ export default function ProjectDetailPage() {
                     <ImageBlock title="Test Coverage" url={project.testCoverageUrl} />
                     <MarkdownBlock title="Performance Metrics" content={project.performanceMetrics} icon={BarChart3} />
                     <MarkdownBlock title="Security Implementation" content={project.securityImplementation} icon={Shield} />
-                    {project.swaggerUrl && (
+                    {safeEmbedUrl(project.swaggerUrl) && (
                       <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
                         <Card>
                           <CardHeader className="pb-2">
@@ -503,12 +531,12 @@ export default function ProjectDetailPage() {
                             </CardTitle>
                           </CardHeader>
                           <CardContent>
-                            <iframe src={project.swaggerUrl} className="w-full rounded-lg border" style={{ minHeight: 400 }} />
+                            <iframe src={safeEmbedUrl(project.swaggerUrl)!} title="API documentation (Swagger)" loading="lazy" sandbox="allow-scripts allow-popups allow-forms" className="w-full rounded-lg border" style={{ minHeight: 400 }} />
                           </CardContent>
                         </Card>
                       </motion.div>
                     )}
-                    {project.terminalSessionUrl && (
+                    {safeEmbedUrl(project.terminalSessionUrl) && (
                       <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
                         <Card>
                           <CardHeader className="pb-2">
@@ -518,7 +546,7 @@ export default function ProjectDetailPage() {
                             </CardTitle>
                           </CardHeader>
                           <CardContent>
-                            <iframe src={project.terminalSessionUrl} className="w-full rounded-lg border bg-black" style={{ minHeight: 300 }} />
+                            <iframe src={safeEmbedUrl(project.terminalSessionUrl)!} title="Terminal session" loading="lazy" sandbox="allow-scripts allow-popups" className="w-full rounded-lg border bg-black" style={{ minHeight: 300 }} />
                           </CardContent>
                         </Card>
                       </motion.div>

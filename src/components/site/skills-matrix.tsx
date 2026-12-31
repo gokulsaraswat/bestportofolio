@@ -38,15 +38,22 @@ export function parseSkillCategories(raw: string | null | undefined): SkillCateg
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_SKILL_CATEGORIES
 
     if (typeof parsed[0] === 'string') {
-      return [{ category: 'Skills', items: parsed.filter(Boolean) }]
+      // Mixed arrays kept objects here, which crashed the chip render.
+      const items = parsed.filter((s): s is string => typeof s === 'string' && !!s.trim())
+      return items.length > 0 ? [{ category: 'Skills', items }] : DEFAULT_SKILL_CATEGORIES
     }
 
     const groups = parsed
-      .map((g: Record<string, unknown>) => ({
-        category: String(g.category ?? g.name ?? 'Skills'),
+      .filter((g): g is Record<string, unknown> => !!g && typeof g === 'object')
+      .map((g) => ({
+        category:
+          typeof g.category === 'string' && g.category.trim()
+            ? g.category
+            : typeof g.name === 'string' && g.name.trim()
+              ? g.name
+              : 'Skills',
         items: (Array.isArray(g.items) ? g.items : Array.isArray(g.skills) ? g.skills : [])
-          .map((s: unknown) => String(s))
-          .filter(Boolean),
+          .filter((s): s is string => typeof s === 'string' && !!s.trim()),
       }))
       .filter((g: SkillCategory) => g.items.length > 0)
 

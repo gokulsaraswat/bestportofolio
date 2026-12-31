@@ -10,7 +10,7 @@
  */
 
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { useState, type ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import {
   Info,
@@ -23,6 +23,7 @@ import {
 import { parseMdxSegments, type MdxProps, type MdxPropValue } from '@/lib/mdx'
 import { ThemedCodeBlock } from '@/components/site/themed-code-block'
 import { EmbedRenderer } from '@/components/embed-renderer'
+import { safeEmbedUrl, safeHref, safeMediaSrc } from '@/lib/safe-url'
 
 function str(props: MdxProps, key: string, fallback = ''): string {
   const value = props[key]
@@ -52,20 +53,36 @@ function splitGfmTables(text: string): ({ kind: 'md'; text: string } | { kind: '
   const lines = text.split('\n')
   const parts: ({ kind: 'md'; text: string } | { kind: 'table'; head: string[]; rows: string[][] })[] = []
   const cells = (line: string) =>
-    line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+    // `\|` inside a cell is a literal pipe, not a column break.
+    line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, '|'))
   const isSep = (line: string) => /^\|?[\s:|-]+\|?$/.test(line.trim()) && line.includes('-')
   let buf: string[] = []
-  let inFence = false
+  let fence: { char: string; length: number } | null = null
   const flush = () => { if (buf.length) parts.push({ kind: 'md', text: buf.join('\n') }); buf = [] }
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i].trimStart().startsWith('```')) inFence = !inFence
-    if (!inFence && lines[i].includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+    const fenceMatch = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[i])
+    if (fenceMatch) {
+      const run = fenceMatch[1]
+      if (!fence) {
+        if (run[0] === '~' || !fenceMatch[2].includes('`')) fence = { char: run[0], length: run.length }
+      } else if (run[0] === fence.char && run.length >= fence.length && !fenceMatch[2].trim()) {
+        fence = null
+      }
+    }
+    const inFence = fence !== null
+    // Separator must have the same column count as the header: a lone
+    // `---` under a sentence containing a pipe is a rule/setext heading,
+    // not a one-column table swallowing the text.
+    if (!inFence && lines[i].includes('|') && i + 1 < lines.length && isSep(lines[i + 1]) && cells(lines[i + 1]).length === cells(lines[i]).length) {
       flush()
       const head = cells(lines[i])
       const rows: string[][] = []
       i += 2
       while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
-        rows.push(cells(lines[i])); i++
+        // Pad/truncate ragged rows so columns never misalign.
+        const row = cells(lines[i]).slice(0, head.length)
+        while (row.length < head.length) row.push('')
+        rows.push(row); i++
       }
       i--
       parts.push({ kind: 'table', head, rows })
@@ -75,6 +92,31 @@ function splitGfmTables(text: string): ({ kind: 'md'; text: string } | { kind: '
   }
   flush()
   return parts
+}
+
+/** Inline markdown for table cells (bold/code/links were rendered literal). */
+function InlineMarkdown({ text }: { text: string }) {
+  return (
+    <ReactMarkdown
+      components={{
+        p: ({ children }) => <>{children}</>,
+        code: ({ children }) => <code>{children}</code>,
+        a({ href, children, title }) {
+          const safe = safeHref(href)
+          if (!safe) return <span>{children}</span>
+          const external = /^https?:\/\//.test(safe)
+          return (
+            <a href={safe} title={title} {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}>
+              {children}
+            </a>
+          )
+        },
+        img: () => null,
+      }}
+    >
+      {text}
+    </ReactMarkdown>
+  )
 }
 
 function Markdown({ text }: { text: string }) {
@@ -90,7 +132,7 @@ function Markdown({ text }: { text: string }) {
                 <thead>
                   <tr className="border-b bg-muted/40">
                     {part.head.map((cell, i) => (
-                      <th key={i} scope="col" className="px-4 py-2.5 font-medium">{cell}</th>
+                      <th key={i} scope="col" className="px-4 py-2.5 font-medium"><InlineMarkdown text={cell} /></th>
                     ))}
                   </tr>
                 </thead>
@@ -98,7 +140,7 @@ function Markdown({ text }: { text: string }) {
                   {part.rows.map((row, r) => (
                     <tr key={r} className="border-b last:border-0">
                       {row.map((cell, c) => (
-                        <td key={c} className="px-4 py-2.5 text-muted-foreground">{cell}</td>
+                        <td key={c} className="px-4 py-2.5 text-muted-foreground"><InlineMarkdown text={cell} /></td>
                       ))}
                     </tr>
                   ))}
@@ -115,27 +157,39 @@ function Markdown({ text }: { text: string }) {
   return (
     <ReactMarkdown
       components={{
-        code({ className, children, ...props }) {
+        code({ className, children }) {
           const match = /language-(\w+)/.exec(className || '')
           return match ? (
             <ThemedCodeBlock language={match[1]}>{String(children)}</ThemedCodeBlock>
           ) : (
-            <code className={className} {...props}>
-              {children}
-            </code>
+            <code className={className}>{children}</code>
           )
         },
-        a({ href, children, ...props }) {
-          const external = typeof href === 'string' && /^https?:\/\//.test(href)
+        a({ href, children, title }) {
+          // Protocol-relative `//evil.example` links navigated off-origin
+          // in the same tab; unsafe hrefs render as plain text.
+          const safe = safeHref(href)
+          if (!safe) return <span>{children}</span>
+          const external = /^https?:\/\//.test(safe)
+          // Never spread react-markdown's props: it carries the AST
+          // `node`, which React would warn about / render on the DOM.
           return (
             <a
-              href={href}
+              href={safe}
+              title={title}
               {...(external ? { target: '_blank', rel: 'noreferrer' } : {})}
-              {...props}
             >
               {children}
             </a>
           )
+        },
+        img({ src, alt, title }) {
+          // safeMediaSrc, not any data:image/*: data:image/svg+xml can
+          // carry script and mailto/tel/# are not image sources.
+          const safe = safeMediaSrc(src)
+          if (!safe) return null
+          // eslint-disable-next-line @next/next/no-img-element -- author URL, unknown dimensions
+          return <img src={safe} alt={alt ?? ''} title={title} loading="lazy" decoding="async" />
         },
       }}
     >
@@ -155,7 +209,8 @@ const CALLOUT_STYLES: Record<string, { icon: typeof Info; classes: string }> = {
 }
 
 function Callout({ props, children }: { props: MdxProps; children: ReactNode }) {
-  const style = CALLOUT_STYLES[str(props, 'type', 'info')] ?? CALLOUT_STYLES.info
+  const calloutType = str(props, 'type', 'info')
+  const style = (Object.hasOwn(CALLOUT_STYLES, calloutType) ? CALLOUT_STYLES[calloutType] : undefined) ?? CALLOUT_STYLES.info
   const Icon = style.icon
   const title = str(props, 'title')
   return (
@@ -186,25 +241,37 @@ function Chart({ props }: { props: MdxProps }) {
         .map((pair) => {
           const idx = pair.lastIndexOf(':')
           return idx > 0
-            ? { label: pair.slice(0, idx).trim(), value: Number(pair.slice(idx + 1)) || 0 }
-            : { label: '', value: 0 }
+            ? { label: pair.slice(0, idx).trim(), value: Number(pair.slice(idx + 1).trim()) }
+            : { label: '', value: NaN }
         })
-        .filter((point) => point.label)
+        .filter((point) => point.label && Number.isFinite(point.value))
+        .slice(0, 100)
     : arr(props, 'data')
     .map((item) => {
       const row = record(item)
       return {
         label: typeof row.label === 'string' ? row.label : '',
-        value: typeof row.value === 'number' ? row.value : Number(row.value) || 0,
+        value:
+          typeof row.value === 'number'
+            ? row.value
+            : typeof row.value === 'string' && row.value.trim()
+              ? Number(row.value)
+              : NaN,
       }
     })
-    .filter((point) => point.label)
+    .filter((point) => point.label && Number.isFinite(point.value))
+    .slice(0, 100)
   const title = str(props, 'title')
   const unit = str(props, 'unit')
   const isLine = str(props, 'type', 'bar') === 'line'
   if (points.length === 0) return null
 
-  const max = Math.max(...points.map((p) => p.value), 1)
+  // Domain always includes zero: with all-positive values above zero
+  // the zero line fell below the viewBox and bars clipped into the
+  // labels; all-negative pushed it above the chart.
+  const max = Math.max(0, ...points.map((p) => p.value))
+  const min = Math.min(0, ...points.map((p) => p.value))
+  const range = max - min || 1
   const width = 640
   const height = 240
   const pad = 36
@@ -212,8 +279,11 @@ function Chart({ props }: { props: MdxProps }) {
   const innerH = height - pad * 2
   const x = (index: number) =>
     pad + (points.length === 1 ? innerW / 2 : (index / (points.length - 1)) * innerW)
-  const y = (value: number) => pad + innerH - (value / max) * innerH
-  const barW = Math.min(64, innerW / Math.max(points.length, 1) - 12)
+  const y = (value: number) => pad + innerH - ((value - min) / range) * innerH
+  const zeroY = y(0)
+  // slot - 12 went negative past ~15 points: negative SVG width
+  // renders nothing, so dense charts lost every bar.
+  const barW = Math.max(2, Math.min(64, (innerW / Math.max(points.length, 1)) * 0.7))
 
   return (
     <figure className="not-prose my-5 rounded-xl border bg-card p-4 sm:p-5">
@@ -224,7 +294,7 @@ function Chart({ props }: { props: MdxProps }) {
         role="img"
         aria-label={`${title || 'Chart'}: ${points.map((p) => `${p.label} ${p.value}${unit}`).join(', ')}`}
       >
-        <line x1={pad} y1={pad + innerH} x2={width - pad} y2={pad + innerH} className="stroke-border" />
+        <line x1={pad} y1={zeroY} x2={width - pad} y2={zeroY} className="stroke-border" />
         {isLine ? (
           <>
             <polyline
@@ -235,7 +305,7 @@ function Chart({ props }: { props: MdxProps }) {
               strokeLinejoin="round"
             />
             {points.map((p, i) => (
-              <circle key={p.label} cx={x(i)} cy={y(p.value)} r="4" className="fill-primary" />
+              <circle key={`${p.label}-${i}`} cx={x(i)} cy={y(p.value)} r="4" className="fill-primary" />
             ))}
           </>
         ) : (
@@ -244,11 +314,11 @@ function Chart({ props }: { props: MdxProps }) {
             const cx = pad + slot * i + slot / 2
             return (
               <rect
-                key={p.label}
+                key={`${p.label}-${i}`}
                 x={cx - barW / 2}
-                y={y(p.value)}
+                y={Math.min(y(p.value), zeroY)}
                 width={barW}
-                height={pad + innerH - y(p.value)}
+                height={Math.abs(zeroY - y(p.value))}
                 rx="4"
                 className="fill-primary/80"
               />
@@ -259,8 +329,8 @@ function Chart({ props }: { props: MdxProps }) {
           const slot = innerW / points.length
           const cx = isLine ? x(i) : pad + slot * i + slot / 2
           return (
-            <g key={`${p.label}-label`} className="fill-muted-foreground text-[11px]">
-              <text x={cx} y={y(p.value) - 8} textAnchor="middle" className="fill-foreground font-medium">
+            <g key={`${p.label}-${i}-label`} className="fill-muted-foreground text-[11px]">
+              <text x={cx} y={p.value < 0 ? y(p.value) + 16 : y(p.value) - 8} textAnchor="middle" className="fill-foreground font-medium">
                 {p.value}
                 {unit}
               </text>
@@ -274,8 +344,8 @@ function Chart({ props }: { props: MdxProps }) {
       <table className="sr-only">
         <caption>{title || 'Chart data'}</caption>
         <tbody>
-          {points.map((p) => (
-            <tr key={p.label}>
+          {points.map((p, i) => (
+            <tr key={`${p.label}-${i}`}>
               <th scope="row">{p.label}</th>
               <td>
                 {p.value}
@@ -314,8 +384,15 @@ function Video({ props }: { props: MdxProps }) {
 }
 
 function DataTable({ props }: { props: MdxProps }) {
-  const columns = arr(props, 'columns').map(String)
-  const rows = arr(props, 'rows').map((row) => (Array.isArray(row) ? row.map(String) : [String(row)]))
+  const cellText = (v: MdxPropValue): string =>
+    v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)
+  const columns = arr(props, 'columns').slice(0, 20).map(cellText)
+  const rows = arr(props, 'rows').slice(0, 200).map((row) => {
+    const cells = (Array.isArray(row) ? row.slice(0, 20) : [row]).map(cellText)
+    // Pad ragged rows to the header width so columns never misalign.
+    while (cells.length < columns.length) cells.push('')
+    return cells
+  })
   const title = str(props, 'title')
   if (columns.length === 0 && rows.length === 0) return null
   return (
@@ -325,8 +402,8 @@ function DataTable({ props }: { props: MdxProps }) {
         {columns.length > 0 && (
           <thead>
             <tr className="border-b bg-muted/40">
-              {columns.map((column) => (
-                <th key={column} scope="col" className="px-4 py-2.5 font-medium">
+              {columns.map((column, columnIndex) => (
+                <th key={`${column}-${columnIndex}`} scope="col" className="px-4 py-2.5 font-medium">
                   {column}
                 </th>
               ))}
@@ -353,11 +430,17 @@ function Quiz({ props }: { props: MdxProps }) {
   const question = str(props, 'question')
   // Registry shape: options="a|b|c" answer="b". Legacy: JSON + index.
   const optionsString = str(props, 'options')
-  const options = optionsString
+  const options = (optionsString
     ? optionsString.split('|').map((o) => o.trim()).filter(Boolean)
-    : arr(props, 'options').map(String)
-  const answerText = str(props, 'answer')
-  const answer = answerText ? options.indexOf(answerText) : num(props, 'answer', -1)
+    : arr(props, 'options').map(String).map((o) => o.trim()).filter(Boolean)
+  ).slice(0, 20)
+  const answerText = str(props, 'answer').trim()
+  const legacyAnswer = num(props, 'answer', -1)
+  const answer = answerText
+    ? options.indexOf(answerText)
+    : Number.isInteger(legacyAnswer)
+      ? legacyAnswer
+      : -1
   const explanation = str(props, 'explanation')
   const [picked, setPicked] = useState<number | null>(null)
   if (!question || options.length === 0) return null
@@ -381,7 +464,7 @@ function Quiz({ props }: { props: MdxProps }) {
                   : 'border-border opacity-70'
           return (
             <button
-              key={option}
+              key={`${option}-${index}`}
               type="button"
               onClick={() => setPicked(index)}
               aria-pressed={isPicked}
@@ -394,7 +477,9 @@ function Quiz({ props }: { props: MdxProps }) {
       </div>
       {picked !== null && (
         <p className="mt-3 text-sm text-muted-foreground" role="status">
-          {picked === answer ? 'Correct. ' : 'Not quite. '}
+          {answer < 0 || answer >= options.length
+            ? 'Answer not set for this quiz. '
+            : picked === answer ? 'Correct. ' : 'Not quite. '}
           {explanation}
         </p>
       )}
@@ -403,7 +488,7 @@ function Quiz({ props }: { props: MdxProps }) {
 }
 
 function Timeline({ props, children, rawChildren }: { props: MdxProps; children: ReactNode; rawChildren: string }) {
-  const items = arr(props, 'items').map((item) => {
+  const items = arr(props, 'items').slice(0, 100).map((item) => {
     const row = record(item)
     return {
       date: typeof row.date === 'string' ? row.date : '',
@@ -425,25 +510,36 @@ function Timeline({ props, children, rawChildren }: { props: MdxProps; children:
               : { date: '', title: line, text: '' }
           })
       : items
-  if (lineItems.length === 0) return <div className="my-5">{children}</div>
+  const title = str(props, 'title')
+  if (lineItems.length === 0) {
+    return (
+      <div className="my-5">
+        {title && <p className="mb-2 text-sm font-semibold">{title}</p>}
+        {children}
+      </div>
+    )
+  }
   return (
-    <ol className="not-prose my-5 space-y-0 border-l border-border pl-0">
-      {lineItems.map((item, index) => (
-        <li key={`${item.date}-${index}`} className="relative pb-5 pl-6 last:pb-0">
-          <span
-            className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
-            aria-hidden="true"
-          />
-          {item.date && (
-            <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
-              {item.date}
-            </p>
-          )}
-          {item.title && <p className="text-sm font-semibold">{item.title}</p>}
-          {item.text && <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{item.text}</p>}
-        </li>
-      ))}
-    </ol>
+    <section className="not-prose my-5" aria-label={title || 'Timeline'}>
+      {title && <p className="mb-3 text-sm font-semibold">{title}</p>}
+      <ol className="space-y-0 border-l border-border pl-0">
+        {lineItems.map((item, index) => (
+          <li key={`${item.date}-${index}`} className="relative pb-5 pl-6 last:pb-0">
+            <span
+              className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
+              aria-hidden="true"
+            />
+            {item.date && (
+              <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">
+                {item.date}
+              </p>
+            )}
+            {item.title && <p className="text-sm font-semibold">{item.title}</p>}
+            {item.text && <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{item.text}</p>}
+          </li>
+        ))}
+      </ol>
+    </section>
   )
 }
 
@@ -452,11 +548,18 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
   const singleDate = str(props, 'date')
   if (singleDate && !arr(props, 'events').length) {
     const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(singleDate)
-    const label = parsed
-      ? new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3])).toLocaleDateString(
-          'en',
-          { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' },
-        )
+    const asDate = parsed
+      ? new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3]))
+      : null
+    const valid =
+      asDate !== null &&
+      asDate.getFullYear() === Number(parsed![1]) &&
+      asDate.getMonth() === Number(parsed![2]) - 1 &&
+      asDate.getDate() === Number(parsed![3])
+    const label = valid
+      ? asDate.toLocaleDateString('en', {
+          weekday: 'short', day: 'numeric', month: 'long', year: 'numeric',
+        })
       : singleDate
     return (
       <aside className="not-prose my-5 flex items-start gap-3 rounded-xl border bg-card p-4 sm:p-5">
@@ -473,8 +576,9 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
     )
   }
   const now = new Date()
-  const year = num(props, 'year', now.getFullYear())
-  const month = Math.min(12, Math.max(1, num(props, 'month', now.getMonth() + 1)))
+  const rawYear = Math.round(num(props, 'year', now.getFullYear()))
+  const year = rawYear >= 1900 && rawYear <= 2200 ? rawYear : now.getFullYear()
+  const month = Math.min(12, Math.max(1, Math.round(num(props, 'month', now.getMonth() + 1))))
   const title =
     str(props, 'title') ||
     new Date(year, month - 1, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' })
@@ -486,6 +590,7 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
     const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
     if (parsed && Number(parsed[1]) === year && Number(parsed[2]) === month && label) {
       const day = Number(parsed[3])
+      if (day < 1 || day > new Date(year, month, 0).getDate()) continue
       events.set(day, [...(events.get(day) ?? []), label])
     }
   }
@@ -519,8 +624,8 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
               }`}
             >
               {day && <span className="font-medium">{day}</span>}
-              {dayEvents?.map((label) => (
-                <span key={label} className="mt-0.5 block truncate text-[10px] text-primary" title={label}>
+              {dayEvents?.map((label, labelIndex) => (
+                <span key={`${label}-${labelIndex}`} className="mt-0.5 block truncate text-[10px] text-primary" title={label}>
                   {label}
                 </span>
               ))}
@@ -533,8 +638,8 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
           {[...events.entries()]
             .sort(([a], [b]) => a - b)
             .flatMap(([day, labels]) =>
-              labels.map((label) => (
-                <li key={`${day}-${label}`}>
+              labels.map((label, labelIndex) => (
+                <li key={`${day}-${label}-${labelIndex}`}>
                   <span className="font-mono">{day}</span> — {label}
                 </li>
               )),
@@ -549,7 +654,7 @@ function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }
 /* ---- Platform-registry components (17-name unification) ---- */
 
 function EmbedByUrl({ url, title }: { url: string; title?: string }) {
-  if (!/^https:\/\//.test(url)) return null
+  if (!safeEmbedUrl(url)) return null
   return (
     <div className="not-prose my-5">
       <EmbedRenderer url={url} title={title || undefined} />
@@ -570,13 +675,15 @@ function Mermaid({ props, rawChildren }: { props: MdxProps; rawChildren: string 
 }
 
 function MdxImage({ props }: { props: MdxProps }) {
-  const src = str(props, 'src')
-  if (!/^https:\/\//.test(src)) return null
+  // safeMediaSrc: safeEmbedUrl is https-only, so root-relative and
+  // uploaded raster data: images silently vanished from MDX.
+  const src = safeMediaSrc(str(props, 'src'))
+  if (!src) return null
   const caption = str(props, 'caption')
   return (
     <figure className="not-prose my-5">
       {/* eslint-disable-next-line @next/next/no-img-element -- author URL, unknown dimensions */}
-      <img src={src} alt={str(props, 'alt')} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border" />
+      <img src={src} alt={str(props, 'alt') || caption} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border" />
       {caption && <figcaption className="mt-1.5 text-center text-xs text-muted-foreground">{caption}</figcaption>}
     </figure>
   )
@@ -605,7 +712,7 @@ function Accordion({ props, children }: { props: MdxProps; children: ReactNode }
 }
 
 function Steps({ props, rawChildren }: { props: MdxProps; rawChildren: string }) {
-  const lines = rawChildren.split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean)
+  const lines = rawChildren.split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean).slice(0, 100)
   if (lines.length === 0) return null
   return (
     <section className="not-prose my-5" aria-label={str(props, 'title') || 'Steps'}>
@@ -641,7 +748,8 @@ function MdxBadge({ props }: { props: MdxProps }) {
 
 function MdxProgress({ props }: { props: MdxProps }) {
   const raw = props['value']
-  const value = Math.min(100, Math.max(0, typeof raw === 'number' ? raw : Number(str(props, 'value')) || 0))
+  const parsedValue = typeof raw === 'number' ? raw : parseFloat(str(props, 'value'))
+  const value = Number.isFinite(parsedValue) ? Math.min(100, Math.max(0, parsedValue)) : 0
   const label = str(props, 'label')
   return (
     <div className="not-prose my-5">
@@ -718,7 +826,7 @@ function Calculator({ props }: { props: MdxProps }) {
           value={expr}
           onChange={(e) => setExpr(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') run() }}
-          inputMode="decimal"
+          inputMode="text" autoComplete="off" spellCheck={false} maxLength={100}
           aria-label="Expression, for example (1200 * 18) / 100"
           placeholder="(1200 * 18) / 100"
           className="min-h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -731,8 +839,10 @@ function Calculator({ props }: { props: MdxProps }) {
 }
 
 function CodePen({ props }: { props: MdxProps }) {
-  const url = str(props, 'url')
-  if (!/^https:\/\/codepen\.io\/[\w-]+\/pen\/[\w-]+/.test(url)) return null
+  const url = safeEmbedUrl(str(props, 'url'))
+  // Anchored host + path: `codepen.io.evil.example/...` and credentialed
+  // URLs must not pass as a CodePen demo.
+  if (!url || !/^https:\/\/codepen\.io\/[\w-]+\/pen\/[\w-]+(?:[/?#]|$)/.test(url)) return null
   // Link card, not an iframe: CSP frame-src does not allow codepen.io.
   return (
     <p className="not-prose my-5">
@@ -773,7 +883,7 @@ export const MDX_COMPONENTS: Record<
   Progress: ({ props }) => <MdxProgress props={props} />,
 }
 
-export function ContentRenderer({ content }: { content: string }) {
+export function ContentRenderer({ content, depth = 0 }: { content: string; depth?: number }) {
   const settings = useAppSettings()
   if (!content) return null
   // Admin MDX toggles (Settings > MDX): disabled components render
@@ -789,17 +899,21 @@ export function ContentRenderer({ content }: { content: string }) {
         if (segment.kind === 'markdown') {
           return <Markdown key={index} text={segment.text} />
         }
-        const Component = MDX_COMPONENTS[segment.name]
-        if (!Component || disabledMdx.has(segment.name)) return <Markdown key={index} text={segment.children} />
+        const Component = Object.hasOwn(MDX_COMPONENTS, segment.name) ? MDX_COMPONENTS[segment.name] : undefined
+        // Depth cap: 1000s of nested components overflowed the render stack.
+        if (!Component || disabledMdx.has(segment.name) || depth >= 24) return <Markdown key={index} text={segment.children} />
+        const Renderer = Component as ComponentType<{
+          props: MdxProps
+          children: ReactNode
+          rawChildren: string
+        }>
         return (
           <span key={index} className="contents">
-            {Component({
-              props: segment.props,
-              rawChildren: segment.children,
-              children: segment.children ? (
-                <ContentRenderer content={segment.children} />
-              ) : null,
-            })}
+            <Renderer props={segment.props} rawChildren={segment.children}>
+              {segment.children ? (
+                <ContentRenderer content={segment.children} depth={depth + 1} />
+              ) : null}
+            </Renderer>
           </span>
         )
       })}

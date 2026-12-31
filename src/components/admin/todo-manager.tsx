@@ -268,9 +268,9 @@ useEffect(() => {
       if (field === 'title') {
         cmp = a.title.localeCompare(b.title)
       } else if (field === 'status') {
-        cmp = (statusOrder[a.status] ?? 0) - (statusOrder[b.status] ?? 0)
+        cmp = ((Object.hasOwn(statusOrder, a.status) ? statusOrder[a.status] : 0) ?? 0) - ((Object.hasOwn(statusOrder, b.status) ? statusOrder[b.status] : 0) ?? 0)
       } else if (field === 'priority') {
-        cmp = (priorityOrder[a.priority] ?? 0) - (priorityOrder[b.priority] ?? 0)
+        cmp = ((Object.hasOwn(priorityOrder, a.priority) ? priorityOrder[a.priority] : 0) ?? 0) - ((Object.hasOwn(priorityOrder, b.priority) ? priorityOrder[b.priority] : 0) ?? 0)
       } else if (field === 'date') {
         cmp = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
       } else if (field === 'completedAt') {
@@ -370,7 +370,8 @@ useEffect(() => {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      await fetch(`/api/todos/${deleteTarget.id}`, { method: 'DELETE' })
+      const res = await fetch(`/api/todos/${deleteTarget.id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Delete failed')
       toast({ title: 'Todo deleted' })
       setDeleteTarget(null)
       if (deleteTarget.archived) {
@@ -404,7 +405,7 @@ useEffect(() => {
         toast({ title: 'Todo completed', description: `"${todo.title}" moved to completed.` })
       } else {
         setActiveTodos(prev => prev.map(t => t.id === todo.id ? updated : t))
-        toast({ title: `Status changed to ${statusConfig[newStatus]?.label || newStatus}` })
+        toast({ title: `Status changed to ${(Object.hasOwn(statusConfig, newStatus) ? statusConfig[newStatus]?.label : undefined) || newStatus}` })
       }
     } catch {
       toast({ title: 'Failed to update status', variant: 'destructive' })
@@ -553,8 +554,8 @@ useEffect(() => {
                 <TableBody>
                   <AnimatePresence>
                     {filteredActive.map(todo => {
-                      const sc = statusConfig[todo.status] || statusConfig.draft
-                      const pc = priorityConfig[todo.priority] || priorityConfig.medium
+                      const sc = (Object.hasOwn(statusConfig, todo.status) ? statusConfig[todo.status] : undefined) || statusConfig.draft
+                      const pc = (Object.hasOwn(priorityConfig, todo.priority) ? priorityConfig[todo.priority] : undefined) || priorityConfig.medium
                       const StatusIcon = sc.icon
                       const typeLabel = entityTypeOptions.find(o => o.value === todo.entityType)?.label
 
@@ -725,7 +726,7 @@ useEffect(() => {
                         </TableHeader>
                         <TableBody>
                           {sortedCompleted.map(todo => {
-                            const pc = priorityConfig[todo.priority] || priorityConfig.medium
+                            const pc = (Object.hasOwn(priorityConfig, todo.priority) ? priorityConfig[todo.priority] : undefined) || priorityConfig.medium
                             return (
                               <TableRow key={todo.id} className="opacity-75">
                                 <TableCell>

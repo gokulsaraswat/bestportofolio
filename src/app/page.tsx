@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/badge'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { BlogCard, ProjectCard, CourseCard, LoadingCards } from '@/components/site/cards'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import { safeHref, safeMailto } from '@/lib/safe-url'
 import {
   SkillsMatrix,
   parseSkillCategories,
@@ -52,6 +53,10 @@ export default function Home() {
     typeof appSettings[key] === 'string' && (appSettings[key] as string).trim()
       ? (appSettings[key] as string)
       : fallback
+  // Stored settings URLs bypassed safeHref here (footer/navbar were guarded,
+  // home was not): a limited-permission settings edit could store a
+  // javascript:/protocol-relative href on the public home page.
+  const url = (key: string, fallback: string) => safeHref(str(key, fallback)) ?? fallback
   const siteName = str('name', 'Gokul Saraswat')
   const typingLines = (() => {
     try {
@@ -63,9 +68,22 @@ export default function Home() {
     if (appSettings.showLatestVideos !== true || typeof appSettings.latestVideosCache !== 'string') return []
     try {
       const parsed = JSON.parse(appSettings.latestVideosCache)
-      return Array.isArray(parsed) ? parsed.slice(0, 3) : []
+      if (!Array.isArray(parsed)) return []
+      // Render the safeHref-normalised URL (not the raw stored string),
+      // cap titles, and dedupe: duplicate URLs collided as React keys
+      // and a hand-edited cache could carry a 20k-char title.
+      const seen = new Set<string>()
+      const videos: { title: string; url: string }[] = []
+      for (const v of parsed) {
+        const url = v && typeof v.title === 'string' && v.title.trim() ? safeHref(v.url) : null
+        if (!url || seen.has(url)) continue
+        seen.add(url)
+        videos.push({ title: v.title.trim().slice(0, 200), url })
+        if (videos.length >= 3) break
+      }
+      return videos
     } catch { return [] }
-  })() as { title: string; url: string }[]
+  })()
 
   useEffect(() => {
     Promise.all([
@@ -83,7 +101,7 @@ export default function Home() {
 
     fetch('/api/profile').then(r => r.json()).then(data => {
       setSkillCategories(parseSkillCategories(data.skills))
-      if (typeof data.resumeUrl === 'string') setResumeUrl(data.resumeUrl)
+      if (safeHref(data.resumeUrl)) setResumeUrl(safeHref(data.resumeUrl)!)
     }).catch(() => {})
   }, [])
 
@@ -91,8 +109,15 @@ export default function Home() {
     const counts = new Map<string, number>()
     for (const project of featuredProjects) {
       try {
-        for (const skill of JSON.parse(project.stack) as string[]) {
-          counts.set(skill, (counts.get(skill) ?? 0) + 1)
+        const parsed: unknown = JSON.parse(project.stack)
+        // A stored string would iterate character-by-character and a
+        // stored object/number list would crash the chip render.
+        if (Array.isArray(parsed)) {
+          for (const skill of parsed) {
+            if (typeof skill === 'string' && skill.trim()) {
+              counts.set(skill, (counts.get(skill) ?? 0) + 1)
+            }
+          }
         }
       } catch { /* stack is optional JSON */ }
     }
@@ -104,8 +129,9 @@ export default function Home() {
   const filteredProjects = (activeSkill
     ? featuredProjects.filter(p => {
         try {
-          return (JSON.parse(p.stack) as string[]).some(s =>
-            s.toLowerCase().includes(activeSkill.toLowerCase()),
+          const parsed: unknown = JSON.parse(p.stack)
+          return Array.isArray(parsed) && parsed.some(s =>
+            typeof s === 'string' && s.toLowerCase().includes(activeSkill.toLowerCase()),
           )
         } catch { return false }
       })
@@ -164,10 +190,10 @@ export default function Home() {
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Button size="lg" className="gap-2" asChild>
-                  <Link href={str('heroSecondaryCtaUrl', '/projects')}>{str('heroSecondaryCtaText', 'View systems')} <ArrowRight className="h-4 w-4" /></Link>
+                  <Link href={url('heroSecondaryCtaUrl', '/projects')}>{str('heroSecondaryCtaText', 'View systems')} <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
                 <Button size="lg" variant="outline" className="gap-2" asChild>
-                  <Link href={str('heroCtaUrl', '/contact')}><Mail className="h-4 w-4" /> {str('heroCtaText', 'Get in Touch')}</Link>
+                  <Link href={url('heroCtaUrl', '/contact')}><Mail className="h-4 w-4" /> {str('heroCtaText', 'Get in Touch')}</Link>
                 </Button>
                 <Button
                   size="lg"
@@ -187,15 +213,15 @@ export default function Home() {
               {appSettings.showHeroSocials !== false && (
               <div className="mt-6 flex flex-wrap items-center gap-2">
                 {[
-                  { href: str('githubUrl', 'https://github.com/gokulsaraswat'), label: 'GitHub', icon: Github },
-                  { href: str('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat'), label: 'LinkedIn', icon: Linkedin },
-                  { href: `mailto:${str('email', 'gokulsaraswat07@gmail.com')}`, label: 'Email', icon: Mail },
+                  { href: url('githubUrl', 'https://github.com/gokulsaraswat'), label: 'GitHub', icon: Github },
+                  { href: url('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat'), label: 'LinkedIn', icon: Linkedin },
+                  { href: safeMailto(str('email', 'gokulsaraswat07@gmail.com')) ?? 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail },
                 ].map(({ href, label, icon: Icon }) => (
                   <a
                     key={label}
                     href={href}
                     {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 sm:min-h-9 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                   >
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
                   </a>
@@ -267,7 +293,7 @@ export default function Home() {
                     type="button"
                     onClick={() => setActiveSkill(skill)}
                     aria-pressed={activeSkill === skill}
-                    className={`min-h-9 shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`min-h-11 shrink-0 rounded-full border px-3 py-1.5 sm:min-h-9 text-xs font-medium transition-colors ${
                       activeSkill === skill
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'bg-card hover:border-primary/50'
@@ -280,7 +306,7 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => setActiveSkill('')}
-                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-primary hover:underline"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 sm:min-h-9 text-xs text-primary hover:underline"
                     aria-label="Clear skill filter"
                   >
                     <X className="h-3 w-3" /> Clear
@@ -386,7 +412,7 @@ export default function Home() {
             <div className="grid gap-6 sm:grid-cols-2">
               {appSettings.showGspace !== false && (
               <a
-                href={str('gspaceUrl', GSPACE_URL)}
+                href={url('gspaceUrl', GSPACE_URL)}
                 target="_blank"
                 rel="noreferrer"
                 className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
@@ -403,7 +429,7 @@ export default function Home() {
               )}
               {appSettings.showMarkdownStudio !== false && (
               <a
-                href={str('markdownStudioUrl', MARKDOWN_STUDIO_URL)}
+                href={url('markdownStudioUrl', MARKDOWN_STUDIO_URL)}
                 target="_blank"
                 rel="noreferrer"
                 className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
@@ -452,7 +478,7 @@ export default function Home() {
                   <Link href="/contact" className="gap-2">Get in touch <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
-                  <a href={`mailto:${str('email', 'gokulsaraswat07@gmail.com')}`} className="gap-2">
+                  <a href={safeMailto(str('email', 'gokulsaraswat07@gmail.com')) ?? 'mailto:gokulsaraswat07@gmail.com'} className="gap-2">
                     <Mail className="h-4 w-4" /> Email me
                   </a>
                 </Button>

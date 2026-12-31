@@ -589,6 +589,10 @@ export function ProfileSettings() {
             defaultVolume={settings.musicDefaultVolume}
             onDefaultVolumeChange={(musicDefaultVolume) =>
               setSettings((p) => ({ ...p, musicDefaultVolume }))}
+            defaultShuffle={settings.musicDefaultShuffle === true}
+            onDefaultShuffleChange={(v) => us("musicDefaultShuffle", v)}
+            defaultRepeat={typeof settings.musicDefaultRepeat === "string" ? settings.musicDefaultRepeat : "all"}
+            onDefaultRepeatChange={(v) => us("musicDefaultRepeat", v)}
           />
         )}
 

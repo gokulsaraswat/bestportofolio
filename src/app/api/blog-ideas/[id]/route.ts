@@ -44,7 +44,10 @@ export async function PUT(
 
   try {
     const { id } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     const existing = await db.blogIdea.findUnique({ where: { id } })
     if (!existing) {
@@ -63,15 +66,18 @@ export async function PUT(
           { status: 400 }
         )
       }
-      updateData.title = body.title.trim()
+      updateData.title = body.title.trim().slice(0, 300)
     }
-    if (body.description !== undefined) updateData.description = body.description
+    // Non-string fields reached Prisma (500); ignore them instead.
+    if (typeof body.description === 'string') {
+      updateData.description = body.description.slice(0, 10000)
+    }
     if (body.tags !== undefined) {
       updateData.tags =
         typeof body.tags === 'string'
-          ? body.tags
+          ? body.tags.slice(0, 1000)
           : Array.isArray(body.tags)
-          ? body.tags.join(',')
+          ? body.tags.filter((t: unknown) => typeof t === 'string').join(',').slice(0, 1000)
           : ''
     }
     if (body.status !== undefined) {
@@ -84,16 +90,17 @@ export async function PUT(
         ? body.priority
         : existing.priority
     }
-    if (body.source !== undefined) updateData.source = body.source
-    if (body.notes !== undefined) updateData.notes = body.notes
+    if (typeof body.source === 'string') updateData.source = body.source.slice(0, 2000)
+    if (typeof body.notes === 'string') updateData.notes = body.notes.slice(0, 10000)
 
     const idea = await db.blogIdea.update({
       where: { id },
       data: updateData,
     })
 
-    const statusChanged =
-      body.status !== undefined && body.status !== existing.status
+    // Compare the stored result: an invalid status is ignored above,
+    // but this logged a status change that never happened.
+    const statusChanged = idea.status !== existing.status
 
     await logOperation({
       action: statusChanged ? 'blog_idea_status_change' : 'blog_idea_update',
@@ -102,7 +109,7 @@ export async function PUT(
       details: statusChanged
         ? `Status changed from "${existing.status}" to "${idea.status}" for "${idea.title}"`
         : `Updated blog idea "${idea.title}"`,
-      actor: body.actor ?? 'admin',
+      actor: typeof body.actor === 'string' && body.actor ? body.actor.slice(0, 200) : 'admin',
     })
 
     return NextResponse.json(idea)

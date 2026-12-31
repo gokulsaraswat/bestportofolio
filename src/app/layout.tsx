@@ -94,7 +94,7 @@ export async function generateViewport(): Promise<Viewport> {
     viewportFit: "cover",
     themeColor: [
       { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-      { media: "(prefers-color-scheme: dark)", color: /^#[0-9a-fA-F]{6}$/.test(theme) ? theme : "#101613" },
+      { media: "(prefers-color-scheme: dark)", color: /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/.test(theme) ? theme : "#101613" },
     ],
   };
 }

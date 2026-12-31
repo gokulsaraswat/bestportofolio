@@ -11,6 +11,7 @@ import {
   Sparkles,
   Mic,
   MicOff,
+  Square,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -22,6 +23,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { motion, AnimatePresence } from 'framer-motion'
+import { safeHref } from '@/lib/safe-url'
 
 interface ChatSource {
   title: string
@@ -95,12 +97,14 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
 
 export function ChatWidget() {
   const appSettings = useAppSettings()
-  const chatTitle = typeof appSettings.chatTitle === 'string' && appSettings.chatTitle ? appSettings.chatTitle : 'Ask about Gokul'
-  const chatWelcome = typeof appSettings.chatWelcome === 'string' && appSettings.chatWelcome ? appSettings.chatWelcome : "Hi! I'm Gokul's AI assistant. Ask me anything about his projects, blog posts, skills, or experience."
-  const chatPlaceholder = typeof appSettings.chatPlaceholder === 'string' && appSettings.chatPlaceholder ? appSettings.chatPlaceholder : 'Ask about projects, skills, blogs…'
+  // Stored settings are unbounded: cap display strings, and dedupe/cap
+  // suggestions (duplicates also collided as React keys).
+  const chatTitle = typeof appSettings.chatTitle === 'string' && appSettings.chatTitle ? appSettings.chatTitle.slice(0, 80) : 'Ask about Gokul'
+  const chatWelcome = typeof appSettings.chatWelcome === 'string' && appSettings.chatWelcome ? appSettings.chatWelcome.slice(0, 500) : "Hi! I'm Gokul's AI assistant. Ask me anything about his projects, blog posts, skills, or experience."
+  const chatPlaceholder = typeof appSettings.chatPlaceholder === 'string' && appSettings.chatPlaceholder ? appSettings.chatPlaceholder.slice(0, 120) : 'Ask about projects, skills, blogs…'
   const suggestedQuestions =
     typeof appSettings.chatSuggestions === 'string' && appSettings.chatSuggestions.trim()
-      ? appSettings.chatSuggestions.split('\n').map((q) => q.trim()).filter(Boolean)
+      ? [...new Set(appSettings.chatSuggestions.split('\n').map((q) => q.trim().slice(0, 200)).filter(Boolean))].slice(0, 8)
       : SUGGESTED_QUESTIONS
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<Message[]>([
@@ -118,6 +122,11 @@ export function ChatWidget() {
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const abortReasonRef = useRef<'timeout' | 'user' | null>(null)
+  const launcherRef = useRef<HTMLButtonElement>(null)
+  const stickToBottomRef = useRef(true)
+  const wasOpenRef = useRef(false)
 
   // ---------------------- Voice input state ----------------------
   const { toast } = useToast()
@@ -134,19 +143,30 @@ export function ChatWidget() {
   // Track the latest interim transcript so we can replace it on the next update
   const interimRef = useRef<string>('')
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll only while the reader is already at the bottom: forcing
+  // it on every streamed chunk yanked them away from earlier answers.
   useEffect(() => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollTop =
-        scrollContainerRef.current.scrollHeight
-    }
+    const el = scrollContainerRef.current
+    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight
   }, [messages])
+  // Closing unmounts the panel; return focus to the launcher, not <body>.
+  useEffect(() => {
+    if (open) { wasOpenRef.current = true; stickToBottomRef.current = true }
+    else if (wasOpenRef.current) {
+      wasOpenRef.current = false
+      requestAnimationFrame(() => launcherRef.current?.focus())
+    }
+  }, [open])
+  // Unmount (hidden in settings / route change) must cancel the stream,
+  // not keep spending quota writing to a dead widget.
+  useEffect(() => () => abortRef.current?.abort(), [])
 
   useEffect(() => {
     if (open && inputRef.current && !listening) {
       inputRef.current.focus()
     }
   }, [open, listening])
+
 
   // Inline entry points (hero "Ask about my work") open the same panel.
   useEffect(() => {
@@ -182,10 +202,23 @@ export function ChatWidget() {
     } catch {
       /* noop */
     }
+    if (recognitionRef.current === rec) recognitionRef.current = null
     // onend will clear listening state, but set it defensively in case onend
     // doesn't fire (some browsers are flaky).
     setListening(false)
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (listening) stopListening()
+        setOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, listening, stopListening])
 
   const sendMessage = useCallback(async (override?: string) => {
     const text = (override ?? input).trim()
@@ -193,18 +226,38 @@ export function ChatWidget() {
 
     const userMsg = text
     setInput('')
-    // Stop listening if user sends while still recording
-    if (listening) stopListening()
+    stickToBottomRef.current = true
+    // Stop listening if user sends while still recording. Clear the voice
+    // base first: recognition.onend restores it, resurrecting sent text.
+    if (listening) { baseInputRef.current = ''; interimRef.current = ''; stopListening() }
     setMessages((prev) => [...prev, { role: 'user', content: userMsg }])
     setLoading(true)
 
+    // Server caps: 20 messages / 4000 chars each / 24000 total. Send
+    // only the newest history that fits, or a long chat would fail
+    // every later message permanently with a generic error.
+    const history = [...messages, { role: 'user' as const, content: userMsg }]
+      .map((m) => ({ role: m.role, content: m.content.slice(0, 4000) }))
+    while (
+      history.length > 20 ||
+      history.reduce((sum, m) => sum + m.content.length, 0) > 24000
+    ) {
+      history.shift()
+    }
+    const controller = new AbortController()
+    abortRef.current = controller
+    abortReasonRef.current = null
+    const timeout = setTimeout(() => {
+      abortReasonRef.current = 'timeout'
+      controller.abort()
+    }, 90_000)
+    let assistantContent = ''
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: [...messages, { role: 'user', content: userMsg }],
-        }),
+        signal: controller.signal,
+        body: JSON.stringify({ messages: history }),
       })
 
       if (!res.ok) {
@@ -220,12 +273,27 @@ export function ChatWidget() {
       let sources: ChatSource[] = []
       try {
         const raw = res.headers.get('X-Chat-Sources')
-        if (raw) sources = JSON.parse(decodeURIComponent(raw)) as ChatSource[]
+        // Header JSON is untrusted shape: a non-string url/title crashed
+        // the widget at render (url.startsWith / object child), and
+        // /\evil.com passed the old startsWith('/') check as a
+        // protocol-relative link. Keep same-site paths only, capped.
+        if (raw) {
+          const parsed: unknown = JSON.parse(decodeURIComponent(raw))
+          if (Array.isArray(parsed)) {
+            sources = parsed.flatMap((entry) => {
+              if (!entry || typeof entry !== 'object') return []
+              const { title, url, type } = entry as Record<string, unknown>
+              const href = typeof url === 'string' && url.startsWith('/') ? safeHref(url) : null
+              return href && typeof title === 'string' && title.trim()
+                ? [{ title: title.slice(0, 200), url: href, type: typeof type === 'string' ? type.slice(0, 40) : '' }]
+                : []
+            }).slice(0, 8)
+          }
+        }
       } catch { /* citations are best-effort */ }
 
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
-      let assistantContent = ''
 
       setMessages((prev) => [...prev, { role: 'assistant', content: '', sources }])
 
@@ -247,6 +315,7 @@ export function ChatWidget() {
         })
       }
 
+      assistantContent += decoder.decode()
       if (!assistantContent) {
         setMessages((prev) => {
           const updated = [...prev]
@@ -258,30 +327,57 @@ export function ChatWidget() {
         })
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unknown error'
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: 'assistant',
-          content: `Sorry — ${msg} Please try again, or use the Contact page.`,
-        },
-      ])
+      const aborted = err instanceof Error && err.name === 'AbortError'
+      const msg = aborted
+        ? abortReasonRef.current === 'user'
+          ? 'Stopped.'
+          : 'That took too long and was stopped.'
+        : err instanceof Error ? err.message : 'Unknown error'
+      setMessages((prev) => {
+        // User pressed Stop before any text arrived: no apology bubble.
+        if (aborted && abortReasonRef.current === 'user' && !assistantContent) return prev
+        // A stream that died mid-answer keeps its partial text with a
+        // note appended, instead of a second disconnected apology.
+        const last = prev[prev.length - 1]
+        if (assistantContent && last?.role === 'assistant') {
+          const updated = [...prev]
+          updated[updated.length - 1] = {
+            ...last,
+            content: `${assistantContent}\n\n(${abortReasonRef.current === 'user' ? 'Stopped.' : 'Connection interrupted — please ask again.'})`,
+          }
+          return updated
+        }
+        return [
+          ...prev,
+          {
+            role: 'assistant',
+            content: `Sorry — ${msg} Please try again, or use the Contact page.`,
+          },
+        ]
+      })
     } finally {
+      clearTimeout(timeout)
+      if (abortRef.current === controller) abortRef.current = null
       setLoading(false)
     }
   }, [input, loading, messages, listening, stopListening])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    // Enter confirming an IME composition (Hindi etc.) must not send.
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       sendMessage()
     }
   }
 
   // ---------------------- Voice input handlers ----------------------
+  const openRef = useRef(false)
+  openRef.current = open
   const startListening = useCallback(() => {
     if (!recognitionCtor) return
-    if (listening) return
+    // listening only flips on onstart; a fast double-tap created two
+    // recognitions fighting over the input.
+    if (listening || recognitionRef.current) return
 
     const recognition = new recognitionCtor()
     recognition.lang = 'en-US'
@@ -313,14 +409,14 @@ export function ChatWidget() {
         // Commit final results: append to the base, drop interim overlay.
         const base = baseInputRef.current
         const joined = (base ? base + ' ' : '') + finalChunk.trim()
-        baseInputRef.current = joined
+        baseInputRef.current = joined.slice(0, 4000)
         interimRef.current = ''
-        setInput(joined)
+        setInput(baseInputRef.current)
       } else if (interim) {
         // Show interim overlay on top of the committed base.
         interimRef.current = interim
         const base = baseInputRef.current
-        setInput((base ? base + ' ' : '') + interim)
+        setInput(((base ? base + ' ' : '') + interim).slice(0, 4000))
       }
     }
 
@@ -359,20 +455,24 @@ export function ChatWidget() {
     }
 
     recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null
       setListening(false)
       // On end, drop any lingering interim so the input shows committed text.
       if (interimRef.current) {
         setInput(baseInputRef.current)
         interimRef.current = ''
       }
-      // Refocus the input so the user can keep typing / send.
-      if (inputRef.current) inputRef.current.focus()
+      // Refocus the input so the user can keep typing / send — but
+      // never steal focus after the panel was closed.
+      if (openRef.current && inputRef.current) inputRef.current.focus()
     }
 
     try {
-      recognition.start()
       recognitionRef.current = recognition
+      setListening(true)
+      recognition.start()
     } catch (err) {
+      recognitionRef.current = null
       console.error('[SpeechRecognition] start() failed:', err)
       setListening(false)
       toast({
@@ -394,6 +494,7 @@ export function ChatWidget() {
       <AnimatePresence>
         {!open && (
           <motion.button
+            ref={launcherRef}
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0, opacity: 0 }}
@@ -440,7 +541,7 @@ export function ChatWidget() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-9 w-9 shrink-0"
+                className="h-11 w-11 shrink-0"
                 aria-label="Close chat"
                 onClick={() => {
                   if (listening) stopListening()
@@ -452,7 +553,8 @@ export function ChatWidget() {
             </div>
 
             {/* Messages - scrollable with native overflow */}
-            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
+            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-3" aria-busy={loading}
+              onScroll={(e) => { const el = e.currentTarget; stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80 }}>
               <div className="space-y-3">
                 {messages.map((msg, i) => (
                   <div
@@ -483,9 +585,9 @@ export function ChatWidget() {
                           <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                             Sources
                           </span>
-                          {msg.sources.map((source) => (
+                          {msg.sources.map((source, sourceIndex) => (
                             <a
-                              key={`${source.type}-${source.url}`}
+                              key={`${sourceIndex}-${source.type}-${source.url}`}
                               href={source.url}
                               className="mt-1 block truncate text-xs font-medium text-primary hover:underline"
                             >
@@ -520,7 +622,7 @@ export function ChatWidget() {
                         key={question}
                         type="button"
                         onClick={() => void sendMessage(question)}
-                        className="min-h-9 rounded-full border bg-background/70 px-3 py-1.5 text-left text-xs font-medium transition-colors hover:border-primary/50"
+                        className="min-h-11 rounded-full border bg-background/70 px-3 py-1.5 text-left text-xs font-medium transition-colors hover:border-primary/50"
                       >
                         {question}
                       </button>
@@ -550,8 +652,9 @@ export function ChatWidget() {
                   placeholder={
                     listening ? 'Listening… speak now' : chatPlaceholder
                   }
-                  disabled={loading}
-                  className="flex-1 h-10 text-sm rounded-full px-4"
+                  maxLength={4000}
+                  aria-label="Ask a question about Gokul"
+                  className="flex-1 h-11 text-sm rounded-full px-4"
                 />
 
                 {/* Mic button — only when SpeechRecognition is supported */}
@@ -564,7 +667,7 @@ export function ChatWidget() {
                         variant={listening ? 'destructive' : 'outline'}
                         onClick={toggleListening}
                         disabled={loading}
-                        className={`h-10 w-10 rounded-full shrink-0 ${
+                        className={`h-11 w-11 rounded-full shrink-0 ${
                           listening ? 'animate-pulse' : ''
                         }`}
                         aria-label={listening ? 'Stop voice input' : 'Start voice input'}
@@ -592,7 +695,7 @@ export function ChatWidget() {
                           size="icon"
                           variant="outline"
                           disabled
-                          className="h-10 w-10 rounded-full shrink-0 opacity-50 cursor-not-allowed"
+                          className="h-11 w-11 rounded-full shrink-0 opacity-50 cursor-not-allowed"
                           aria-label="Voice input not supported in this browser"
                         >
                           <MicOff className="h-4 w-4" />
@@ -605,15 +708,30 @@ export function ChatWidget() {
                   </Tooltip>
                 )}
 
-                <Button
-                  size="icon"
-                  className="h-10 w-10 rounded-full shrink-0"
-                  onClick={() => void sendMessage()}
-                  disabled={!input.trim() || loading}
-                  aria-label="Send message"
-                >
-                  <Send className="h-4 w-4" />
-                </Button>
+                {loading ? (
+                  <Button
+                    size="icon"
+                    variant="destructive"
+                    className="h-11 w-11 rounded-full shrink-0"
+                    onClick={() => {
+                      abortReasonRef.current = 'user'
+                      abortRef.current?.abort()
+                    }}
+                    aria-label="Stop generating"
+                  >
+                    <Square className="h-4 w-4" />
+                  </Button>
+                ) : (
+                  <Button
+                    size="icon"
+                    className="h-11 w-11 rounded-full shrink-0"
+                    onClick={() => void sendMessage()}
+                    disabled={!input.trim()}
+                    aria-label="Send message"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
           </motion.div>

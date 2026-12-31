@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug, isUniqueViolation } from '@/lib/slug'
+import { generateSlug, isUniqueViolation, isValidSlug } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission, sectionGate } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
 import { HIDDEN_PUBLIC_SLUGS, isHiddenPublicSlug } from '@/lib/public-content'
+import { parseOptionalDate } from '@/lib/validate-date'
+import { parseListLimit, wantsCount } from '@/lib/list-params'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -101,9 +103,17 @@ export async function GET(request: NextRequest) {
       ]
     }
 
+    // Count-only callers (backup stats) must not download every post body
+    // just to show a number; visibility rules above apply either way.
+    if (wantsCount(searchParams)) {
+      const count = await db.blogPost.count({ where })
+      return NextResponse.json({ count }, { headers: publicCacheHeaders(request) })
+    }
+
     const blogs = await db.blogPost.findMany({
       where: Object.keys(where).length > 0 ? where : undefined,
       orderBy: { createdAt: 'desc' },
+      take: parseListLimit(searchParams.get('limit')),
     })
 
     return NextResponse.json(blogs, { headers: publicCacheHeaders(request) })
@@ -121,15 +131,22 @@ export async function POST(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
 
-    if (!body.title) {
+    if (!body || typeof body !== 'object' || typeof body.title !== 'string' || !body.title.trim()) {
       return NextResponse.json(
         { error: 'Title is required' },
         { status: 400 }
       )
     }
 
+    const scheduledAt = parseOptionalDate(body.scheduledAt)
+    if (scheduledAt === undefined) {
+      return NextResponse.json({ error: 'scheduledAt must be a valid date' }, { status: 400 })
+    }
+    if (body.slug !== undefined && body.slug !== '' && !isValidSlug(body.slug)) {
+      return NextResponse.json({ error: 'Slug must be a single URL segment' }, { status: 400 })
+    }
     const slug = body.slug || generateSlug(body.title)
     if (!slug) {
       return NextResponse.json(
@@ -156,7 +173,7 @@ export async function POST(request: NextRequest) {
         behindTheScenes: body.behindTheScenes ?? '',
         status: typeof body.status === 'string' && body.status ? body.status : (body.published ? 'published' : 'draft'),
         published: body.published ?? false,
-        scheduledAt: body.scheduledAt ? new Date(body.scheduledAt) : null,
+        scheduledAt,
       },
     })
 

@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isValidSlug } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { chapterWriteError } from '@/lib/course-input'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ courseId: string; chapterId: string }> }
 ) {
+  const gate = await sectionGate(request, 'courses', 'enableCourses')
+  if (gate) return gate
   try {
     const { courseId, chapterId } = await params
     const chapter = await db.courseChapter.findFirst({
@@ -45,7 +48,10 @@ export async function PUT(
 
   try {
     const { courseId, chapterId } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     const existing = await db.courseChapter.findFirst({
       where: { id: chapterId, courseId },
@@ -58,15 +64,41 @@ export async function PUT(
       )
     }
 
+    const invalid = chapterWriteError(body)
+    if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
+
+    // Parent must stay inside this course and must not create a cycle
+    // (self/descendant parent made the whole subtree unreachable).
+    if (typeof body.parentId === 'string' && body.parentId) {
+      if (body.parentId === chapterId) {
+        return NextResponse.json({ error: 'A chapter cannot be its own parent' }, { status: 400 })
+      }
+      let cursor: string | null = body.parentId
+      for (let depth = 0; cursor && depth < 100; depth++) {
+        const parent: { id: string; parentId: string | null } | null =
+          await db.courseChapter.findFirst({ where: { id: cursor, courseId }, select: { id: true, parentId: true } })
+        if (!parent) return NextResponse.json({ error: 'Parent chapter not found in this course' }, { status: 400 })
+        if (parent.parentId === chapterId) {
+          return NextResponse.json({ error: 'A chapter cannot be moved under its own descendant' }, { status: 400 })
+        }
+        cursor = parent.parentId
+      }
+      if (cursor) return NextResponse.json({ error: 'Chapter nesting is too deep' }, { status: 400 })
+    }
+
     // Build a safe update payload — only persist known/whitelisted fields.
     const data: Record<string, unknown> = {}
 
     if (typeof body.title === 'string') {
-      data.title = body.title
+      data.title = body.title.trim()
       // Regenerate slug only if title changed and no explicit slug provided
       if (body.title !== existing.title && !body.slug) {
-        data.slug = generateSlug(body.title)
+        const regenerated = generateSlug(body.title)
+        if (regenerated) data.slug = regenerated
       }
+    }
+    if (body.slug !== undefined && body.slug !== '' && !isValidSlug(body.slug)) {
+      return NextResponse.json({ error: 'Slug must be a single URL segment' }, { status: 400 })
     }
     if (typeof body.slug === 'string' && body.slug) {
       data.slug = body.slug
@@ -74,8 +106,8 @@ export async function PUT(
     if (typeof body.content === 'string') data.content = body.content
     if (typeof body.sectionName === 'string') data.sectionName = body.sectionName
     if (typeof body.chapterType === 'string') data.chapterType = body.chapterType
-    if (typeof body.order === 'number') data.order = body.order
-    if (body.parentId === null || typeof body.parentId === 'string') data.parentId = body.parentId
+    if (typeof body.order === 'number' && Number.isFinite(body.order)) data.order = Math.round(body.order)
+    if (body.parentId === null || typeof body.parentId === 'string') data.parentId = body.parentId || null
 
     // Feature #17: linked blog/snippet + title override
     if (typeof body.linkedBlogSlug === 'string') data.linkedBlogSlug = body.linkedBlogSlug
@@ -96,7 +128,7 @@ export async function PUT(
           ? ` (linkedBlog=${body.linkedBlogSlug ?? existing.linkedBlogSlug}, linkedSnippet=${body.linkedSnippetSlug ?? existing.linkedSnippetSlug})`
           : ''
       }`,
-      actor: body.actor || 'admin',
+      actor: typeof body.actor === 'string' ? body.actor.slice(0, 200) : 'admin',
     })
 
     return NextResponse.json(chapter)

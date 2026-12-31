@@ -40,11 +40,21 @@ Author syntax is MDX with data-only props:
 
 ```mdx
 <Callout type="tip" title="Note">Markdown **inside** works.</Callout>
-<Chart type="bar" title="p95 latency" unit="ms" data={[{"label":"Before","value":120},{"label":"After","value":45}]} />
-<Quiz question="2+2?" options={["3","4"]} answer={1} explanation="Basic addition." />
+<Chart type="bar" title="p95 latency" data="Before:120,After:45" />
+<Quiz question="2+2?" options="3|4" answer="4" />
+<Timeline title="Journey">
+2026-01 — Started
+2026-06 — Shipped
+</Timeline>
+<Calendar date="2027-01-15" title="Milestone" description="What happens" />
 ```
 
 Props: strings, numbers, booleans, JSON arrays/objects in braces.
+Admin insert snippets teach the registry string shapes above (same
+content previews in InkForge); the renderer still accepts the legacy
+JSON shapes on read (Chart `data` array + `unit`, Quiz `options`
+array + numeric `answer` + `explanation`, Timeline `items`, Calendar
+`year`/`month`/`events`) so existing DB content never breaks.
 Children are markdown except `<Code>`, whose children are raw code.
 Component tags inside fenced code blocks are examples, not UI.
 
@@ -76,7 +86,7 @@ Markdown Studio deep work is paused; only its existing link is kept in
 the portfolio. Compatibility contract for when it resumes:
 
 1. One syntax everywhere: plain `.md` keeps working unchanged; `.mdx`
-   files may use the component subset above with JSON-literal props.
+   files may use the component subset above with registry string props.
 2. Studio editor: treat unknown JSX tags as opaque blocks (never
    execute), offer the same insert snippets (`MDX_SNIPPETS` is the
    shared source), preview with the same registry semantics.

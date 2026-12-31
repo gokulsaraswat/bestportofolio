@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { Bell, CheckCheck, ExternalLink, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { cn } from '@/lib/utils'
 import { useAdminSession } from '@/hooks/use-admin-session'
-import { hasPermission } from '@/lib/permissions'
+import { hasPermission, type AdminSection } from '@/lib/permissions'
 
 interface ContactMessage {
   id: string
@@ -28,6 +28,7 @@ interface ContactMessage {
 function timeAgo(dateStr: string): string {
   const now = Date.now()
   const then = new Date(dateStr).getTime()
+  if (!Number.isFinite(then)) return ''
   const diffMs = now - then
   const diffSec = Math.floor(diffMs / 1000)
   const diffMin = Math.floor(diffSec / 60)
@@ -51,23 +52,52 @@ function timeAgo(dateStr: string): string {
  */
 export function NotificationBell() {
   const { session, isAdmin: signedIn, loading: sessionLoading } = useAdminSession()
-  const isAdmin = signedIn && hasPermission(session?.role, 'messages')
+  // Include granular grants: a viewer granted 'messages' could open the
+  // inbox in /admin but never saw this bell (role-only check).
+  const isAdmin =
+    signedIn &&
+    hasPermission(session?.role, 'messages', session?.permissions as AdminSection[] | undefined)
   const [open, setOpen] = useState(false)
   const [messages, setMessages] = useState<ContactMessage[]>([])
+  const [unreadTotal, setUnreadTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [markingAll, setMarkingAll] = useState(false)
+  const markingRef = useRef(new Set<string>())
 
   const unreadMessages = messages.filter((m) => !m.read)
-  const unreadCount = unreadMessages.length
+  // True total from the count endpoint; the loaded page alone undercounts
+  // once the inbox outgrows it.
+  const unreadCount = Math.max(unreadTotal, unreadMessages.length)
 
   const fetchMessages = useCallback(async () => {
     if (!isAdmin) return
     try {
       setLoading(true)
-      const res = await fetch('/api/messages')
+      // Bounded page + count: this bell sits in the navbar of every page,
+      // so it must not download the whole private inbox on each load.
+      const [res, countRes] = await Promise.all([
+        fetch('/api/messages?limit=20'),
+        fetch('/api/messages?count=true&unread=true'),
+      ])
+      if (countRes.ok) {
+        const c: unknown = await countRes.json().catch(() => null)
+        if (c && typeof c === 'object' && typeof (c as { count?: unknown }).count === 'number') {
+          setUnreadTotal(Math.max(0, Math.floor((c as { count: number }).count)))
+        }
+      }
       if (res.ok) {
-        const data: ContactMessage[] = await res.json()
-        setMessages(data)
+        const data: unknown = await res.json()
+        // Non-array payload previously crashed messages.filter in render.
+        setMessages(
+          Array.isArray(data)
+            ? data.filter(
+                (m): m is ContactMessage =>
+                  !!m && typeof m === 'object' &&
+                  typeof (m as ContactMessage).id === 'string' &&
+                  typeof (m as ContactMessage).message === 'string',
+              )
+            : [],
+        )
       }
     } catch {
       // Silently fail — notifications are non-critical
@@ -90,33 +120,42 @@ export function NotificationBell() {
   if (sessionLoading || !isAdmin) return null
 
   const markAsRead = async (id: string) => {
+    // Double-click fired two PUTs and decremented the unread total
+    // twice for one message.
+    if (markingRef.current.has(id)) return
+    markingRef.current.add(id)
     try {
-      await fetch('/api/messages', {
+      const res = await fetch('/api/messages', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id, read: true }),
       })
+      // Only reflect success: a failed PUT previously still marked the
+      // message read locally, hiding it until reload.
+      if (!res.ok) return
+      setUnreadTotal((n) => Math.max(0, n - 1))
       setMessages((prev) =>
         prev.map((m) => (m.id === id ? { ...m, read: true } : m))
       )
     } catch {
       // Silently fail
+    } finally {
+      markingRef.current.delete(id)
     }
   }
 
   const markAllAsRead = async () => {
     try {
       setMarkingAll(true)
-      const unread = messages.filter((m) => !m.read)
-      await Promise.all(
-        unread.map((m) =>
-          fetch('/api/messages', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: m.id, read: true }),
-          })
-        )
-      )
+      // One bulk update server-side — the per-message PUT storm only ever
+      // marked the loaded page and scaled with inbox size.
+      const res = await fetch('/api/messages', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bulk: 'read', read: true }),
+      })
+      if (!res.ok) return
+      setUnreadTotal(0)
       setMessages((prev) => prev.map((m) => ({ ...m, read: true })))
     } catch {
       // Silently fail
@@ -186,7 +225,7 @@ export function NotificationBell() {
                 <button
                   key={msg.id}
                   className={cn(
-                    'flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-accent/50',
+                    'relative flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-accent/50',
                     !msg.read && 'bg-accent/20'
                   )}
                   onClick={() => {

@@ -2,7 +2,7 @@
 
 import { useAppSettings } from '@/hooks/use-app-settings'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useRef } from 'react'
 import { Twitter, Linkedin, Facebook, Link2, Check, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,22 @@ import {
 
 function ShareButtonsInner() {
   const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // navigator.share exists only on the client: reading it during render
+  // made the first client render differ from the server HTML (hydration
+  // mismatch + layout shift). Reveal the button after mount instead.
+  const [nativeShareAvailable, setNativeShareAvailable] = useState(false)
+  useEffect(() => {
+    setNativeShareAvailable(typeof navigator !== 'undefined' && !!navigator.share)
+    return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    }
+  }, [])
+  const markCopied = useCallback(() => {
+    setCopied(true)
+    if (copiedTimer.current) clearTimeout(copiedTimer.current)
+    copiedTimer.current = setTimeout(() => setCopied(false), 2000)
+  }, [])
 
   const getUrl = useCallback(() => {
     if (typeof window !== 'undefined') {
@@ -59,21 +75,25 @@ function ShareButtonsInner() {
   const handleCopy = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(getUrl())
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      markCopied()
     } catch {
+      // Legacy fallback; execCommand can throw where it is removed, and
+      // the textarea must not be left in the DOM either way.
       const textarea = document.createElement('textarea')
       textarea.value = getUrl()
       textarea.style.position = 'fixed'
       textarea.style.opacity = '0'
       document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      try {
+        textarea.select()
+        if (document.execCommand('copy')) markCopied()
+      } catch {
+        // Copy unavailable: the address bar still has the link.
+      } finally {
+        textarea.remove()
+      }
     }
-  }, [getUrl])
+  }, [getUrl, markCopied])
 
   const handleNativeShare = useCallback(async () => {
     if (typeof navigator !== 'undefined' && navigator.share) {
@@ -88,17 +108,17 @@ function ShareButtonsInner() {
     }
   }, [getUrl, getTitle])
 
-  const nativeShareAvailable = typeof navigator !== 'undefined' && !!navigator.share
 
   return (
     <div className="flex items-center gap-2 flex-wrap">
       <span className="text-sm text-muted-foreground mr-1">Share:</span>
+      <span role="status" className="sr-only">{copied ? 'Link copied' : ''}</span>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11 sm:h-8 sm:w-8"
             onClick={handleTwitter}
             aria-label="Share on X (Twitter)"
           >
@@ -112,7 +132,7 @@ function ShareButtonsInner() {
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11 sm:h-8 sm:w-8"
             onClick={handleLinkedIn}
             aria-label="Share on LinkedIn"
           >
@@ -126,7 +146,7 @@ function ShareButtonsInner() {
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11 sm:h-8 sm:w-8"
             onClick={handleFacebook}
             aria-label="Share on Facebook"
           >
@@ -140,7 +160,7 @@ function ShareButtonsInner() {
           <Button
             variant="outline"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11 sm:h-8 sm:w-8"
             onClick={handleCopy}
             aria-label="Copy link"
           >
@@ -159,7 +179,7 @@ function ShareButtonsInner() {
             <Button
               variant="default"
               size="sm"
-              className="h-8 gap-1.5"
+              className="h-11 gap-1.5 sm:h-8"
               onClick={handleNativeShare}
               aria-label="Share via device"
             >

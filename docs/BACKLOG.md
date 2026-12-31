@@ -29,7 +29,7 @@ Status: open, doing, blocked, done, dropped. Cross-repo: `needs:` waits on, `blo
 | ID | Title | Pri | Status | Needs/Blocks | Notes |
 |---|---|---|---|---|---|
 | PRT-F-001 | Show GSpace feed (`public/gspace-feed.json`: public projects + learning) as a "Now / learning in public" section | P2 | open | needs: GSP-X-010 (done) | Landing + footer now link GSpace (https://g-space-mauve.vercel.app/, verified from gokulmobilize hub config) and Markdown Studio link-only; feed section still open. Shape: { generatedAt, source, projects[{name,summary,status,stack[],repo,updatedAt}], learning[{title,status,url,tags[]}] } |
-| PRT-F-002 | MDX content components (Ft 2026-12-31, supersedes Markdoc): restricted MDX registry done (Callout/Chart/Code/Video/DataTable/Quiz/Timeline/Calendar, admin insert + preview, docs/MDX.md); remaining: Markdown Studio .md/.mdx editor compatibility when unpaused, shared registry in platform package | P2 | open | | src/lib/mdx.ts, src/components/content/content-renderer.tsx, docs/MDX.md |
+| PRT-F-002 | MDX content components (Ft 2026-12-31, supersedes Markdoc): restricted MDX registry done (Callout/Chart/Code/Video/DataTable/Quiz/Timeline/Calendar, admin insert + preview, docs/MDX.md); admin snippets teach registry string shapes + Timeline title honoured 2026-12-31 (legacy JSON read-only); remaining: shared registry package adoption (NODE_AUTH_TOKEN lockfile) | P2 | open | | src/lib/mdx.ts, src/components/content/content-renderer.tsx, docs/MDX.md |
 
 ## Ideas (unscoped, not committed to)
 | ID | Idea | Pri | Status | Needs/Blocks | Notes |

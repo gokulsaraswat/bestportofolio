@@ -16,7 +16,9 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> },
 ) {
   const { name } = await params
-  const icon = ICONS[name]
+  // hasOwn: /icons/constructor would otherwise resolve to Object's
+  // constructor function and render with size=undefined (500).
+  const icon = Object.hasOwn(ICONS, name) ? ICONS[name] : undefined
   if (!icon) return new Response('Not found', { status: 404 })
   const { size, maskable } = icon
   // Maskable safe zone is the centre 80% circle: shrink the mark inside it.

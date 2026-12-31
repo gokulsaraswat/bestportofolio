@@ -340,7 +340,7 @@ const handleRefresh = async () => {
         <div className="space-y-1.5">
           {filteredLogs.map((log) => {
             const isExpanded = expandedId === log.id;
-            const actionIcon = ACTION_ICONS[log.action] || (
+            const actionIcon = (Object.hasOwn(ACTION_ICONS, log.action) ? ACTION_ICONS[log.action] : undefined) || (
               <AlertCircle className="w-3.5 h-3.5 text-gray-400" />
             );
             const actionColor =

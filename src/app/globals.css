@@ -365,3 +365,29 @@ html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 
 @media (pointer: fine) {
   html.custom-cursor-on, html.custom-cursor-on a, html.custom-cursor-on button { cursor: none; }
 }
+
+/* ── Responsive finishing layer ──────────────────────────────────
+   Anchor targets clear the fixed glass nav; prose tables are
+   hairline rows (de-boxed, no cell grid); footer links get real
+   44px targets on touch; landscape phones keep content clear of
+   the notch/home-bar via safe-area inline padding. */
+[id] { scroll-margin-top: 5.5rem; }
+.prose th, .prose td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 0.55em 0.75em 0.55em 0;
+}
+.prose thead th { border-bottom: 2px solid color-mix(in oklch, var(--primary) 45%, var(--border)); }
+@media (pointer: coarse) {
+  footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  main, footer {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+}

@@ -20,7 +20,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const { id } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     const existing = await db.todo.findUnique({ where: { id } })
     if (!existing) return NextResponse.json({ error: 'Todo not found' }, { status: 404 })
@@ -28,36 +31,59 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     // Determine data to update
     const updateData: Record<string, unknown> = { updatedAt: new Date() }
 
-    if (body.title !== undefined) updateData.title = body.title
-    if (body.description !== undefined) updateData.description = body.description
-    if (body.status !== undefined) updateData.status = body.status
-    if (body.priority !== undefined) updateData.priority = body.priority
-    if (body.entityType !== undefined) updateData.entityType = body.entityType
-    if (body.entityId !== undefined) updateData.entityId = body.entityId
-    if (body.assignee !== undefined) updateData.assignee = body.assignee
-    if (body.remarks !== undefined) updateData.remarks = body.remarks
-    if (body.dueDate !== undefined) updateData.dueDate = body.dueDate
+    // Only well-typed, in-enum, capped values: a number/object field
+    // reached Prisma as a 500 and an unknown status vanished from the
+    // board's filters. Invalid values are ignored, not stored.
+    const textField = (key: string, max: number) => {
+      if (typeof body[key] === 'string') updateData[key] = body[key].slice(0, max)
+    }
+    if (typeof body.title === 'string' && body.title.trim()) {
+      updateData.title = body.title.trim().slice(0, 300)
+    }
+    textField('description', 10000)
+    if (['draft', 'in-progress', 'review', 'done'].includes(body.status)) {
+      updateData.status = body.status
+    }
+    if (['low', 'medium', 'high'].includes(body.priority)) {
+      updateData.priority = body.priority
+    }
+    textField('entityType', 100)
+    textField('entityId', 200)
+    textField('assignee', 200)
+    textField('remarks', 10000)
+    textField('dueDate', 40)
 
-    // If moving to 'done', set completedAt and archive
-    if (body.status === 'done' && existing.status !== 'done') {
+    // Moving to 'done' stamps + archives; moving OUT of done must undo
+    // both, else the reopened todo stayed archived (invisible on the
+    // board) with a stale completion time.
+    if (updateData.status === 'done' && existing.status !== 'done') {
       updateData.completedAt = new Date()
       updateData.archived = true
-    }
-
-    // If un-archiving explicitly
-    if (body.archived === false) {
+    } else if (
+      typeof updateData.status === 'string' &&
+      updateData.status !== 'done' &&
+      existing.status === 'done'
+    ) {
+      updateData.completedAt = null
       updateData.archived = false
     }
 
+    // Explicit archive toggle wins over the status-derived value.
+    if (typeof body.archived === 'boolean') {
+      updateData.archived = body.archived
+    }
+
     // Log changes
-    const changes = diffFields(existing as unknown as Record<string, unknown>, body)
-    const actor = body.actor ?? 'admin'
+    // Diff what will actually be stored, not the raw body (invalid
+    // values are ignored above but were logged as changes).
+    const changes = diffFields(existing as unknown as Record<string, unknown>, updateData)
+    const actor = typeof body.actor === 'string' && body.actor ? body.actor.slice(0, 200) : 'admin'
 
     if (changes.length > 0) {
       await db.todoHistory.createMany({
         data: changes.map(c => ({
           todoId: id,
-          action: body.status === 'done' && existing.status !== 'done' ? 'completed' : 'updated',
+          action: updateData.status === 'done' && existing.status !== 'done' ? 'completed' : 'updated',
           field: c.field,
           oldValue: c.oldValue,
           newValue: c.newValue,
@@ -80,6 +106,9 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
   try {
     const { id } = await params
+    // Unknown id was a Prisma throw -> 500 instead of an honest 404.
+    const existing = await db.todo.findUnique({ where: { id }, select: { id: true } })
+    if (!existing) return NextResponse.json({ error: 'Todo not found' }, { status: 404 })
     await db.todo.delete({ where: { id } })
     return NextResponse.json({ success: true })
   } catch {

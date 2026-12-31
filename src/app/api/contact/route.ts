@@ -11,11 +11,29 @@ export async function POST(request: NextRequest) {
     if (toggles && !toggles.contactEnabled) {
       return NextResponse.json({ error: 'Contact form is disabled' }, { status: 403 })
     }
-    const body = await request.json()
-    const name = String(body.name ?? '').trim()
-    const email = String(body.email ?? '').trim()
-    const subject = String(body.subject ?? '').trim()
-    const message = String(body.message ?? '').trim()
+    // Fields cap at ~4.4k chars total; refuse a huge body before parsing
+    // it into memory (rate limiting alone does not bound payload size).
+    const declared = Number(request.headers.get('content-length') ?? 0)
+    if (Number.isFinite(declared) && declared > 16384) {
+      return NextResponse.json({ error: 'Message is too large' }, { status: 413 })
+    }
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
+    }
+    // Objects/arrays would otherwise be stored as "[object Object]".
+    for (const field of ['name', 'email', 'subject', 'message'] as const) {
+      if (body[field] !== undefined && typeof body[field] !== 'string') {
+        return NextResponse.json({ error: `${field} must be text` }, { status: 400 })
+      }
+    }
+    // Strip control/bidi-override chars from single-line fields: they
+    // garble the admin inbox and can disguise the sender/subject.
+    const singleLine = (v: string) => v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()
+    const name = singleLine(body.name ?? '')
+    const email = singleLine(body.email ?? '')
+    const subject = singleLine(body.subject ?? '')
+    const message = (body.message ?? '').trim()
 
     if (!name || !email || !message) {
       return NextResponse.json(
@@ -36,7 +54,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Email address looks invalid' }, { status: 400 })
     }
 
-    const contactMessage = await db.contactMessage.create({
+    await db.contactMessage.create({
       data: {
         name,
         email,
@@ -45,7 +63,8 @@ export async function POST(request: NextRequest) {
       },
     })
 
-    return NextResponse.json(contactMessage, { status: 201 })
+    // Never echo the stored row back to the anonymous sender.
+    return NextResponse.json({ success: true }, { status: 201 })
   } catch (error) {
     console.error('Create contact message error:', error)
     return NextResponse.json(

@@ -16,14 +16,17 @@ const types = ['all', 'article', 'youtube', 'spotify', 'tweet']
 export default function BlogPage() {
   const [blogs, setBlogs] = useState<Blog[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
   useEffect(() => {
-    fetch('/api/blogs?published=true').then(r => r.json()).then(data => { setBlogs(Array.isArray(data) ? data : []); setLoading(false) }).catch(() => setLoading(false))
-  }, [])
+    setLoading(true); setLoadError(false)
+    fetch('/api/blogs?published=true').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).then(data => { setBlogs(Array.isArray(data) ? data : []); setLoading(false) }).catch(() => { setLoadError(true); setLoading(false) })
+  }, [reloadKey])
 
   const allCategories = useMemo(() => {
     const catSet = new Set<string>()
@@ -77,7 +80,7 @@ export default function BlogPage() {
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input placeholder="Search posts..." aria-label="Search posts" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
-              {search && <button type="button" aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
+              {search && <button type="button" aria-label="Clear search" className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-4 w-4" /></button>}
             </div>
             <div className="filter-row flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter by type">
               {types.map(t => (
@@ -162,7 +165,12 @@ export default function BlogPage() {
             </div>
           )}
 
-          {loading ? <LoadingCards count={6} /> : filtered.length > 0 ? (
+          {loading ? <LoadingCards count={6} /> : loadError ? (
+            <div className="border-y border-dashed border-border px-4 py-12 text-center" role="alert">
+              <p className="text-muted-foreground">Couldn&apos;t load right now. Check your connection and try again.</p>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            </div>
+          ) : filtered.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((blog, i) => (
                 <motion.div key={blog.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>

@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
-import { getFeatureToggles, getSiteSettings } from '@/lib/site-settings'
+import { getSiteSettings } from '@/lib/site-settings'
 import { numberSetting, stringSetting } from '@/lib/settings-registry'
+import { safeHref } from '@/lib/safe-url'
 
 /**
  * ============================================================================
@@ -70,17 +71,18 @@ Politely explain you only answer portfolio-related questions.
 `
 
 export async function POST(request: NextRequest) {
-  const requestStart = Date.now()
 
   try {
-    console.log('────────────────────────────────────')
-    console.log('[CHAT] New request received')
 
     //---------------------------------------------------
     // Parse Request Body
     //---------------------------------------------------
 
-    const body = await request.json()
+    // Malformed JSON is a client error, not a 500 (and must not reach Gemini).
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object') {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     const messages = body?.messages
 
@@ -89,9 +91,11 @@ export async function POST(request: NextRequest) {
     // a failed toggle read fails closed (same as /api/chat-status).
     // Per-IP rate limiting lives in src/proxy.ts (20 requests / 10 min);
     // the caps below bound what one allowed request can spend.
-    const toggles = await getFeatureToggles()
+    // One Profile read (was two): getSiteSettings carries both
+    // chatBotEnabled and enableRag, and returns {} on DB failure, so
+    // this still fails closed exactly like getFeatureToggles did.
     const chatSettings = await getSiteSettings()
-    if (!toggles?.chatEnabled) {
+    if (chatSettings.chatBotEnabled !== true || chatSettings.enableRag === false) {
       return Response.json({ error: 'Chat is disabled' }, { status: 403 })
     }
 
@@ -170,7 +174,7 @@ export async function POST(request: NextRequest) {
 
     const latestMessage = messages[messages.length - 1]
 
-    if (!latestMessage?.content) {
+    if (latestMessage?.role !== 'user' || !latestMessage.content.trim()) {
       console.error('[CHAT] Empty user message')
 
       return Response.json(
@@ -197,7 +201,6 @@ export async function POST(request: NextRequest) {
     // Embedding Generation
     //---------------------------------------------------
 
-    console.log('[EMBEDDING] Creating embedding...')
 
     const embeddingResponse = await ai.models.embedContent({
       model: "gemini-embedding-001",
@@ -209,7 +212,12 @@ export async function POST(request: NextRequest) {
     
     const queryEmbedding = embeddingResponse.embeddings?.[0]?.values
 
-    if (!queryEmbedding) {
+    if (
+      !Array.isArray(queryEmbedding) ||
+      queryEmbedding.length === 0 ||
+      queryEmbedding.length > 4096 ||
+      !queryEmbedding.every((v) => typeof v === 'number' && Number.isFinite(v))
+    ) {
       console.error('[EMBEDDING] Failed')
 
       return new Response(
@@ -227,7 +235,6 @@ export async function POST(request: NextRequest) {
     // Query Supabase Vector Search
     //---------------------------------------------------
 
-    console.log('[SUPABASE] Searching vector database...')
 
     const controller = new AbortController()
 
@@ -238,7 +245,7 @@ export async function POST(request: NextRequest) {
     let rpcResponse: Response
     try {
       rpcResponse = await fetch(
-        `${supabaseUrl}/rest/v1/rpc/match_documents`,
+        `${supabaseUrl.replace(/\/+$/, '')}/rest/v1/rpc/match_documents`,
         {
           method: 'POST',
 
@@ -271,48 +278,82 @@ export async function POST(request: NextRequest) {
     let context = ''
     let sources: { title: string; url: string; type: string }[] = []
 
-    const responseText = await rpcResponse.text()
+    // Bound the RPC body while reading (text() then slice still loaded
+    // the whole body into memory): match_count is clamped in the
+    // registry now, but a misbehaving upstream must not OOM the route.
+    const responseText = await (async () => {
+      const reader = rpcResponse.body?.getReader()
+      if (!reader) return ''
+      const decoder = new TextDecoder()
+      let text = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        text += decoder.decode(value, { stream: true })
+        if (text.length > 2_000_000) {
+          await reader.cancel().catch(() => {})
+          break
+        }
+      }
+      return text.slice(0, 2_000_000)
+    })()
 
     if (!rpcResponse.ok) {
       console.error("[SUPABASE] RPC Error")
       console.error(responseText)
     } else {
-      const docs = JSON.parse(responseText)
-
-
-      console.log(
-        `[SUPABASE] Retrieved ${docs.length} matching documents`
-      )
+      // A 200 with a non-JSON / non-array body must degrade to "no
+      // context", not crash the whole chat request.
+      let docs: any[] = []
+      try {
+        const parsed = JSON.parse(responseText)
+        if (Array.isArray(parsed)) docs = parsed.filter((d) => d && typeof d === 'object')
+      } catch { docs = [] }
 
       // De-duplicate stale/duplicate chunks of the same source so one
       // document cannot crowd out the rest of the context or citations.
       const seen = new Set<string>()
-      const uniqueDocs = (docs as any[]).filter((doc) => {
+      // Cap before mapping: sources ride in a response header, so an
+      // upstream returning 100k rows blew the header limit (500).
+      const uniqueDocs = docs.slice(0, 20).filter((doc) => {
         const key = `${doc.type}:${doc.source_id || doc.source_title || ''}`
         if (seen.has(key)) return false
         seen.add(key)
         return true
       })
+      // Bound prompt spend: one huge ingested chunk must not blow up
+      // every request that matches it.
       context = uniqueDocs
         .map(
           (doc: any) =>
-            `[${doc.source_title || doc.type}]\n${doc.content}`
+            `[${String(doc.source_title || doc.type || 'Source').slice(0, 200)}]\n${String(doc.content ?? '').slice(0, 4000)}`
         )
         .join("\n\n")
+        .slice(0, 16000)
       const urlFor = (doc: any): string => {
         const metaUrl = doc.metadata?.url
-        if (typeof metaUrl === 'string' && metaUrl.startsWith('/')) return metaUrl
-        const slug = doc.source_id || ''
+        // `//evil.example` and `/\evil.example` start with '/' too.
+        if (typeof metaUrl === 'string' && metaUrl.startsWith('/') && safeHref(metaUrl)) return metaUrl
+        const slug =
+          typeof doc.source_id === 'string'
+            ? encodeURIComponent(doc.source_id.replace(/[\uD800-\uDFFF]/g, ''))
+            : ''
         if (doc.type === 'blog' && slug) return `/blog/${slug}`
         if (doc.type === 'project' && slug) return `/projects/${slug}`
         if (doc.type === 'course' && slug) return `/courses/${slug}`
         if (doc.type === 'snippet' && slug) return `/snippets?view=${slug}`
         return '/about'
       }
+      // Titles ride in a response header: cap them so one ingested doc
+      // with a huge title cannot blow the header size limit.
+      // Slice can split a surrogate pair; encodeURIComponent on a lone
+      // surrogate throws URIError and 500s after Gemini already ran.
+      const headerSafe = (v: unknown, max: number) =>
+        String(v).slice(0, max).replace(/[\uD800-\uDBFF]$/, '')
       sources = uniqueDocs.map((doc: any) => ({
-        title: String(doc.source_title || doc.type || 'Source'),
+        title: headerSafe(doc.source_title || doc.type || 'Source', 200),
         url: urlFor(doc),
-        type: String(doc.type || 'general'),
+        type: headerSafe(doc.type || 'general', 50),
       }))
     }
 
@@ -372,7 +413,6 @@ Use bullet points where appropriate.
     // Gemini Chat Model
     //---------------------------------------------------
 
-    console.log('[GEMINI] Starting generation...')
 
     
 
@@ -383,6 +423,9 @@ Use bullet points where appropriate.
       result = await ai.models.generateContentStream({
         model: stringSetting(chatSettings, 'chatModel'),
         contents: finalPrompt,
+        // maxWords was prompt-only; bound actual generation spend.
+        // ~2 tokens/word covers Hindi/code answers at the word cap.
+        config: { maxOutputTokens: Math.max(256, maxWords * 2) },
       })
     } catch (err) {
       console.error('[GEMINI] Generation Error')
@@ -405,21 +448,32 @@ Use bullet points where appropriate.
 
     const encoder = new TextEncoder()
 
+    let cancelled = false
     const stream = new ReadableStream({
+      // Client went away (widget abort/close): stop pulling Gemini chunks
+      // instead of enqueueing into a dead stream (throws) and burning quota.
+      cancel() { cancelled = true },
       async start(controller) {
         try {
+          let sentChars = 0
+          const maxChars = Math.max(4000, maxWords * 16)
           for await (const chunk of result) {
+            if (cancelled) break
             const text = chunk.text
 
             if (text) {
-              controller.enqueue(encoder.encode(text))
+              const piece = text.slice(0, maxChars - sentChars)
+              sentChars += piece.length
+              if (piece) controller.enqueue(encoder.encode(piece))
+              if (sentChars >= maxChars) break
             }
           }
+          if (cancelled) return
 
           controller.close()
 
-          console.log('[STREAM] Completed')
         } catch (streamError) {
+          if (cancelled) return
           console.error('[STREAM] Error')
           console.error(streamError)
 
@@ -434,11 +488,7 @@ Use bullet points where appropriate.
       },
     })
 
-    console.log(
-      `[CHAT] Completed in ${Date.now() - requestStart} ms`
-    )
 
-    console.log('────────────────────────────────────')
 
     return new Response(stream, {
       headers: {

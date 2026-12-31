@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from "framer-motion";
     Clock,
   } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { safeHref } from "@/lib/safe-url";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -1044,8 +1045,8 @@ useEffect(() => {
                       <Play className="w-3.5 h-3.5" /> Demo
                     </div>
                     <div className="p-4">
-                      {ps.demoType === "link" && ps.demoUrl && (
-                        <a href={ps.demoUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-blue-600 dark:text-blue-400 hover:underline text-sm">
+                      {ps.demoType === "link" && safeHref(ps.demoUrl) && (
+                        <a href={safeHref(ps.demoUrl)!} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-primary hover:underline text-sm">
                           <ExternalLink className="w-3.5 h-3.5" /> {ps.demoUrl}
                         </a>
                       )}

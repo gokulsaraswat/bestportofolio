@@ -8,7 +8,8 @@
  * without a reload. Opens from the navbar gear ('open-visitor-settings').
  */
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { Contrast, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -24,12 +25,24 @@ export interface VisitorPrefs {
 
 export const PREFS_KEY = 'portfolio-visitor-prefs'
 export const PREFS_EVENT = 'visitor-prefs-changed'
+/** Marks a theme the admin default applied, vs one the visitor picked. */
+export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
 const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, highContrast: false }
 
 export function loadPrefs(): VisitorPrefs {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') as Partial<VisitorPrefs>) }
+    const parsed: unknown = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')
+    const raw = (parsed && typeof parsed === 'object' ? parsed : {}) as Partial<VisitorPrefs>
+    // Validate: a corrupt/old stored value must not put <html> into an
+    // unknown state (e.g. textSize the CSS has no rule for).
+    return {
+      textSize: raw.textSize === 'small' || raw.textSize === 'large' ? raw.textSize : 'medium',
+      reduceMotion: raw.reduceMotion === true,
+      hideMusic: raw.hideMusic === true,
+      hideChat: raw.hideChat === true,
+      highContrast: raw.highContrast === true,
+    }
   } catch {
     return DEFAULTS
   }
@@ -43,7 +56,10 @@ function applyPrefs(prefs: VisitorPrefs) {
 }
 
 export function VisitorSettings() {
+  const appSettings = useAppSettings()
   const [open, setOpen] = useState(false)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
   const [prefs, setPrefs] = useState<VisitorPrefs>(DEFAULTS)
   const { theme, setTheme } = useTheme()
 
@@ -51,18 +67,59 @@ export function VisitorSettings() {
     const stored = loadPrefs()
     setPrefs(stored)
     applyPrefs(stored)
-    const onOpen = () => setOpen(true)
+    const onOpen = () => {
+      restoreFocusRef.current = document.activeElement as HTMLElement | null
+      setOpen(true)
+    }
     window.addEventListener('open-visitor-settings', onOpen)
-    return () => window.removeEventListener('open-visitor-settings', onOpen)
+    // Cross-tab: prefs changed in another tab apply here too (the
+    // same-tab CustomEvent never fires in other tabs).
+    const onStorage = (e: StorageEvent) => {
+      // e.key === null is a full clear() in another tab: prefs are gone
+      // there, so this tab must fall back too, not keep applying them.
+      if (e.key !== null && e.key !== PREFS_KEY) return
+      const next = loadPrefs()
+      setPrefs(next)
+      applyPrefs(next)
+      window.dispatchEvent(new CustomEvent(PREFS_EVENT, { detail: next }))
+    }
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener('open-visitor-settings', onOpen)
+      window.removeEventListener('storage', onStorage)
+    }
   }, [])
 
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false)
+      // aria-modal was claimed while Tab escaped to the page behind.
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        )
+        if (focusables.length === 0) return
+        const first = focusables[0]
+        const last = focusables[focusables.length - 1]
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault()
+          last.focus()
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault()
+          first.focus()
+        }
+      }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Modal dialog: lock background scroll while open.
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+      restoreFocusRef.current?.focus?.()
+    }
   }, [open])
 
   const update = useCallback((next: VisitorPrefs) => {
@@ -91,27 +148,30 @@ export function VisitorSettings() {
       onClick={() => setOpen(false)}
     >
       <div
-        className="glass w-full max-w-md rounded-2xl border p-5 shadow-2xl"
+        ref={dialogRef}
+        className="glass max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-semibold">Display settings</h2>
-          <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" aria-label="Close settings" onClick={() => setOpen(false)}>
+          <Button autoFocus variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" aria-label="Close settings" onClick={() => setOpen(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>
         <p className="mb-2 text-xs text-muted-foreground">Saved on this device only.</p>
 
+        {appSettings.allowThemeToggle !== false && (
         <div className={row}>
           <span className="text-sm font-medium">Theme</span>
           <div className="flex gap-1.5" role="group" aria-label="Theme">
             {(['dark', 'light', 'system'] as const).map((value) => (
-              <button key={value} type="button" aria-pressed={theme === value} className={chip(theme === value)} onClick={() => setTheme(value)}>
+              <button key={value} type="button" aria-pressed={theme === value} className={chip(theme === value)} onClick={() => { try { localStorage.removeItem(THEME_DEFAULT_KEY) } catch { /* noop */ } setTheme(value) }}>
                 {value[0].toUpperCase() + value.slice(1)}
               </button>
             ))}
           </div>
         </div>
+        )}
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><Type className="h-4 w-4 text-primary" aria-hidden />Text size</span>
@@ -121,6 +181,7 @@ export function VisitorSettings() {
                 key={value}
                 type="button"
                 aria-pressed={prefs.textSize === value}
+                aria-label={`Text size ${value}`}
                 className={chip(prefs.textSize === value)}
                 onClick={() => update({ ...prefs, textSize: value })}
               >
@@ -135,6 +196,7 @@ export function VisitorSettings() {
           <button
             type="button"
             role="switch"
+            aria-label="Reduce motion"
             aria-checked={prefs.reduceMotion}
             className={chip(prefs.reduceMotion)}
             onClick={() => update({ ...prefs, reduceMotion: !prefs.reduceMotion })}
@@ -148,6 +210,7 @@ export function VisitorSettings() {
           <button
             type="button"
             role="switch"
+            aria-label="Music player"
             aria-checked={!prefs.hideMusic}
             className={chip(!prefs.hideMusic)}
             onClick={() => update({ ...prefs, hideMusic: !prefs.hideMusic })}
@@ -158,21 +221,21 @@ export function VisitorSettings() {
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><MessageCircle className="h-4 w-4 text-primary" aria-hidden />Ask AI chat</span>
-          <button type="button" role="switch" aria-checked={!prefs.hideChat} className={chip(!prefs.hideChat)} onClick={() => update({ ...prefs, hideChat: !prefs.hideChat })}>
+          <button type="button" role="switch" aria-label="Ask AI chat" aria-checked={!prefs.hideChat} className={chip(!prefs.hideChat)} onClick={() => update({ ...prefs, hideChat: !prefs.hideChat })}>
             {prefs.hideChat ? 'Hidden' : 'Shown'}
           </button>
         </div>
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><Contrast className="h-4 w-4 text-primary" aria-hidden />High contrast</span>
-          <button type="button" role="switch" aria-checked={prefs.highContrast} className={chip(prefs.highContrast)} onClick={() => update({ ...prefs, highContrast: !prefs.highContrast })}>
+          <button type="button" role="switch" aria-label="High contrast" aria-checked={prefs.highContrast} className={chip(prefs.highContrast)} onClick={() => update({ ...prefs, highContrast: !prefs.highContrast })}>
             {prefs.highContrast ? 'On' : 'Off'}
           </button>
         </div>
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><RotateCcw className="h-4 w-4 text-primary" aria-hidden />Reset</span>
-          <button type="button" className={chip(false)} onClick={() => { update(DEFAULTS); setTheme('dark') }}>
+          <button type="button" className={chip(false)} onClick={() => { update(DEFAULTS); const d = appSettings.defaultTheme === 'light' || appSettings.defaultTheme === 'system' ? appSettings.defaultTheme : 'dark'; try { localStorage.setItem(THEME_DEFAULT_KEY, d) } catch { /* noop */ } setTheme(d) }}>
             Defaults
           </button>
         </div>
@@ -189,7 +252,9 @@ const FONT_STACKS: Record<string, string> = {
   mono: "var(--font-geist-mono), ui-monospace, monospace",
 }
 
-const HEX = /^#[0-9a-fA-F]{6}$/
+// Registry coerce accepts 3/4/6/8-digit hex; the applier must too,
+// or an admin colour saved fine and then silently never applied.
+const HEX = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/
 
 /**
  * Applies admin site settings that are presentational, live:
@@ -200,26 +265,31 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 export function SiteSettingsApplier() {
   const settings = useAppSettings()
   const { theme, setTheme } = useTheme()
-  const [pathname, setPathname] = useState("")
-
-  useEffect(() => {
-    setPathname(window.location.pathname)
-  }, [])
+  const pathname = usePathname() ?? ''
 
   useEffect(() => {
     const root = document.documentElement
     root.dataset.adminMotion = settings.enableAnimations === false ? 'off' : 'on'
     root.dataset.rounded = settings.roundedCorners === false ? 'false' : 'true'
-    root.dataset.layout = typeof settings.layoutStyle === 'string' ? settings.layoutStyle : 'modern'
+    root.dataset.layout = settings.layoutStyle === 'compact' || settings.layoutStyle === 'wide' ? settings.layoutStyle : 'modern'
+    // Clearing a setting in admin must clear it here too: only ever
+    // setting left the old colour/font stuck for the whole SPA session.
     if (typeof settings.primaryColor === 'string' && HEX.test(settings.primaryColor)) {
       root.style.setProperty('--primary', settings.primaryColor)
       root.style.setProperty('--ring', settings.primaryColor)
+    } else {
+      root.style.removeProperty('--primary')
+      root.style.removeProperty('--ring')
     }
     if (typeof settings.accentColor === 'string' && HEX.test(settings.accentColor)) {
       root.style.setProperty('--accent', settings.accentColor)
+    } else {
+      root.style.removeProperty('--accent')
     }
-    const stack = FONT_STACKS[String(settings.fontFamily ?? 'geist')]
+    const fontKey = String(settings.fontFamily ?? 'geist')
+    const stack = Object.hasOwn(FONT_STACKS, fontKey) ? FONT_STACKS[fontKey] : undefined
     if (stack) root.style.setProperty('--site-font', stack)
+    else root.style.removeProperty('--site-font')
   }, [settings.enableAnimations, settings.roundedCorners, settings.layoutStyle, settings.primaryColor, settings.accentColor, settings.fontFamily])
 
   // Admin default theme applies only while the visitor has never
@@ -227,8 +297,18 @@ export function SiteSettingsApplier() {
   useEffect(() => {
     if (settings.loading) return
     try {
-      if (!localStorage.getItem('theme') && typeof settings.defaultTheme === 'string' && theme !== settings.defaultTheme) {
-        setTheme(settings.defaultTheme)
+      // setTheme() itself writes localStorage 'theme', so the old
+      // "no stored theme" test made the FIRST admin default permanent:
+      // later default changes never reached anyone. A marker records
+      // "this stored value came from the default"; a visitor pick
+      // (stored value no longer matching the marker, or marker cleared
+      // by the pickers) stops the default from overriding it.
+      const stored = localStorage.getItem('theme')
+      const fromDefault = localStorage.getItem(THEME_DEFAULT_KEY)
+      const visitorPicked = Boolean(stored) && stored !== fromDefault
+      if (!visitorPicked && (settings.defaultTheme === 'dark' || settings.defaultTheme === 'light' || settings.defaultTheme === 'system')) {
+        localStorage.setItem(THEME_DEFAULT_KEY, settings.defaultTheme)
+        if (theme !== settings.defaultTheme) setTheme(settings.defaultTheme)
       }
     } catch { /* storage unavailable */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -238,10 +318,10 @@ export function SiteSettingsApplier() {
     return (
       <div className="fixed inset-0 z-[90] flex items-center justify-center bg-background p-6 text-center" role="alert">
         <div>
-          <p className="text-2xl font-bold">{typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat'}</p>
+          <p className="text-2xl font-bold">{typeof settings.name === 'string' && settings.name ? settings.name.slice(0, 80) : 'Gokul Saraswat'}</p>
           <p className="mt-2 text-muted-foreground">
             {typeof settings.maintenanceMessage === 'string' && settings.maintenanceMessage
-              ? settings.maintenanceMessage
+              ? settings.maintenanceMessage.slice(0, 300)
               : 'Back soon — doing a quick upgrade.'}
           </p>
         </div>

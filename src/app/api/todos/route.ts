@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requirePermission } from '@/lib/require-admin'
+import { parseListLimit, wantsCount } from '@/lib/list-params'
 
 export async function GET(request: NextRequest) {
   // The todo board is internal planning data, not public content.
@@ -18,9 +19,15 @@ export async function GET(request: NextRequest) {
     if (status) where.status = status
     if (!includeArchived) where.archived = false
 
+    if (wantsCount(searchParams)) {
+      const count = await db.todo.count({ where })
+      return NextResponse.json({ count })
+    }
+
     const todos = await db.todo.findMany({
       where: Object.keys(where).length > 0 ? where : { archived: false },
       orderBy: [{ priority: 'desc' }, { createdAt: 'desc' }],
+      take: parseListLimit(searchParams.get('limit')),
     })
     return NextResponse.json(todos)
   } catch (error) {
@@ -34,22 +41,35 @@ export async function POST(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const body = await request.json()
-    if (!body.title) return NextResponse.json({ error: 'Title is required' }, { status: 400 })
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
+    if (typeof body.title !== 'string' || !body.title.trim()) return NextResponse.json({ error: 'Title is required' }, { status: 400 })
+    // Non-string fields reached Prisma (500) and arbitrary status/
+    // priority values fell out of every board filter and count.
+    const text = (v: unknown, max: number) =>
+      typeof v === 'string' ? v.slice(0, max) : ''
+    const status = ['draft', 'in-progress', 'review', 'done'].includes(body.status)
+      ? body.status
+      : 'draft'
+    const priority = ['low', 'medium', 'high'].includes(body.priority)
+      ? body.priority
+      : 'medium'
 
     const todo = await db.todo.create({
       data: {
-        title: body.title,
-        description: body.description ?? '',
-        status: body.status ?? 'draft',
-        priority: body.priority ?? 'medium',
-        entityType: body.entityType ?? '',
-        entityId: body.entityId ?? '',
-        assignee: body.assignee ?? '',
-        remarks: body.remarks ?? '',
-        dueDate: body.dueDate ?? '',
-        completedAt: body.status === 'done' ? new Date() : null,
-        archived: body.status === 'done',
+        title: body.title.trim().slice(0, 300),
+        description: text(body.description, 10000),
+        status,
+        priority,
+        entityType: text(body.entityType, 100),
+        entityId: text(body.entityId, 200),
+        assignee: text(body.assignee, 200),
+        remarks: text(body.remarks, 10000),
+        dueDate: text(body.dueDate, 40),
+        completedAt: status === 'done' ? new Date() : null,
+        archived: status === 'done',
       },
     })
 
@@ -61,7 +81,7 @@ export async function POST(request: NextRequest) {
         field: '',
         oldValue: '',
         newValue: todo.title,
-        actor: body.actor ?? 'admin',
+        actor: text(body.actor, 200) || 'admin',
       },
     })
 

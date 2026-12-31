@@ -15,7 +15,6 @@ import {
   Type,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { EmbedUrlInput } from "@/components/embed-renderer"
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -67,7 +66,6 @@ interface Chapter {
   parentId: string | null
   createdAt: string
   children?: Chapter[]
-  embeds: string
   // Feature #17: linked content
   linkedBlogSlug: string
   linkedSnippetSlug: string
@@ -102,7 +100,6 @@ interface ChapterForm {
   chapterType: string
   order: number
   parentId: string | null
-  embeds: string
   // Feature #17: linked content
   linkedBlogSlug: string
   linkedSnippetSlug: string
@@ -142,7 +139,6 @@ const emptyChapterForm: ChapterForm = {
   chapterType: 'content',
   order: 0,
   parentId: null,
-  embeds: '',
   linkedBlogSlug: '',
   linkedSnippetSlug: '',
   titleOverride: '',
@@ -525,7 +521,6 @@ useEffect(() => {
       chapterType: chapter.chapterType || 'content',
       order: chapter.order,
       parentId: chapter.parentId,
-      embeds: chapter.embeds || '',
       linkedBlogSlug: chapter.linkedBlogSlug || '',
       linkedSnippetSlug: chapter.linkedSnippetSlug || '',
       titleOverride: chapter.titleOverride || '',
@@ -567,7 +562,6 @@ useEffect(() => {
         chapterType: chapterForm.chapterType,
         order: chapterForm.order,
         parentId: chapterForm.parentId,
-        embeds: chapterForm.embeds,
         linkedBlogSlug: chapterForm.linkedBlogSlug,
         linkedSnippetSlug: chapterForm.linkedSnippetSlug,
         titleOverride: chapterForm.titleOverride,
@@ -937,16 +931,6 @@ useEffect(() => {
                   }
                 />
               </div>
-
-              {/* ADD THIS BLOCK HERE */}
-              <div className="flex flex-col gap-2">
-                <Label>Embeds</Label>
-                <EmbedUrlInput
-                  value={chapterForm.embeds}
-                  onChange={(v) => setChapterForm((f) => ({ ...f, embeds: v }))}
-                />
-              </div>
-              {/* END OF ADDITION */}
 
               {/* Feature #17: Content source mode (Custom | Link Blog | Link Snippet) */}
               <div className="flex flex-col gap-2">

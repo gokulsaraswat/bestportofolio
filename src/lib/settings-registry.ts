@@ -14,6 +14,8 @@
  * profile-column keys are mapped in PROFILE_FIELD_MAP below.
  */
 
+import { safeHref } from './safe-url'
+
 export type SettingType = 'boolean' | 'string' | 'number' | 'enum' | 'json'
 
 export interface SettingDef {
@@ -52,7 +54,9 @@ const e = (def: string, options: readonly string[]): SettingDef => ({
 export const SITE_SETTINGS = {
   // ── Identity / hero copy (home hero + metadata) ──────────────────
   title: s('Backend SDE — Java / Spring Boot'),
-  description: s(''),
+  description: s(
+    "I build APIs and services that stay up when traffic doesn't stay down — microservices, data and messaging, designed for failure."
+  ),
   heroGreeting: s("Hi, I'm"),
   heroBadge: s('Java · Spring Boot · Distributed systems'),
   heroCtaText: s('Get in Touch'),
@@ -162,6 +166,10 @@ export const SITE_SETTINGS = {
   enableMusic: b(true),
   musicPlaylist: { type: 'json', default: '[]', public: true },
   musicDefaultVolume: n(0.3, 0, 1),
+  // Visitor's first-visit shuffle/repeat; their own choice persists
+  // on-device afterwards (music-player localStorage).
+  musicDefaultShuffle: b(false),
+  musicDefaultRepeat: e('all', ['off', 'all', 'one']),
 
   // ── PWA ──────────────────────────────────────────────────────────
   enablePwa: b(true),
@@ -257,19 +265,126 @@ export function settingDefault(key: SiteSettingKey): boolean | string | number {
 
 /** Coerce/validate one incoming value; undefined = reject the key. */
 export function coerceSetting(key: string, value: unknown): boolean | string | number | undefined {
+  // hasOwn: 'constructor'/'toString' resolve through the prototype and
+  // would be coerced/stored as if they were registry keys.
+  if (!Object.hasOwn(SITE_SETTINGS, key)) return undefined
   const def = (SITE_SETTINGS as Record<string, SettingDef>)[key]
   if (!def) return undefined
   if (def.type === 'json') return undefined // route-validated (musicPlaylist)
   if (def.type === 'boolean') return typeof value === 'boolean' ? value : undefined
   if (def.type === 'number') {
-    const num = typeof value === 'number' ? value : Number(value)
+    // Number(null)/Number('')/Number(true)/Number([5]) all coerce to a
+    // plausible number — a malformed save silently became 0/1/5.
+    const num =
+      typeof value === 'number'
+        ? value
+        : typeof value === 'string' && value.trim()
+          ? Number(value)
+          : NaN
     if (!Number.isFinite(num)) return undefined
     return Math.min(def.max ?? num, Math.max(def.min ?? num, num))
   }
   if (typeof value !== 'string') return undefined
-  const trimmed = value.slice(0, def.maxLength ?? 2000)
+  const trimmed = value.slice(0, def.maxLength ?? 2000).replace(/[\uD800-\uDBFF]$/, '')
   if (def.type === 'enum') return def.options?.includes(trimmed) ? trimmed : undefined
+  // URL/colour keys: an unsafe value is rejected, not stored — it would
+  // otherwise render as a public href / CSS var for every visitor.
+  if (trimmed && URL_SETTING_KEYS.has(key) && !safeHref(trimmed)) return undefined
+  if (trimmed && EMAIL_SETTING_KEYS.has(key) && !isPlainEmail(trimmed)) return undefined
+  if (trimmed && COLOR_SETTING_KEYS.has(key) && !HEX_COLOR.test(trimmed)) return undefined
   return trimmed
+}
+
+/**
+ * Known stale sample values (2026-12-31): seeded/demo copy that sat in
+ * the live Profile row while these keys were stored-only. When the
+ * registry made them effective they suddenly went live ("Full Stack
+ * Developer" hero, red primary, snack-logo avatar). Exact matches are
+ * treated as unset everywhere settings resolve, so registry defaults
+ * (Backend SDE / soft-green) apply with no DB write and no data loss.
+ * The admin can still deliberately use any of these values: PUT
+ * /api/settings records a `<key>__confirmed` marker in the blob when
+ * the admin saves that exact value, and resolution then keeps it.
+ * Saving any other value clears the marker. Markers never leave the
+ * server in API responses.
+ */
+export const STALE_SAMPLE_VALUES: Record<string, readonly string[]> = {
+  title: ['Full Stack Developer'],
+  description: ['Hi, Amigos My Boyes'],
+  primaryColor: ['#f73b3b'],
+  accentColor: ['#ededed'],
+  fontFamily: ['Inter'],
+  heroTypingLines: ['["Full Stack Developer","Problem Solver","FDE","SDE"]'],
+  avatarUrl: [
+    'https://images.seeklogo.com/logo-png/48/1/gokul-snacks-logo-png_seeklogo-482082.png',
+  ],
+}
+
+export const CONFIRMED_SUFFIX = '__confirmed'
+
+/** Registry keys rendered as public hrefs/srcs — safeHref or unset. */
+export const URL_SETTING_KEYS = new Set([
+  'heroCtaUrl', 'heroSecondaryCtaUrl', 'gspaceUrl', 'markdownStudioUrl',
+  'siteUrl', 'ogImage', 'favicon', 'announcementUrl', 'musicUrl',
+  // Profile-column keys merged into the same record:
+  'avatarUrl', 'resumeUrl', 'githubUrl', 'linkedinUrl', 'twitterUrl',
+  'websiteUrl', 'youtube', 'spotify', 'codechef', 'leetcode',
+])
+
+/** Email keys rendered into mailto: hrefs — plain address or unset. */
+export const EMAIL_SETTING_KEYS = new Set(['email', 'contactEmail'])
+
+export function isPlainEmail(value: unknown): boolean {
+  return typeof value === 'string' && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(value.trim())
+}
+
+/** Registry keys injected as CSS colours — hex or unset. */
+export const COLOR_SETTING_KEYS = new Set([
+  'primaryColor', 'accentColor', 'pwaThemeColor', 'pwaBackgroundColor',
+])
+
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
+
+/** Stored URL/colour values that are unsafe read as unset (defaults apply). */
+function isUnsafeSettingValue(key: string, value: unknown): boolean {
+  if (typeof value !== 'string' || !value.trim()) return false
+  if (URL_SETTING_KEYS.has(key)) return !safeHref(value)
+  if (EMAIL_SETTING_KEYS.has(key)) return !isPlainEmail(value)
+  if (COLOR_SETTING_KEYS.has(key)) return !HEX_COLOR.test(value.trim())
+  return false
+}
+
+export function isStaleSampleValue(key: string, value: unknown): boolean {
+  const samples = Object.hasOwn(STALE_SAMPLE_VALUES, key) ? STALE_SAMPLE_VALUES[key] : undefined
+  if (!samples || typeof value !== 'string') return false
+  const norm = (v: string) => v.trim().toLowerCase()
+  return samples.some((sample) => norm(sample) === norm(value))
+}
+
+/**
+ * Copy of `record` with unconfirmed stale sample values removed.
+ * Confirmation markers are stripped unless keepMarkers (server-internal
+ * records that stringSetting / the next PUT still need to consult).
+ */
+export function resolveStaleSamples(
+  record: Record<string, unknown>,
+  keepMarkers = false
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(record)) {
+    if (key.endsWith(CONFIRMED_SUFFIX)) {
+      if (keepMarkers) out[key] = value
+      continue
+    }
+    if (isStaleSampleValue(key, value) && record[`${key}${CONFIRMED_SUFFIX}`] !== true) {
+      continue
+    }
+    // Covers values stored before coerceSetting validated them (and
+    // profile-column URLs, which bypass coerceSetting entirely).
+    if (isUnsafeSettingValue(key, value)) continue
+    out[key] = value
+  }
+  return out
 }
 
 /** Typed readers over a raw settings record, with registry defaults. */
@@ -286,7 +401,22 @@ export function stringSetting(
   key: SiteSettingKey
 ): string {
   const v = settings[key]
-  return typeof v === 'string' && v.trim() ? v : (SITE_SETTINGS[key].default as string)
+  if (typeof v !== 'string' || !v.trim()) return SITE_SETTINGS[key].default as string
+  if (isStaleSampleValue(key, v) && settings[`${key}${CONFIRMED_SUFFIX}`] !== true) {
+    return SITE_SETTINGS[key].default as string
+  }
+  if (isUnsafeSettingValue(key, v)) return SITE_SETTINGS[key].default as string
+  // Stored enum values bypass coerceSetting (legacy/direct DB writes):
+  // an unknown chatModel/font/layout must read as the default, not be
+  // handed to Gemini/CSS as-is.
+  const def = SITE_SETTINGS[key]
+  if (def.type === 'enum' && def.options && !def.options.includes(v)) {
+    return def.default as string
+  }
+  // Stored values bypass coerceSetting (legacy/direct DB writes): cap
+  // to the registry length so e.g. an oversized chatSystemPromptExtra
+  // cannot blow up every chat prompt.
+  return v.slice(0, def.maxLength ?? 2000).replace(/[\uD800-\uDBFF]$/, '')
 }
 
 export function numberSetting(
@@ -294,7 +424,11 @@ export function numberSetting(
   key: SiteSettingKey
 ): number {
   const v = settings[key]
-  return typeof v === 'number' && Number.isFinite(v)
-    ? v
-    : (SITE_SETTINGS[key].default as number)
+  if (typeof v !== 'number' || !Number.isFinite(v)) {
+    return SITE_SETTINGS[key].default as number
+  }
+  // Clamp to the registry range: a stored chatMatchCount of 1e9 would
+  // otherwise ask the vector RPC for a billion rows on every chat.
+  const def = SITE_SETTINGS[key]
+  return Math.min(def.max ?? v, Math.max(def.min ?? v, v))
 }

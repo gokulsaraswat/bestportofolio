@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { SITE_SETTINGS } from "@/lib/settings-registry";
+import { useState, useEffect, useMemo } from "react";
+import { SITE_SETTINGS, resolveStaleSamples } from "@/lib/settings-registry";
 
 /**
  * Shared, fetch-once access to the public site settings.
@@ -15,7 +15,7 @@ import { SITE_SETTINGS } from "@/lib/settings-registry";
 
 export type AppSettings = Record<string, unknown> & {
   [K in keyof typeof SITE_SETTINGS]?: (typeof SITE_SETTINGS)[K]["default"];
-} & { name?: string; email?: string; githubUrl?: string; linkedinUrl?: string; twitterUrl?: string; resumeUrl?: string; avatarUrl?: string; heroTypingLines?: string; chatBotEnabled?: boolean };
+} & { name?: string; shortname?: string; email?: string; githubUrl?: string; linkedinUrl?: string; twitterUrl?: string; resumeUrl?: string; avatarUrl?: string; heroTypingLines?: string; chatBotEnabled?: boolean };
 
 // Defaults come from the registry (single source of truth) so the
 // client can never drift from the API/admin defaults again.
@@ -33,13 +33,20 @@ function loadSettings(): Promise<AppSettings> {
 
   inFlight = (async () => {
     let merged = DEFAULTS;
+    let ok = false;
     try {
       const res = await fetch("/api/settings");
-      if (res.ok) merged = { ...DEFAULTS, ...(await res.json()) };
+      if (res.ok) {
+        merged = { ...DEFAULTS, ...resolveStaleSamples(await res.json()) };
+        ok = true;
+      }
     } catch {
       // Fall back to defaults — settings are presentational, never critical.
     }
-    cachedSettings = merged;
+    // Only a successful read is cached for the session: a transient
+    // failure (offline blip, 500) must not pin registry defaults until
+    // reload — the next mount retries.
+    if (ok) cachedSettings = merged;
     inFlight = null;
     subscribers.forEach((notify) => notify(merged));
     return merged;
@@ -70,5 +77,8 @@ export function useAppSettings(): AppSettings & { loading: boolean } {
     return () => { subscribers.delete(notify); };
   }, []);
 
-  return { ...settings, loading };
+  // Stable identity: consumers memoise on the settings object (music
+  // playlist, MDX toggles); a fresh spread every render defeated that
+  // and re-sanitised the playlist on every music timeupdate.
+  return useMemo(() => ({ ...settings, loading }), [settings, loading]);
 }

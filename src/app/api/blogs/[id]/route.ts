@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { generateSlug, isUniqueViolation } from '@/lib/slug'
+import { generateSlug, isUniqueViolation, isValidSlug } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { isHiddenPublicSlug } from '@/lib/public-content'
+import { parseOptionalDate } from '@/lib/validate-date'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -38,12 +40,18 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Section off = detail API off too (list route already gated; the
+  // by-id route served full posts to anyone who knew an id).
+  const gate = await sectionGate(request, 'blogs', 'enableBlog')
+  if (gate) return gate
   try {
     const { id } = await params
     const blog = await db.blogPost.findUnique({ where: { id } })
 
     const isLive = !!blog && (blog.published || (blog.scheduledAt !== null && blog.scheduledAt <= new Date()))
-    if (!blog || (!isLive && await requirePermission(request, 'blogs'))) {
+    // Hidden sample rows are admin-only here too, not just in lists.
+    const isHidden = !!blog && isHiddenPublicSlug('blogs', blog.slug)
+    if (!blog || ((!isLive || isHidden) && await requirePermission(request, 'blogs'))) {
       return NextResponse.json(
         { error: 'Blog not found' },
         { status: 404 }
@@ -69,7 +77,7 @@ export async function PUT(
 
   try {
     const { id } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
 
     const existing = await db.blogPost.findUnique({ where: { id } })
     if (!existing) {
@@ -79,11 +87,26 @@ export async function PUT(
       )
     }
 
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
     const data = pickFields(body, Prisma.BlogPostScalarFieldEnum)
+    if ('scheduledAt' in data) {
+      const scheduledAt = parseOptionalDate(data.scheduledAt)
+      if (scheduledAt === undefined) {
+        return NextResponse.json({ error: 'scheduledAt must be a valid date' }, { status: 400 })
+      }
+      data.scheduledAt = scheduledAt
+    }
 
     // If title changed and no explicit slug provided, regenerate slug
-    if (body.title && body.title !== existing.title && !body.slug) {
-      data.slug = generateSlug(body.title)
+    if (body.slug !== undefined && body.slug !== '' && !isValidSlug(body.slug)) {
+      return NextResponse.json({ error: 'Slug must be a single URL segment' }, { status: 400 })
+    }
+    if (typeof body.title === 'string' && body.title !== existing.title && !body.slug) {
+      // A punctuation-only new title slugifies to '' — keep the live slug.
+      const regenerated = generateSlug(body.title)
+      if (regenerated) data.slug = regenerated
     }
 
     // Remove slug from data if not explicitly provided (to avoid overwriting)

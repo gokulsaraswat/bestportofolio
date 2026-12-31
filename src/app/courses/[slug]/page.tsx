@@ -98,7 +98,7 @@ function ChapterTree({
             {(ch.linkedBlogSlug || ch.linkedSnippetSlug) && (
               <LinkIcon className="h-3 w-3 shrink-0 text-muted-foreground/70" aria-label="Linked content" />
             )}
-            {chapterTypeLabels[ch.chapterType] && (
+            {Object.hasOwn(chapterTypeLabels, ch.chapterType) && (
               <Badge variant="outline" className={`text-[9px] px-1 py-0 ${chapterTypeColors[ch.chapterType] || ''}`}>
                 {chapterTypeLabels[ch.chapterType]}
               </Badge>
@@ -124,18 +124,25 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState<Course | null>(null)
   const [activeChapter, setActiveChapter] = useState<Chapter | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  // Feature #17: lazy caches for linked-content catalogs
-  const [blogsCache, setBlogsCache] = useState<LinkedBlog[]>([])
-  const [blogsCacheLoaded, setBlogsCacheLoaded] = useState(false)
-  const [snippetsCache, setSnippetsCache] = useState<LinkedSnippet[]>([])
-  const [snippetsCacheLoaded, setSnippetsCacheLoaded] = useState(false)
+  // Feature #17: per-slug caches for linked content. Fetching the whole
+  // blogs/snippets catalog (every body) to resolve one chapter link was
+  // the heaviest download on the course page; ?slug= returns just it.
+  const [blogsCache, setBlogsCache] = useState<Record<string, LinkedBlog | null>>({})
+  const [snippetsCache, setSnippetsCache] = useState<Record<string, LinkedSnippet | null>>({})
 
   useEffect(() => {
+    setLoading(true); setLoadError(false)
     fetch(`/api/courses?slug=${encodeURIComponent(params.slug as string)}`)
-      .then(r => r.json())
-      .then((found: Course & { chapters?: Chapter[] }) => {
+      .then(async r => {
+        if (r.status === 404) return null
+        if (!r.ok) throw new Error(String(r.status))
+        return r.json()
+      })
+      .then((found: (Course & { chapters?: Chapter[] }) | null) => {
         if (found && found.id) {
           // Build tree from flat list
           const chapters = found.chapters || []
@@ -156,55 +163,38 @@ export default function CourseDetailPage() {
         }
         setLoading(false)
       })
-      .catch(() => setLoading(false))
-  }, [params.slug])
+      .catch(() => { setLoadError(true); setLoading(false) })
+  }, [params.slug, reloadKey])
 
-  // Feature #17: lazily fetch the blogs catalog when a chapter with linkedBlogSlug is viewed
-  const ensureBlogsLoaded = useCallback(async () => {
-    if (blogsCacheLoaded) return
+  const ensureLinkedLoaded = useCallback(async (kind: 'blogs' | 'snippets', slug: string) => {
+    const cache = kind === 'blogs' ? blogsCache : snippetsCache
+    if (slug in cache) return
+    let value: LinkedBlog | LinkedSnippet | null = null
     try {
-      const res = await fetch('/api/blogs?published=true')
+      const res = await fetch(`/api/${kind}?slug=${encodeURIComponent(slug)}`)
       if (res.ok) {
         const data = await res.json()
-        setBlogsCache(Array.isArray(data) ? data : [])
+        if (data && typeof data === 'object' && data.slug === slug) value = data
       }
-    } catch {
-      /* non-fatal */
-    } finally {
-      setBlogsCacheLoaded(true)
-    }
-  }, [blogsCacheLoaded])
+    } catch { /* non-fatal: renders the not-found note */ }
+    if (kind === 'blogs') setBlogsCache((prev) => ({ ...prev, [slug]: value as LinkedBlog | null }))
+    else setSnippetsCache((prev) => ({ ...prev, [slug]: value as LinkedSnippet | null }))
+  }, [blogsCache, snippetsCache])
 
-  // Feature #17: lazily fetch the snippets catalog when a chapter with linkedSnippetSlug is viewed
-  const ensureSnippetsLoaded = useCallback(async () => {
-    if (snippetsCacheLoaded) return
-    try {
-      const res = await fetch('/api/snippets?published=true')
-      if (res.ok) {
-        const data = await res.json()
-        setSnippetsCache(Array.isArray(data) ? data : [])
-      }
-    } catch {
-      /* non-fatal */
-    } finally {
-      setSnippetsCacheLoaded(true)
-    }
-  }, [snippetsCacheLoaded])
-
-  // Trigger lazy fetches based on the active chapter's link state
   useEffect(() => {
     if (!activeChapter) return
-    if (activeChapter.linkedBlogSlug) void ensureBlogsLoaded()
-    if (activeChapter.linkedSnippetSlug) void ensureSnippetsLoaded()
-  }, [activeChapter, ensureBlogsLoaded, ensureSnippetsLoaded])
+    if (activeChapter.linkedBlogSlug) void ensureLinkedLoaded('blogs', activeChapter.linkedBlogSlug)
+    if (activeChapter.linkedSnippetSlug) void ensureLinkedLoaded('snippets', activeChapter.linkedSnippetSlug)
+  }, [activeChapter, ensureLinkedLoaded])
 
-  // Resolve the linked blog/snippet (if any) for the active chapter
   const linkedBlog = activeChapter?.linkedBlogSlug
-    ? blogsCache.find(b => b.slug === activeChapter.linkedBlogSlug) || null
+    ? blogsCache[activeChapter.linkedBlogSlug] ?? null
     : null
+  const linkedBlogLoaded = !activeChapter?.linkedBlogSlug || activeChapter.linkedBlogSlug in blogsCache
   const linkedSnippet = activeChapter?.linkedSnippetSlug
-    ? snippetsCache.find(s => s.slug === activeChapter.linkedSnippetSlug) || null
+    ? snippetsCache[activeChapter.linkedSnippetSlug] ?? null
     : null
+  const linkedSnippetLoaded = !activeChapter?.linkedSnippetSlug || activeChapter.linkedSnippetSlug in snippetsCache
 
   // The effective title for the active chapter (title override wins, then linked title, then chapter title)
   const resolvedChapterTitle = activeChapter
@@ -233,7 +223,14 @@ export default function CourseDetailPage() {
       <div className="min-h-screen flex flex-col">
         <Navbar />
         <main id="main-content" className="flex-1 py-20 px-4 text-center">
+          {loadError ? (
+            <div role="alert">
+              <p className="text-muted-foreground">Couldn&apos;t load this course. Check your connection and try again.</p>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            </div>
+          ) : (
           <p className="text-muted-foreground mb-4">Course not found</p>
+          )}
           <Button asChild variant="outline"><Link href="/courses" className="gap-2"><ArrowLeft className="h-4 w-4" />Back to Courses</Link></Button>
         </main>
         <Footer />
@@ -250,7 +247,7 @@ export default function CourseDetailPage() {
 
     // Linked blog → render blog content (markdown)
     if (activeChapter.linkedBlogSlug) {
-      if (!blogsCacheLoaded) {
+      if (!linkedBlogLoaded) {
         return <p className="text-muted-foreground text-sm">Loading linked blog…</p>
       }
       if (!linkedBlog) {
@@ -279,7 +276,7 @@ export default function CourseDetailPage() {
 
     // Linked snippet → render snippet content as code
     if (activeChapter.linkedSnippetSlug) {
-      if (!snippetsCacheLoaded) {
+      if (!linkedSnippetLoaded) {
         return <p className="text-muted-foreground text-sm">Loading linked snippet…</p>
       }
       if (!linkedSnippet) {
@@ -425,7 +422,7 @@ export default function CourseDetailPage() {
                           Linked from Snippet
                         </Badge>
                       )}
-                      {chapterTypeLabels[activeChapter.chapterType] && (
+                      {Object.hasOwn(chapterTypeLabels, activeChapter.chapterType) && (
                         <Badge variant="outline" className={chapterTypeColors[activeChapter.chapterType] || ''}>
                           {chapterTypeLabels[activeChapter.chapterType]}
                         </Badge>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
+import { parseListLimit } from '@/lib/list-params'
 
 const VALID_STATUSES = ['idea', 'drafting', 'review', 'published']
 const VALID_PRIORITIES = ['low', 'medium', 'high']
@@ -15,8 +16,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const status = searchParams.get('status')
     const priority = searchParams.get('priority')
-    const search = searchParams.get('search')
-    const tag = searchParams.get('tag')
+    // Bounded search terms: an unbounded contains-scan per field.
+    const search = searchParams.get('search')?.slice(0, 200)
+    const tag = searchParams.get('tag')?.slice(0, 200)
 
     const where: Record<string, unknown> = {}
 
@@ -45,6 +47,7 @@ export async function GET(request: NextRequest) {
     const ideas = await db.blogIdea.findMany({
       where: Object.keys(where).length > 0 ? where : undefined,
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      take: parseListLimit(searchParams.get('limit')) ?? 1000,
     })
 
     return NextResponse.json(ideas)
@@ -63,7 +66,10 @@ export async function POST(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     if (!body.title || typeof body.title !== 'string' || !body.title.trim()) {
       return NextResponse.json(
@@ -77,20 +83,24 @@ export async function POST(request: NextRequest) {
       ? body.priority
       : 'medium'
 
+    // Non-string fields reached Prisma (500); tags array joined
+    // objects as "[object Object]".
+    const text = (v: unknown, max: number) =>
+      typeof v === 'string' ? v.slice(0, max) : ''
     const idea = await db.blogIdea.create({
       data: {
-        title: body.title.trim(),
-        description: body.description ?? '',
+        title: body.title.trim().slice(0, 300),
+        description: text(body.description, 10000),
         tags:
           typeof body.tags === 'string'
-            ? body.tags
+            ? body.tags.slice(0, 1000)
             : Array.isArray(body.tags)
-            ? body.tags.join(',')
+            ? body.tags.filter((t: unknown) => typeof t === 'string').join(',').slice(0, 1000)
             : '',
         status,
         priority,
-        source: body.source ?? '',
-        notes: body.notes ?? '',
+        source: text(body.source, 2000),
+        notes: text(body.notes, 10000),
       },
     })
 
@@ -99,7 +109,7 @@ export async function POST(request: NextRequest) {
       entityType: 'BlogIdea',
       entityId: idea.id,
       details: `Created blog idea "${idea.title}" (status=${idea.status}, priority=${idea.priority})`,
-      actor: body.actor ?? 'admin',
+      actor: text(body.actor, 200) || 'admin',
     })
 
     return NextResponse.json(idea, { status: 201 })

@@ -6,7 +6,6 @@ import {
   useEffect,
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
-  type TouchEvent as ReactTouchEvent,
 } from 'react'
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion'
 import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react'
@@ -31,22 +30,33 @@ export function ImageLightbox({
   isOpen,
   onClose,
 }: ImageLightboxProps) {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex)
+  const [currentIndex, setCurrentIndex] = useState(() =>
+    images.length > 0 ? Math.min(Math.max(initialIndex, 0), images.length - 1) : 0,
+  )
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
   const [direction, setDirection] = useState(0) // -1 left, 1 right, 0 initial
   const containerRef = useRef<HTMLDivElement>(null)
-  const touchStartX = useRef<number | null>(null)
-  const touchStartY = useRef<number | null>(null)
 
-  // Lock body scroll when open
+  // Lock body scroll when open; move focus in and restore it on close
+  // (keyboard users were left tabbing through the page behind the overlay).
   useEffect(() => {
-    if (isOpen) {
-      const original = document.body.style.overflow
-      document.body.style.overflow = 'hidden'
-      return () => {
-        document.body.style.overflow = original
-      }
+    if (!isOpen) return
+    const original = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    restoreFocusRef.current = document.activeElement as HTMLElement | null
+    closeRef.current?.focus()
+    return () => {
+      document.body.style.overflow = original
+      restoreFocusRef.current?.focus?.()
     }
   }, [isOpen])
+
+  // Images can shrink under an open lightbox (content reload): never point
+  // past the end (src=undefined, counter "3 / 2").
+  useEffect(() => {
+    if (currentIndex >= images.length && images.length > 0) setCurrentIndex(images.length - 1)
+  }, [images.length, currentIndex])
 
   const goTo = useCallback(
     (index: number, dir: number) => {
@@ -85,36 +95,26 @@ export function ImageLightbox({
           e.preventDefault()
           onClose()
           break
+        case 'Tab': {
+          const focusables = containerRef.current?.querySelectorAll<HTMLElement>('button:not([disabled])')
+          if (!focusables || focusables.length === 0) break
+          const first = focusables[0]
+          const last = focusables[focusables.length - 1]
+          if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault(); last.focus()
+          } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault(); first.focus()
+          }
+          break
+        }
       }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
   }, [isOpen, goNext, goPrev, onClose])
 
-  // Touch / swipe handlers
-  const handleTouchStart = useCallback(
-    (e: ReactTouchEvent) => {
-      touchStartX.current = e.touches[0].clientX
-      touchStartY.current = e.touches[0].clientY
-    },
-    [],
-  )
-
-  const handleTouchEnd = useCallback(
-    (e: ReactTouchEvent) => {
-      if (touchStartX.current === null || touchStartY.current === null) return
-      const deltaX = e.changedTouches[0].clientX - touchStartX.current
-      const deltaY = e.changedTouches[0].clientY - touchStartY.current
-      // Only handle horizontal swipes (more horizontal than vertical)
-      if (Math.abs(deltaX) > Math.abs(deltaY) && Math.abs(deltaX) > 50) {
-        if (deltaX < 0) goNext()
-        else goPrev()
-      }
-      touchStartX.current = null
-      touchStartY.current = null
-    },
-    [goNext, goPrev],
-  )
+  // Swipe is framer-motion drag only: the old touch handlers fired on the
+  // same gesture as onDragEnd, so one swipe advanced two images.
 
   // Handle swipe via framer-motion drag
 const handleDragEnd = useCallback(
@@ -162,20 +162,22 @@ const handleDragEnd = useCallback(
       {isOpen && (
         <motion.div
           ref={containerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={alt ? `${alt} image viewer` : 'Image viewer'}
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={handleBackdropClick}
-          onTouchStart={handleTouchStart}
-          onTouchEnd={handleTouchEnd}
         >
           {/* Close button */}
           <Button
+            ref={closeRef}
             variant="ghost"
             size="icon"
-            className="absolute right-3 top-3 z-10 h-10 w-10 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
+            className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 h-11 w-11 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
             onClick={onClose}
             aria-label="Close lightbox"
           >
@@ -187,7 +189,7 @@ const handleDragEnd = useCallback(
             <Button
               variant="ghost"
               size="icon"
-              className="absolute left-3 top-1/2 z-10 h-10 w-10 -translate-y-1/2 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
+              className="absolute left-3 top-1/2 z-10 h-11 w-11 -translate-y-1/2 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
               onClick={goPrev}
               aria-label="Previous image"
             >
@@ -200,7 +202,7 @@ const handleDragEnd = useCallback(
             <Button
               variant="ghost"
               size="icon"
-              className="absolute right-3 top-1/2 z-10 h-10 w-10 -translate-y-1/2 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
+              className="absolute right-3 top-1/2 z-10 h-11 w-11 -translate-y-1/2 rounded-full text-white/80 hover:bg-white/10 hover:text-white focus-visible:ring-white/30"
               onClick={goNext}
               aria-label="Next image"
             >
@@ -224,7 +226,7 @@ const handleDragEnd = useCallback(
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.15}
               onDragEnd={handleDragEnd}
-              className="max-h-[85vh] max-w-[90vw] select-none rounded-lg object-contain"
+              className="max-h-[85dvh] max-w-[90vw] select-none rounded-lg object-contain"
               draggable={false}
             />
           </AnimatePresence>
@@ -232,7 +234,7 @@ const handleDragEnd = useCallback(
           {/* Counter */}
           {images.length > 1 && (
             <motion.div
-              className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-sm font-medium text-white/90 tabular-nums backdrop-blur-sm"
+              className="absolute bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-4 py-1.5 text-sm font-medium text-white/90 tabular-nums backdrop-blur-sm"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.15 }}

@@ -96,10 +96,19 @@ export async function requirePermission(
   request: NextRequest,
   section: AdminSection
 ): Promise<NextResponse | null> {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
+  // One DB-rechecked session fetch, not two: requireAdmin + a second
+  // getAdminSession doubled the AdminUser query on every gated call.
   const session = await getAdminSession(request)
-  if (!hasPermission(session?.role, section, parsePermissionGrants(session?.permissions))) {
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized. Admin sign-in required.' }, { status: 401 })
+  }
+  if (session.mustChangePassword) {
+    return NextResponse.json(
+      { error: 'Password change required before performing this action.' },
+      { status: 403 }
+    )
+  }
+  if (!hasPermission(session.role, section, parsePermissionGrants(session.permissions))) {
     return NextResponse.json(
       { error: `Forbidden. Your role cannot access ${section}.` },
       { status: 403 }
@@ -110,10 +119,17 @@ export async function requirePermission(
 
 /** Same as requireAdmin, but also requires the exact role (used with 'admin' for admin-only routes). */
 export async function requireRole(request: NextRequest, role: string): Promise<NextResponse | null> {
-  const denied = await requireAdmin(request)
-  if (denied) return denied
   const session = await getAdminSession(request)
-  if (session?.role !== role) {
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized. Admin sign-in required.' }, { status: 401 })
+  }
+  if (session.mustChangePassword) {
+    return NextResponse.json(
+      { error: 'Password change required before performing this action.' },
+      { status: 403 }
+    )
+  }
+  if (session.role !== role) {
     return NextResponse.json({ error: `Forbidden. Requires ${role} role.` }, { status: 403 })
   }
   return null
@@ -143,9 +159,20 @@ export async function requireAnyPermission(
   request: NextRequest,
   sections: readonly AdminSection[]
 ): Promise<NextResponse | null> {
-  for (const section of sections) {
-    if (!(await requirePermission(request, section))) return null
+  // Single session fetch for the whole any-of check (was one DB
+  // recheck per section tried).
+  const session = await getAdminSession(request)
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized. Admin sign-in required.' }, { status: 401 })
   }
+  if (session.mustChangePassword) {
+    return NextResponse.json(
+      { error: 'Password change required before performing this action.' },
+      { status: 403 }
+    )
+  }
+  const grants = parsePermissionGrants(session.permissions)
+  if (sections.some((section) => hasPermission(session.role, section, grants))) return null
   return NextResponse.json(
     { error: `Forbidden. Your role cannot access ${sections.join(' or ')}.` },
     { status: 403 }

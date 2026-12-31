@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useCallback, useState } from 'react'
 import { motion, AnimatePresence, type Transition } from 'framer-motion'
 import { useTheme } from 'next-themes'
 import {
@@ -217,7 +217,15 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
 
   const filteredNavItems = navItems.filter(item => hasPermission(role, item.id, permissions as AdminSection[] | undefined))
 
+  const canAccess = useCallback(
+    (section: string) =>
+      hasPermission(role, section as AdminSection, permissions as AdminSection[] | undefined),
+    [role, permissions],
+  )
   const handleNavigate = (section: string) => {
+    // Single choke point: dashboard cards/quick actions must not open
+    // sections the role lacks (nav already filters; APIs also block).
+    if (!canAccess(section)) return
     setActiveSection(section as Section)
     setMobileOpen(false)
   }
@@ -225,8 +233,8 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard':
-        // return <AdminDashboard onNavigate={handleNavigate} /> Error as AdminDashboard expects a function that takes a string, but handleNavigate expects a Section type. We can cast the section to Section type to fix this.
-        return <AdminDashboard onNavigate={(section: string) => handleNavigate(section as Section)} />
+        // return <AdminDashboard onNavigate={handleNavigate} canAccess={canAccess} /> Error as AdminDashboard expects a function that takes a string, but handleNavigate expects a Section type. We can cast the section to Section type to fix this.
+        return <AdminDashboard onNavigate={handleNavigate} canAccess={canAccess} />
       case 'blogs':
         return <BlogManager />
       case 'blog-ideas':
@@ -254,7 +262,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
       case 'settings':
         return <ProfileSettings />
       default:
-        return <AdminDashboard onNavigate={handleNavigate} />
+        return <AdminDashboard onNavigate={handleNavigate} canAccess={canAccess} />
     }
   }
 

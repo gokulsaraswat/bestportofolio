@@ -78,20 +78,23 @@ export function BackupManager() {
   const fetchStats = useCallback(async () => {
     try {
       const [blogsRes, projectsRes, coursesRes, snippetsRes, msgsRes, todosRes] = await Promise.allSettled([
-        fetch("/api/blogs?limit=1"),
-        fetch("/api/projects?limit=1"),
-        fetch("/api/courses?limit=1"),
-        fetch("/api/snippets?limit=1"),
-        fetch("/api/messages?limit=1"),
-        fetch("/api/todos?limit=1"),
+        // count=true: ?limit=1 was honoured only by snippets (stats showed
+        // 1) and ignored elsewhere (full bodies/inbox downloaded to count).
+        // Todos include archived: the export includes them, so stats must.
+        fetch("/api/blogs?count=true"),
+        fetch("/api/projects?count=true"),
+        fetch("/api/courses?count=true"),
+        fetch("/api/snippets?count=true"),
+        fetch("/api/messages?count=true"),
+        fetch("/api/todos?count=true&includeArchived=true"),
       ]);
 
       const getCount = async (res: PromiseSettledResult<Response>): Promise<number> => {
-        if (res.status !== "fulfilled") return 0;
+        if (res.status !== "fulfilled" || !res.value.ok) return 0;
         try {
-          const text = await res.value.clone().text();
-          const data = JSON.parse(text);
-          return data?.total || data?.count || (Array.isArray(data) ? data.length : 0);
+          const data = await res.value.json();
+          const count = data?.count;
+          return typeof count === "number" && Number.isFinite(count) && count >= 0 ? count : 0;
         } catch { return 0; }
       };
 

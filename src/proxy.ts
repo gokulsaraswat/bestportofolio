@@ -30,11 +30,14 @@ const LIMITS = {
 } as const
 
 function clientIp(request: NextRequest): string {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    request.headers.get('x-real-ip') ||
-    'unknown'
-  )
+  // x-real-ip is set by the platform (Vercel) and cannot be prepended by
+  // the client; the first x-forwarded-for entry can, which would let an
+  // attacker rotate fake IPs past every rate limit below. Fall back to
+  // the LAST forwarded entry (appended by the nearest trusted proxy).
+  const real = request.headers.get('x-real-ip')?.trim()
+  if (real) return real
+  const forwarded = request.headers.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean)
+  return forwarded?.[forwarded.length - 1] || 'unknown'
 }
 
 function isRateLimited(key: keyof typeof LIMITS, ip: string): boolean {
@@ -43,16 +46,25 @@ function isRateLimited(key: keyof typeof LIMITS, ip: string): boolean {
   const id = `${key}:${ip}`
   const entry = buckets.get(id)
 
-  if (!entry || now > entry.resetAt) {
-    buckets.set(id, { count: 1, resetAt: now + windowMs })
-    return false
-  }
-
-  // Opportunistic cleanup so the map cannot grow without bound.
+  // Opportunistic cleanup BEFORE inserting: with unique (or spoofed) IPs
+  // every request takes the new-entry path, so cleaning up only for
+  // existing entries let the map grow without bound.
   if (buckets.size > 5000) {
     for (const [k, v] of buckets) {
       if (now > v.resetAt) buckets.delete(k)
     }
+    // Hard cap: unexpired unique-IP entries otherwise grow the map for a
+    // full window. Evict oldest-inserted (Map order) beyond the cap.
+    while (buckets.size > 10000) {
+      const oldest = buckets.keys().next().value
+      if (oldest === undefined || oldest === id) break
+      buckets.delete(oldest)
+    }
+  }
+
+  if (!entry || now > entry.resetAt) {
+    buckets.set(id, { count: 1, resetAt: now + windowMs })
+    return false
   }
 
   entry.count++
@@ -77,7 +89,9 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'DELETE', 'PATCH'])
 /** Maps a public path to its rate-limit bucket, if it has one. */
 function rateLimitKey(pathname: string, method: string): keyof typeof LIMITS | null {
   if (method !== 'POST') return null
-  if (pathname === '/api/auth') return 'auth'
+  // /api/auth/password verifies the current password, so it shares the
+  // login bucket — it was previously unlimited for a stolen session.
+  if (pathname === '/api/auth' || pathname === '/api/auth/password') return 'auth'
   if (pathname === '/api/chat') return 'chat'
   if (pathname === '/api/contact') return 'contact'
   if (pathname === '/api/comments') return 'comments'
@@ -86,7 +100,15 @@ function rateLimitKey(pathname: string, method: string): keyof typeof LIMITS | n
 }
 
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl
+  // Normalise spellings (/api/chat/, /api/%63hat) so they cannot dodge
+  // the rate-limit buckets or the public-write list below.
+  let pathname = request.nextUrl.pathname
+  try { pathname = decodeURIComponent(pathname) } catch { /* keep raw */ }
+  // Collapse duplicate separators too: /api//chat and /api/chat// (and
+  // backslash spellings) must land in the same rate-limit bucket and
+  // public-write list as /api/chat, however the router spells them.
+  pathname = pathname.replace(/\\/g, '/').replace(/\/{2,}/g, '/')
+  if (pathname.length > 1 && pathname.endsWith('/')) pathname = pathname.replace(/\/+$/, '')
 
   const limitKey = rateLimitKey(pathname, request.method)
   if (limitKey && isRateLimited(limitKey, clientIp(request))) {
@@ -98,7 +120,7 @@ export async function proxy(request: NextRequest) {
             ? 'Too many login attempts. Please try again later.'
             : 'Too many requests. Please slow down and try again shortly.',
       },
-      { status: 429 }
+      { status: 429, headers: { 'Retry-After': '60' } }
     )
   }
 

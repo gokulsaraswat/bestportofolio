@@ -6,7 +6,7 @@
  * - NEVER cache /api/, /admin, or non-GET: admin/auth/chat/music data must
  *   always be live, and a stale admin shell must never be served offline.
  * Bump VERSION to invalidate every cache on deploy. */
-const VERSION = 'v1-2026-12-31'
+const VERSION = 'v2-2026-12-31'
 const STATIC_CACHE = `static-${VERSION}`
 const PAGE_CACHE = `pages-${VERSION}`
 const IMAGE_CACHE = `images-${VERSION}`
@@ -22,10 +22,12 @@ const PRECACHE = [
 ]
 
 self.addEventListener('install', (event) => {
+  // Tolerant precache: one failed asset (addAll is all-or-nothing)
+  // must not block the whole worker from installing.
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
+      .then((cache) => Promise.allSettled(PRECACHE.map((url) => cache.add(url))))
       .then(() => self.skipWaiting()),
   )
 })
@@ -35,7 +37,15 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => !keep.has(k)).map((k) => caches.delete(k))))
+      // Only our own caches: deleting every origin cache would wipe
+      // other apps sharing this origin.
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => /^(static|pages|images)-/.test(k) && !keep.has(k))
+            .map((k) => caches.delete(k)),
+        ),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -43,6 +53,23 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting()
 })
+
+// Only full, successful, non-redirected responses may be stored:
+// cache.put rejects 206 partials (unhandled rejection) and a redirect
+// landing on /admin or /api must never become the offline shell.
+function cacheable(response) {
+  if (!response || response.status !== 200) return false
+  try {
+    const final = new URL(response.url)
+    return (
+      final.origin === self.location.origin &&
+      !final.pathname.startsWith('/api/') &&
+      !final.pathname.startsWith('/admin')
+    )
+  } catch {
+    return false
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
@@ -55,9 +82,9 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          if (cacheable(response)) {
             const copy = response.clone()
-            caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy))
+            caches.open(PAGE_CACHE).then((cache) => cache.put(request, copy)).catch(() => {})
           }
           return response
         })
@@ -75,13 +102,22 @@ self.addEventListener('fetch', (event) => {
         (cached) =>
           cached ||
           fetch(request).then((response) => {
-            if (response.ok) {
+            if (cacheable(response)) {
               const copy = response.clone()
-              caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy))
+              caches.open(STATIC_CACHE).then((cache) => cache.put(request, copy)).catch(() => {})
             }
             return response
           }),
       ),
+    )
+    return
+  }
+
+  // Precached shell assets live in STATIC_CACHE; without this the
+  // manifest/logo precache was never read back.
+  if (PRECACHE.includes(url.pathname) && url.pathname !== '/') {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request)),
     )
     return
   }
@@ -91,8 +127,13 @@ self.addEventListener('fetch', (event) => {
       caches.open(IMAGE_CACHE).then(async (cache) => {
         const cached = await cache.match(request)
         const network = fetch(request)
-          .then((response) => {
-            if (response.ok) cache.put(request, response.clone())
+          .then(async (response) => {
+            if (cacheable(response)) {
+              await cache.put(request, response.clone()).catch(() => {})
+              // Bound the image cache (was unbounded growth).
+              const keys = await cache.keys()
+              await Promise.all(keys.slice(0, Math.max(0, keys.length - 60)).map((k) => cache.delete(k)))
+            }
             return response
           })
           .catch(() => cached)

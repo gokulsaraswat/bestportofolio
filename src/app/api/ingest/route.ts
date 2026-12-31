@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const { text, type, sourceId, sourceTitle, metadata } = await request.json()
+    const { text, type, sourceId, sourceTitle, metadata } = (await request.json().catch(() => null)) ?? {}
 
     if (!text || typeof text !== 'string' || !type || typeof type !== 'string') {
       return NextResponse.json({ error: 'text and type are required' }, { status: 400 })
@@ -87,8 +87,21 @@ export async function POST(request: NextRequest) {
     if (text.length > MAX_TEXT_CHARS) {
       return NextResponse.json({ error: 'text too large' }, { status: 413 })
     }
+    // Unbounded ids/titles/metadata were stored verbatim and later
+    // rode into chat prompts and citation headers.
+    if (
+      (sourceId !== undefined && (typeof sourceId !== 'string' || sourceId.length > 200)) ||
+      (sourceTitle !== undefined && (typeof sourceTitle !== 'string' || sourceTitle.length > 200)) ||
+      (metadata !== undefined &&
+        (typeof metadata !== 'object' || metadata === null || Array.isArray(metadata) ||
+          JSON.stringify(metadata).length > 4000))
+    ) {
+      return NextResponse.json({ error: 'sourceId/sourceTitle/metadata invalid or too large' }, { status: 400 })
+    }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    // Trailing slash made every PostgREST URL `//rest/v1/...` (chat
+    // route already normalised this; ingest did not).
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '')
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     const geminiKey = process.env.GEMINI_API_KEY
     if (!supabaseUrl || !supabaseKey || !geminiKey) {
@@ -120,7 +133,8 @@ export async function POST(request: NextRequest) {
         config: { outputDimensionality: 768 },
       })
       const embedding = result.embeddings?.[0]?.values
-      if (!embedding) {
+      if (!Array.isArray(embedding) || embedding.length === 0 || embedding.length > 4096 ||
+          !embedding.every((v) => typeof v === 'number' && Number.isFinite(v))) {
         return NextResponse.json({ error: 'Failed to generate embedding' }, { status: 500 })
       }
       rows.push({
@@ -135,8 +149,13 @@ export async function POST(request: NextRequest) {
     }
 
     // Replace semantics: drop previous chunks of this source first.
+    // A failed delete used to be ignored, silently duplicating chunks
+    // on every re-ingest; abort instead of inserting on top.
     if (typeof sourceId === 'string' && sourceId) {
-      await deleteSource(supabaseUrl, supabaseKey, type, sourceId)
+      const deleted = await deleteSource(supabaseUrl, supabaseKey, type, sourceId).catch(() => false)
+      if (!deleted) {
+        return NextResponse.json({ error: 'Failed to clear previous chunks; nothing inserted' }, { status: 502 })
+      }
     }
 
     const insertRes = await fetch(`${supabaseUrl}/rest/v1/documents`, {
@@ -167,7 +186,7 @@ export async function DELETE(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const { sourceId, type } = await request.json()
+    const { sourceId, type } = (await request.json().catch(() => null)) ?? {}
     if (!sourceId || typeof sourceId !== 'string') {
       return NextResponse.json({ error: 'sourceId is required' }, { status: 400 })
     }
@@ -175,7 +194,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid type' }, { status: 400 })
     }
 
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/+$/, '')
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY
     if (!supabaseUrl || !supabaseKey) {
       return NextResponse.json({ error: 'RAG not configured' }, { status: 503 })

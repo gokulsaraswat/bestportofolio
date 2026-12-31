@@ -16,9 +16,18 @@ function ViewCounterInner({ id, label = 'views' }: { id: string; label?: string 
   useEffect(() => {
     try {
       const key = `views:${id}`
-      const seenKey = `viewed:${id}:${new Date().toDateString()}`
+      const today = new Date().toDateString()
+      const seenKey = `viewed:${id}:${today}`
+      // One seen-key per entity per day accumulated forever; drop every
+      // stale one (any entity) so localStorage does not grow unbounded.
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i)
+        if (k?.startsWith('viewed:') && !k.endsWith(`:${today}`)) localStorage.removeItem(k)
+      }
       const raw = localStorage.getItem(key)
-      const current = raw ? parseInt(raw, 10) || 0 : 0
+      const parsed = raw ? parseInt(raw, 10) : 0
+      // A hand-edited/corrupt value must not render as -5 or 1e21 views.
+      const current = Number.isFinite(parsed) ? Math.min(Math.max(parsed, 0), 1_000_000_000) : 0
 
       // Increment once per day per entity
       if (!localStorage.getItem(seenKey)) {

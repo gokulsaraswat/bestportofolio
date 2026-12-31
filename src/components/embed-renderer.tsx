@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useAppSettings } from "@/hooks/use-app-settings";
+import { httpHostname, safeEmbedUrl, safeHref } from "@/lib/safe-url";
 
 // ─── URL Pattern Matchers ──────────────────────────────────────
 
@@ -24,7 +25,11 @@ interface EmbedInfo {
 function parseYouTube(url: string): EmbedInfo | null {
   // 1) Playlist-only URL: youtube.com/playlist?list=PLxxxx
   const playlistOnly = url.match(/[?&]list=([a-zA-Z0-9_-]+)/);
-  if (url.includes("playlist") && playlistOnly) {
+  // Only a real /playlist path is playlist-only: a watch URL whose
+  // query merely contains the word (or carries list=) is a video.
+  let pathname = "";
+  try { pathname = new URL(url).pathname; } catch { /* host already checked */ }
+  if (pathname === "/playlist" && playlistOnly) {
     const listId = playlistOnly[1];
     return {
       type: "youtube",
@@ -41,9 +46,10 @@ function parseYouTube(url: string): EmbedInfo | null {
 
   // 2) Single-video patterns (incl. shorts, live, embed, watch?v=, youtu.be)
   const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
-    /youtube\.com\/live\/([a-zA-Z0-9_-]{11})/,
+    // watch?v= need not be the first param (watch?t=30&v=… is common).
+    /(?:youtube\.com\/watch\?(?:[^#]*&)?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])/,
+    /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])/,
+    /youtube\.com\/live\/([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])/,
   ];
   let videoId: string | null = null;
   for (const p of patterns) {
@@ -93,8 +99,9 @@ function parseYouTube(url: string): EmbedInfo | null {
 
 function parseSpotify(url: string): EmbedInfo | null {
   const patterns = [
-    /spotify\.com\/(track|album|playlist|episode|show|podcast)\/([a-zA-Z0-9]+)/,
-    /open\.spotify\.com\/(track|album|playlist|episode|show|podcast)\/([a-zA-Z0-9]+)/,
+    // Locale-prefixed shares: open.spotify.com/intl-en/track/…
+    /spotify\.com\/(?:intl-[a-z]{2}(?:-[a-z]{2})?\/)?(track|album|playlist|episode|show|podcast)\/([a-zA-Z0-9]+)(?![a-zA-Z0-9])/,
+    /open\.spotify\.com\/(track|album|playlist|episode|show|podcast)\/([a-zA-Z0-9]+)(?![a-zA-Z0-9])/,
   ];
   for (const p of patterns) {
     const m = url.match(p);
@@ -102,7 +109,8 @@ function parseSpotify(url: string): EmbedInfo | null {
       return {
         type: "spotify",
         url,
-        embedUrl: `https://open.spotify.com/embed/${m[1]}/${m[2]}?theme=0`,
+        // Spotify has no /embed/podcast/ — podcast pages are shows.
+        embedUrl: `https://open.spotify.com/embed/${m[1] === "podcast" ? "show" : m[1]}/${m[2]}?theme=0`,
         title: `Spotify ${m[1].charAt(0).toUpperCase() + m[1].slice(1)}`,
         aspectRatio: undefined,
       };
@@ -153,12 +161,24 @@ function parseDataUrl(url: string): EmbedInfo | null {
   };
 }
 
+const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtu.be"]);
+const SPOTIFY_HOSTS = new Set(["open.spotify.com", "spotify.com", "www.spotify.com"]);
+const TWITTER_HOSTS = new Set(["twitter.com", "www.twitter.com", "mobile.twitter.com", "x.com", "www.x.com"]);
+
 export function parseEmbedUrl(url: string): EmbedInfo | null {
   if (!url || typeof url !== "string") return null;
   const trimmed = url.trim();
   if (!trimmed) return null;
-
-  return parseYouTube(trimmed) || parseSpotify(trimmed) || parseTwitter(trimmed) || null;
+  // Host must really be the provider's: the pattern matchers below match
+  // substrings anywhere, so `https://evil.example/youtube.com/watch?v=…`
+  // (or a javascript: URL containing one) used to produce an embed whose
+  // "open" link pointed at the attacker's URL/scheme.
+  const host = httpHostname(trimmed);
+  if (!host) return null;
+  if (YOUTUBE_HOSTS.has(host)) return parseYouTube(trimmed);
+  if (SPOTIFY_HOSTS.has(host)) return parseSpotify(trimmed);
+  if (TWITTER_HOSTS.has(host)) return parseTwitter(trimmed);
+  return null;
 }
 
 export function parseCustomEmbed(url: string, title?: string): EmbedInfo | null {
@@ -177,11 +197,15 @@ export function parseCustomEmbed(url: string, title?: string): EmbedInfo | null 
   const known = parseEmbedUrl(trimmed);
   if (known) return known;
 
-  // Generic iframe embed
+  // Generic iframe embed: https only. Any other scheme (javascript:,
+  // data:text/html, http:) would execute/load in this origin's context
+  // or downgrade the page — render nothing instead of a live frame.
+  const embedUrl = safeEmbedUrl(trimmed);
+  if (!embedUrl) return null;
   return {
     type: "custom",
-    url: trimmed,
-    embedUrl: trimmed,
+    url: embedUrl,
+    embedUrl,
     title: title || "Embedded Content",
     aspectRatio: "16/9",
   };
@@ -261,15 +285,15 @@ function YouTubeEmbed({ info }: { info: EmbedInfo }) {
   const isPlaylist = !!info.isPlaylist || (!info.videoId && !!info.playlistId);
 
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-black shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white text-xs font-medium">
+    <div className="overflow-hidden border-y border-border/60 bg-black">
+      <div className="flex items-center gap-2 bg-background px-1 text-xs font-medium text-muted-foreground">
         <YouTubeIcon />
         <span>{isPlaylist ? "YouTube Playlist" : "YouTube"}</span>
         <a
           href={info.url}
           target="_blank"
           rel="noreferrer"
-          className="ml-auto opacity-70 hover:opacity-100 text-[10px] underline-offset-2 hover:underline truncate max-w-[200px]"
+          className="ml-auto inline-flex min-h-11 max-w-[200px] items-center truncate px-2 text-xs underline-offset-2 hover:underline"
           aria-label="Open original on YouTube"
         >
           open ↗
@@ -286,6 +310,7 @@ function YouTubeEmbed({ info }: { info: EmbedInfo }) {
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
             allowFullScreen
             loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
           />
         ) : (
           <button
@@ -338,8 +363,8 @@ function YouTubeEmbed({ info }: { info: EmbedInfo }) {
 
 function SpotifyEmbed({ info }: { info: EmbedInfo }) {
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-[#1DB954] text-white text-xs font-medium">
+    <div className="overflow-hidden border-y border-border/60">
+      <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         <SpotifyIcon />
         <span>{info.title || "Spotify"}</span>
       </div>
@@ -351,6 +376,7 @@ function SpotifyEmbed({ info }: { info: EmbedInfo }) {
           style={{ height: "352px" }}
           allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
     </div>
@@ -359,12 +385,12 @@ function SpotifyEmbed({ info }: { info: EmbedInfo }) {
 
 function TwitterEmbed({ info }: { info: EmbedInfo }) {
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-black text-white text-xs font-medium">
+    <div className="overflow-hidden border-y border-border/60">
+      <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         <TwitterIcon />
         <span>Post</span>
       </div>
-      <div className="bg-white dark:bg-gray-900">
+      <div className="bg-background">
         <iframe
           src={info.embedUrl}
           title={info.title || "Tweet"}
@@ -372,6 +398,7 @@ function TwitterEmbed({ info }: { info: EmbedInfo }) {
           style={{ height: "400px", maxWidth: "550px", margin: "0 auto", display: "block" }}
           scrolling="no"
           loading="lazy"
+          referrerPolicy="strict-origin-when-cross-origin"
         />
       </div>
     </div>
@@ -383,8 +410,8 @@ function CustomEmbed({ info }: { info: EmbedInfo }) {
   // iframe attempt but also provide an "Open in new tab" fallback link so
   // the user is never left with a blank box.
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-medium">
+    <div className="overflow-hidden border-y border-border/60">
+      <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
           <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
           <line x1="8" y1="21" x2="16" y2="21" />
@@ -395,7 +422,7 @@ function CustomEmbed({ info }: { info: EmbedInfo }) {
           href={info.url}
           target="_blank"
           rel="noreferrer"
-          className="ml-auto opacity-70 hover:opacity-100 text-[10px] underline-offset-2 hover:underline truncate max-w-[200px]"
+          className="ml-auto inline-flex min-h-11 max-w-[200px] items-center truncate px-2 text-xs underline-offset-2 hover:underline"
         >
           open ↗
         </a>
@@ -408,7 +435,7 @@ function CustomEmbed({ info }: { info: EmbedInfo }) {
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           loading="lazy"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+          sandbox="allow-scripts allow-popups allow-forms"
         />
       </div>
     </div>
@@ -434,8 +461,8 @@ function DataUrlEmbed({ info }: { info: EmbedInfo }) {
   const fileName = `${kind === "video" ? "uploaded-video" : "uploaded-image"}.${ext}`;
 
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-sm">
-      <div className="flex items-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-medium">
+    <div className="overflow-hidden border-y border-border/60">
+      <div className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground">
         {kind === "video" ? (
           <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
             <polygon points="23 7 16 12 23 17 23 7" />
@@ -452,18 +479,19 @@ function DataUrlEmbed({ info }: { info: EmbedInfo }) {
         <a
           href={info.url}
           download={fileName}
-          className="ml-auto opacity-70 hover:opacity-100 text-[10px] underline-offset-2 hover:underline"
+          className="ml-auto inline-flex min-h-11 items-center px-2 text-xs underline-offset-2 hover:underline"
         >
           download ↓
         </a>
       </div>
-      <div className="p-2 bg-gray-50 dark:bg-gray-950/30">
+      <div className="py-2">
         {kind === "image" ? (
           <img
             src={info.url}
             alt={info.title || "Uploaded image"}
             className="w-full h-auto rounded-lg object-contain max-h-[600px] mx-auto"
             loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
           />
         ) : (
           <video
@@ -473,7 +501,7 @@ function DataUrlEmbed({ info }: { info: EmbedInfo }) {
             className="w-full h-auto rounded-lg max-h-[600px] mx-auto"
           >
             Your browser does not support the video tag.{" "}
-            <a href={info.url} download={fileName} className="text-emerald-600 underline">
+            <a href={info.url} download={fileName} className="text-primary underline">
               Download the video instead.
             </a>
           </video>
@@ -490,11 +518,19 @@ export function EmbedRenderer({ url, title, className }: { url: string; title?: 
   const info = parseCustomEmbed(url, title);
   if (!info) return null;
   if (settings.enableAutoEmbeds === false) {
+    const href = safeHref(url);
+    // Uploaded assets are data: URLs — rendering one as text dumped the
+    // whole base64 payload into the article. Label it, don't print it.
+    const label = title || (info.type === "data" ? info.title : url);
     return (
       <p className={className || "my-4"}>
-        <a href={url} target="_blank" rel="noreferrer" className="text-sm font-medium text-primary hover:underline">
-          {title || url}
-        </a>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
+            {label}
+          </a>
+        ) : (
+          <span className="text-sm text-muted-foreground">{label}</span>
+        )}
       </p>
     );
   }
@@ -518,7 +554,9 @@ export function EmbedList({ urls, className }: { urls: string; className?: strin
   const urlList = urls
     .split("\n")
     .map((u) => u.trim())
-    .filter(Boolean);
+    .filter(Boolean)
+    // One stored field must not mount hundreds of iframes.
+    .slice(0, 20);
 
   if (urlList.length === 0) return null;
 
@@ -595,43 +633,44 @@ export function EmbedUrlInput({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-gray-900 dark:text-white">{label}</label>
+        <label className="text-sm font-medium text-foreground">{label}</label>
         {preview.length > 0 && (
-          <span className="text-[10px] text-gray-400">{preview.length} embed(s) detected</span>
+          <span className="text-xs text-muted-foreground">{preview.length} embed(s) detected</span>
         )}
       </div>
-      <p className="text-[11px] text-gray-500 dark:text-gray-400">{description}</p>
+      <p className="text-xs text-muted-foreground">{description}</p>
       <textarea
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onBlur={handleBlur}
         placeholder={"https://youtube.com/watch?v=...\nhttps://youtube.com/playlist?list=...\nhttps://open.spotify.com/track/...\nhttps://x.com/user/status/..."}
         rows={3}
-        className="w-full px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-mono placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors"
+        aria-label={label}
+        className="w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
       />
       {/* Preview detected embeds */}
       {preview.length > 0 && (
         <div className="space-y-2 mt-2">
           {preview.map((url, i) => {
-            const info = parseEmbedUrl(url);
+            const info = parseCustomEmbed(url);
             return (
-              <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 text-xs">
+              <div key={i} className="flex min-h-11 items-center gap-2 border-b border-border/60 px-1 py-2 text-xs">
                 {info ? (
                   <>
                     {info.type === "youtube" && <YouTubeIcon />}
                     {info.type === "spotify" && <SpotifyIcon />}
                     {info.type === "twitter" && <TwitterIcon />}
                     {info.type === "custom" && <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2" /></svg>}
-                    <span className="text-green-600 dark:text-green-400 font-medium capitalize">
-                      {info.type}{info.isPlaylist ? " · playlist" : info.videoId ? " · video" : ""}
+                    <span className="font-medium capitalize text-primary">
+                      {info.type === "custom" ? "iframe" : info.type}{info.isPlaylist ? " · playlist" : info.videoId ? " · video" : ""}
                     </span>
-                    <span className="text-gray-400 truncate flex-1">{url}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{url}</span>
                   </>
                 ) : (
                   <>
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
-                    <span className="text-gray-400 truncate flex-1">{url}</span>
-                    <span className="text-yellow-500">Unknown — will try iframe</span>
+                    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><line x1="15" y1="9" x2="9" y2="15" /><line x1="9" y1="9" x2="15" y2="15" /></svg>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">{url}</span>
+                    <span className="shrink-0 text-destructive">Not embeddable — https URL required, will not render</span>
                   </>
                 )}
               </div>

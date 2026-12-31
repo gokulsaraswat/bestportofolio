@@ -227,7 +227,7 @@ export function CommentManager() {
 
                       <div className="flex items-center gap-2">
                         <Badge variant="outline" className="text-xs">
-                          {ENTITY_LABEL[c.entityType] || c.entityType}
+                          {(Object.hasOwn(ENTITY_LABEL, c.entityType) ? ENTITY_LABEL[c.entityType] : undefined) || c.entityType}
                         </Badge>
                         <a
                           href={entityHref(c)}

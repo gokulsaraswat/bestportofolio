@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logOperation } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { parseListLimit } from '@/lib/list-params'
 import { getFeatureToggles } from '@/lib/site-settings'
+import { isHiddenPublicSlug } from '@/lib/public-content'
 
 /**
  * Comments.
@@ -18,6 +20,31 @@ const MAX_NAME = 80
 const MAX_EMAIL = 160
 const MAX_CONTENT = 4000
 const MIN_CONTENT = 2
+
+// A disabled section's threads are not public either: detail APIs gate
+// on enableBlog/enableProjects/..., but comments served (and accepted)
+// posts for hidden sections by direct call.
+const SECTION_GATES = {
+  blog: ['blogs', 'enableBlog'],
+  project: ['projects', 'enableProjects'],
+  course: ['courses', 'enableCourses'],
+  snippet: ['snippets', 'enableSnippets'],
+} as const
+
+async function gateFor(request: NextRequest, entityType: string) {
+  const gate = Object.hasOwn(SECTION_GATES, entityType)
+    ? SECTION_GATES[entityType as keyof typeof SECTION_GATES]
+    : undefined
+  return gate ? sectionGate(request, gate[0], gate[1]) : null
+}
+
+// Slice without splitting a surrogate pair (a lone half renders as �
+// in the thread and the moderation queue).
+function cap(value: string, max: number): string {
+  const sliced = value.slice(0, max)
+  const last = sliced.charCodeAt(sliced.length - 1)
+  return last >= 0xd800 && last <= 0xdbff ? sliced.slice(0, -1) : sliced
+}
 
 /** Cheap heuristics — enough to stop drive-by link spam without a service. */
 function looksLikeSpam(content: string): boolean {
@@ -37,7 +64,12 @@ export async function GET(request: NextRequest) {
     if (searchParams.get('all') === 'true') {
       const denied = await requirePermission(request, 'comments')
       if (denied) return denied
-      const comments = await db.comment.findMany({ orderBy: { createdAt: 'desc' } })
+      // Bounded: moderation downloaded every comment (emails included)
+      // however large the table grew.
+      const comments = await db.comment.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: parseListLimit(searchParams.get('limit')) ?? 1000,
+      })
       return NextResponse.json(comments)
     }
 
@@ -51,9 +83,28 @@ export async function GET(request: NextRequest) {
       )
     }
 
+    if (!['blog', 'project', 'course', 'snippet'].includes(entityType) || entityId.length > 200) {
+      return NextResponse.json({ error: 'Unknown content item' }, { status: 404 })
+    }
+    // Comments off hides existing threads too, not just new posts;
+    // hidden sample rows have no public thread at all.
+    const toggles = await getFeatureToggles()
+    if (toggles && !toggles.commentsEnabled) {
+      return NextResponse.json({ error: 'Comments are disabled' }, { status: 403 })
+    }
+    const gate = await gateFor(request, entityType)
+    if (gate) return gate
+    if (
+      (entityType === 'blog' && isHiddenPublicSlug('blogs', entityId)) ||
+      (entityType === 'project' && isHiddenPublicSlug('projects', entityId)) ||
+      (entityType === 'snippet' && isHiddenPublicSlug('snippets', entityId))
+    ) {
+      return NextResponse.json({ error: 'Unknown content item' }, { status: 404 })
+    }
     const comments = await db.comment.findMany({
       where: { entityType, entityId },
       orderBy: { createdAt: 'desc' },
+      take: 200,
       // Commenter emails are collected for replies, not for publication.
       select: {
         id: true,
@@ -78,19 +129,37 @@ export async function POST(request: NextRequest) {
     if (toggles && !toggles.commentsEnabled) {
       return NextResponse.json({ error: 'Comments are disabled' }, { status: 403 })
     }
-    const body = await request.json()
-    const { name, email, content, entityType, entityId } = body
+    // Fields cap at ~4.3k chars; refuse a huge body before parsing it.
+    const declared = Number(request.headers.get('content-length') ?? 0)
+    if (Number.isFinite(declared) && declared > 16384) {
+      return NextResponse.json({ error: 'Comment is too large' }, { status: 413 })
+    }
+    const body = await request.json().catch(() => null)
+    const { name, email, content, entityType, entityId } = (body ?? {}) as Record<string, unknown>
 
-    if (!name?.trim() || !content?.trim() || !entityType || !entityId) {
+    // Non-string JSON (number/object) must be a 400, not a 500 from
+    // calling .trim() on it or handing it to Prisma.
+    if (
+      typeof name !== 'string' || !name.trim() ||
+      typeof content !== 'string' || !content.trim() ||
+      typeof entityType !== 'string' || !entityType ||
+      typeof entityId !== 'string' || !entityId || entityId.length > 200 ||
+      (email != null && typeof email !== 'string')
+    ) {
       return NextResponse.json(
         { error: 'Name, content, entityType, and entityId are required' },
         { status: 400 }
       )
     }
 
-    const cleanName = String(name).trim().slice(0, MAX_NAME)
-    const cleanEmail = String(email || '').trim().slice(0, MAX_EMAIL)
-    const cleanContent = String(content).trim()
+    // Control/bidi-override chars in the name disguise the commenter in
+    // the thread, moderation queue and operation log (contact strips
+    // them for the same reason).
+    const singleLine = (v: string) =>
+      v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()
+    const cleanName = cap(singleLine(name), MAX_NAME)
+    const cleanEmail = cap(singleLine(typeof email === 'string' ? email : ''), MAX_EMAIL)
+    const cleanContent = content.trim()
 
     if (cleanContent.length < MIN_CONTENT) {
       return NextResponse.json({ error: 'Comment is too short' }, { status: 400 })
@@ -111,6 +180,8 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    const gate = await gateFor(request, entityType)
+    if (gate) return gate
     // Reject a comment attached to something that does not exist, so the
     // moderation queue cannot be filled with orphans.
     const exists = await entityExists(entityType, entityId)
@@ -155,6 +226,7 @@ export async function POST(request: NextRequest) {
 async function entityExists(entityType: string, entityId: string): Promise<boolean> {
   switch (entityType) {
     case 'blog': {
+      if (isHiddenPublicSlug('blogs', entityId)) return false
       // Drafts are not commentable (also avoids confirming a draft slug exists).
       const blog = await db.blogPost.findUnique({
         where: { slug: entityId },
@@ -163,10 +235,12 @@ async function entityExists(entityType: string, entityId: string): Promise<boole
       return !!blog && (blog.published || (blog.scheduledAt !== null && blog.scheduledAt <= new Date()))
     }
     case 'project':
+      if (isHiddenPublicSlug('projects', entityId)) return false
       return !!(await db.project.findUnique({ where: { slug: entityId }, select: { id: true } }))
     case 'course':
       return !!(await db.course.findUnique({ where: { slug: entityId }, select: { id: true } }))
     case 'snippet': {
+      if (isHiddenPublicSlug('snippets', entityId)) return false
       const snippet = await db.codeSnippet.findUnique({
         where: { slug: entityId },
         select: { published: true, scheduledAt: true },

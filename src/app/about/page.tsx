@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { FileDown, ExternalLink } from 'lucide-react'
 import { useAppSettings } from '@/hooks/use-app-settings'
+import { safeHref, safeMediaSrc } from '@/lib/safe-url'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -38,6 +39,12 @@ export default function AboutPage() {
     typeof settings[key] === 'string' && (settings[key] as string).trim()
       ? (settings[key] as string)
       : fallback
+  const shortname = str('shortname', '')
+  // /\evil.com passed the old regex (protocol-relative image load) and
+  // credentialed https was allowed; safeMediaSrc rejects both.
+  const avatarUrl = safeMediaSrc(str('avatarUrl', '')) ?? ''
+  const showAvatar = !!avatarUrl
+  const url = (key: string, fallback: string) => safeHref(str(key, fallback)) ?? fallback
   const occupation = str('occupation', 'Backend Engineer')
   const company = str('company', 'Oracle Financial Services Software')
   const bio = str('bio', '')
@@ -61,8 +68,25 @@ export default function AboutPage() {
         <div className="mx-auto max-w-4xl">
           {/* Header */}
           <motion.div className="mb-12" initial="hidden" animate="visible" variants={fadeUp} custom={0}>
-            <h1 className="text-3xl font-bold sm:text-4xl">About Me</h1>
-            <p className="mt-2 text-lg text-muted-foreground">{occupation} &middot; {company}</p>
+            <div className="flex items-center gap-4">
+              {showAvatar && (
+                // eslint-disable-next-line @next/next/no-img-element -- admin URL, unknown dimensions; hides itself if it fails to load
+                <img
+                  src={avatarUrl}
+                  alt={shortname || str('name', 'Gokul Saraswat')}
+                  width={64}
+                  height={64}
+                  loading="lazy"
+                  decoding="async"
+                  onError={(e) => { e.currentTarget.style.display = 'none' }}
+                  className="h-16 w-16 shrink-0 rounded-full border object-cover"
+                />
+              )}
+              <div>
+                <h1 className="text-3xl font-bold sm:text-4xl">About {shortname || 'Me'}</h1>
+                <p className="mt-2 text-lg text-muted-foreground">{occupation} &middot; {company}</p>
+              </div>
+            </div>
           </motion.div>
 
           {/* Summary */}
@@ -146,20 +170,24 @@ export default function AboutPage() {
           <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Certifications</h2>
             <motion.div className="flex flex-wrap gap-3" variants={stagger}>
-              {certifications.map((cert) => (
-                <motion.a
-                  key={cert.name}
-                  href={cert.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-full border bg-card px-4 py-2 text-sm font-medium hover:border-primary/50 transition-colors group"
-                  variants={item}
-                  whileHover={{ scale: 1.05 }}
-                >
-                  {cert.name}
-                  <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                </motion.a>
-              ))}
+              {certifications.map((cert) => {
+                const href = safeHref(cert.url)
+                const pill = (
+                  <>
+                    {cert.name}
+                    {href && <ExternalLink className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />}
+                  </>
+                )
+                const cls = "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-sm font-medium transition-colors group"
+                return href ? (
+                  <motion.a key={cert.name} href={href} target="_blank" rel="noreferrer"
+                    className={`${cls} hover:border-primary/50`} variants={item}>
+                    {pill}
+                  </motion.a>
+                ) : (
+                  <motion.span key={cert.name} className={cls} variants={item}>{pill}</motion.span>
+                )
+              })}
             </motion.div>
           </motion.section>
 
@@ -169,8 +197,8 @@ export default function AboutPage() {
             <div className="grid gap-4 sm:grid-cols-2">
               {achievements.map((ach, i) => (
                 <motion.div key={i} variants={item} whileHover={{ y: -2 }}>
-                  {ach.url ? (
-                    <a href={ach.url} target="_blank" rel="noreferrer" className="block">
+                  {safeHref(ach.url) ? (
+                    <a href={safeHref(ach.url)!} target="_blank" rel="noreferrer" className="block">
                       <div className="border-t border-border pt-6 hover:border-primary/40 transition-colors group">
                         <p className="text-3xl font-bold text-primary">{ach.title}</p>
                         <p className="text-sm font-medium mt-1">{ach.subtitle}</p>
@@ -194,14 +222,18 @@ export default function AboutPage() {
             let images: string[] = []
             try {
               const parsed = JSON.parse(str('carouselImages', '[]'))
-              if (Array.isArray(parsed)) images = parsed.filter((i) => typeof i === 'string' && i)
+              if (Array.isArray(parsed)) {
+                // Stored strings went straight into <img src>: drop
+                // non-http(s)/relative values and duplicates (dup keys).
+                images = [...new Set(parsed.map((i) => safeMediaSrc(i)).filter((i): i is string => !!i))]
+              }
             } catch { images = [] }
             return images.length > 0 ? (
               <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
                 <div className="flex gap-4 overflow-x-auto pb-2">
                   {images.map((src) => (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={src} src={src} alt="" loading="lazy" decoding="async"
+                    <img key={src} src={src} alt="Portfolio photo" loading="lazy" decoding="async"
                       className="h-48 w-auto shrink-0 rounded-xl border object-cover" />
                   ))}
                 </div>
@@ -214,7 +246,7 @@ export default function AboutPage() {
             <h2 className="text-xl font-bold mb-6">Connect</h2>
             <div className="flex flex-wrap gap-3">
               <a
-                href={str('twitterUrl', 'https://twitter.com/gokulsaraswat')}
+                href={url('twitterUrl', 'https://twitter.com/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
@@ -222,7 +254,7 @@ export default function AboutPage() {
                 Twitter / X
               </a>
               <a
-                href={str('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')}
+                href={url('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
@@ -230,7 +262,7 @@ export default function AboutPage() {
                 LinkedIn
               </a>
               <a
-                href={str('githubUrl', 'https://github.com/gokulsaraswat')}
+                href={url('githubUrl', 'https://github.com/gokulsaraswat')}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
@@ -241,7 +273,7 @@ export default function AboutPage() {
                 ['websiteUrl', 'Website'], ['youtube', 'YouTube'], ['spotify', 'Spotify'],
                 ['codechef', 'CodeChef'], ['leetcode', 'LeetCode'],
               ].map(([key, label]) => {
-                const href = str(key, '')
+                const href = safeHref(str(key, '')) ?? ''
                 return href ? (
                   <a key={key} href={href} target="_blank" rel="noreferrer"
                     className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors">
@@ -251,7 +283,7 @@ export default function AboutPage() {
               })}
               {/* Resume Download */}
               <Link
-                href={str('resumeUrl', '/Gokul_Saraswat.pdf')}
+                href={url('resumeUrl', '/Gokul_Saraswat.pdf')}
                 download
                 className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
               >

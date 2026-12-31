@@ -45,7 +45,7 @@ import {
 } from 'lucide-react'
 import { useMounted } from '@/hooks/use-mounted'
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { resolvePlaylist, type MusicTrack } from '@/lib/music'
+import { resolvePlaylist, sanitizeDefaultVolume, type MusicTrack } from '@/lib/music'
 import { loadPrefs, PREFS_EVENT, type VisitorPrefs } from '@/components/site/visitor-settings'
 
 const STORAGE_KEY = 'portfolio-music'
@@ -64,7 +64,10 @@ interface StoredState {
 
 function loadStored(): StoredState {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') as StoredState
+    const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as StoredState)
+      : {}
   } catch {
     return {}
   }
@@ -75,6 +78,13 @@ function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = Math.floor(seconds % 60)
   return `${m}:${String(s).padStart(2, '0')}`
+}
+
+function sameTrackUrl(audio: HTMLAudioElement, url: string): boolean {
+  // endsWith() matched a different track whose URL merely ends with this
+  // one (/a.mp3 vs /x/a.mp3) and missed encoded URLs (spaces), restarting
+  // playback. Compare resolved absolute URLs exactly.
+  try { return audio.src === new URL(url, window.location.href).href } catch { return false }
 }
 
 function isDataSaver(): boolean {
@@ -115,10 +125,18 @@ export function MusicPlayer() {
   const mutedRef = useRef(false)
   const pendingPositionRef = useRef<number | null>(null)
   const errorSkipsRef = useRef(0)
+  const playSeqRef = useRef(0)
   const initialisedRef = useRef(false)
+  const expandToggleRef = useRef<HTMLButtonElement>(null)
 
   playlistRef.current = playlist
   const track: MusicTrack | undefined = playlist[Math.min(index, playlist.length - 1)]
+  useEffect(() => {
+    if (indexRef.current > playlist.length - 1) {
+      indexRef.current = Math.max(0, playlist.length - 1)
+      setIndex(indexRef.current)
+    }
+  }, [playlist.length])
 
   useEffect(() => {
     const prefs = loadPrefs()
@@ -138,7 +156,21 @@ export function MusicPlayer() {
     return () => window.removeEventListener(PREFS_EVENT, onPrefs)
   }, [])
 
+  // Escape collapses the expanded panel (keyboard parity with chat/search).
+  useEffect(() => {
+    if (!expanded) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setExpanded(false); expandToggleRef.current?.focus() }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [expanded])
+
   const persist = useCallback(() => {
+    // Before settings load, refs hold defaults: persisting then (e.g.
+    // pagehide on a quick bounce) would clobber the visitor's stored
+    // volume/track/position with factory values.
+    if (!initialisedRef.current) return
     const current = playlistRef.current[indexRef.current]
     try {
       localStorage.setItem(
@@ -160,22 +192,26 @@ export function MusicPlayer() {
     if (settings.loading || initialisedRef.current) return
     initialisedRef.current = true
     const stored = loadStored()
+    // sanitizeDefaultVolume rejects NaN/Infinity: a stored NaN volume
+    // reached audio.volume = NaN, which throws and killed Play.
     const startVolume =
-      typeof stored.volume === 'number'
-        ? Math.min(1, Math.max(0, stored.volume))
-        : typeof settings.musicDefaultVolume === 'number'
-          ? settings.musicDefaultVolume
-          : 0.3
+      sanitizeDefaultVolume(stored.volume) ??
+      sanitizeDefaultVolume(settings.musicDefaultVolume) ??
+      0.3
     volumeRef.current = startVolume
     setVolume(startVolume)
     mutedRef.current = stored.muted === true
     setMuted(mutedRef.current)
-    shuffleRef.current = stored.shuffle === true
+    shuffleRef.current = typeof stored.shuffle === 'boolean' ? stored.shuffle : settings.musicDefaultShuffle === true
     setShuffle(shuffleRef.current)
-    if (stored.repeat === 'off' || stored.repeat === 'all' || stored.repeat === 'one') {
-      repeatRef.current = stored.repeat
-      setRepeat(stored.repeat)
-    }
+    const startRepeat =
+      stored.repeat === 'off' || stored.repeat === 'all' || stored.repeat === 'one'
+        ? stored.repeat
+        : settings.musicDefaultRepeat === 'off' || settings.musicDefaultRepeat === 'one'
+          ? settings.musicDefaultRepeat
+          : 'all'
+    repeatRef.current = startRepeat
+    setRepeat(startRepeat)
     const restored = playlist.findIndex(
       (t) => t.id === stored.trackId || (stored.track !== undefined && t.url === stored.track),
     )
@@ -183,11 +219,11 @@ export function MusicPlayer() {
       indexRef.current = restored
       setIndex(restored)
     }
-    if (typeof stored.position === 'number' && stored.position > 0) {
+    if (typeof stored.position === 'number' && Number.isFinite(stored.position) && stored.position > 0) {
       pendingPositionRef.current = stored.position
       setCurrentTime(stored.position)
     }
-  }, [settings.loading, settings.musicDefaultVolume, playlist])
+  }, [settings.loading, settings.musicDefaultVolume, settings.musicDefaultShuffle, settings.musicDefaultRepeat, playlist])
 
   const pickNextIndex = useCallback((from: number, direction: 1 | -1): number => {
     const list = playlistRef.current
@@ -268,11 +304,17 @@ export function MusicPlayer() {
       }
       audio.volume = volumeRef.current
       audio.muted = mutedRef.current
-      if (!audio.src.endsWith(next.url)) {
+      if (!sameTrackUrl(audio, next.url)) {
         audio.src = next.url
       }
       setBuffering(true)
-      void audio.play().catch(() => { setPlaying(false); setBuffering(false) })
+      // Rapid next/prev: the interrupted play() rejects with AbortError
+      // after the new track is already playing — only the latest
+      // attempt may clear the playing/buffering state.
+      const seq = ++playSeqRef.current
+      void audio.play().catch(() => {
+        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false) }
+      })
       persist()
     },
     [persist, pickNextIndex],
@@ -281,9 +323,19 @@ export function MusicPlayer() {
 
   const play = useCallback(() => {
     const audio = audioRef.current
-    if (audio && track && audio.src.endsWith(track.url)) {
+    if (audio && track && sameTrackUrl(audio, track.url)) {
+      // A seek made before metadata loaded lives in pendingPositionRef;
+      // resuming the already-loaded element must apply it, not ignore it.
+      const pending = pendingPositionRef.current
+      if (pending !== null && audio.duration > 0) {
+        audio.currentTime = Math.min(pending, Math.max(0, audio.duration - 1))
+        pendingPositionRef.current = null
+      }
       setBuffering(true)
-      void audio.play().catch(() => { setPlaying(false); setBuffering(false) })
+      const seq = ++playSeqRef.current
+      void audio.play().catch(() => {
+        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false) }
+      })
       return
     }
     loadAndPlay(indexRef.current, pendingPositionRef.current !== null)
@@ -291,6 +343,9 @@ export function MusicPlayer() {
 
   const pause = useCallback(() => {
     audioRef.current?.pause()
+    // Pausing mid-buffer left "Loading…" up forever (only 'playing'
+    // cleared it, and a paused element never fires it).
+    setBuffering(false)
     persist()
   }, [persist])
 
@@ -311,6 +366,8 @@ export function MusicPlayer() {
   }, [loadAndPlay, pickNextIndex])
 
   const seek = useCallback((value: number) => {
+    if (!Number.isFinite(value)) return
+    value = Math.max(0, duration > 0 ? Math.min(value, duration) : value)
     setCurrentTime(value)
     const audio = audioRef.current
     if (audio && duration > 0) {
@@ -320,7 +377,9 @@ export function MusicPlayer() {
     }
   }, [duration])
 
-  const changeVolume = useCallback((value: number) => {
+  const changeVolume = useCallback((raw: number) => {
+    const value = sanitizeDefaultVolume(raw)
+    if (value === null) return
     volumeRef.current = value
     setVolume(value)
     if (value > 0 && mutedRef.current) {
@@ -355,9 +414,23 @@ export function MusicPlayer() {
     persist()
   }, [persist])
 
+  const timeRef = useRef({ currentTime: 0, duration: 0 })
+  timeRef.current = { currentTime, duration }
+
   // Media Session: lock-screen / headset controls + per-track metadata.
+  const playerVisible = enabled && !visitorHidden && !pathname?.startsWith('/admin')
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !track) return
+    if (!('mediaSession' in navigator)) return
+    if (!track || !playerVisible) {
+      // Hidden/disabled/admin: lock-screen controls must not start music
+      // the visitor (or admin) turned off, and no stale metadata stays.
+      navigator.mediaSession.metadata = null
+      navigator.mediaSession.playbackState = 'none'
+      for (const action of ['play', 'pause', 'stop', 'nexttrack', 'previoustrack', 'seekto', 'seekforward', 'seekbackward'] as const) {
+        try { navigator.mediaSession.setActionHandler(action, null) } catch { /* unsupported */ }
+      }
+      return
+    }
     navigator.mediaSession.metadata = new MediaMetadata({
       title: track.title,
       artist: track.artist || 'Gokul Saraswat — portfolio',
@@ -371,20 +444,23 @@ export function MusicPlayer() {
     navigator.mediaSession.setActionHandler('seekto', (details) => {
       if (typeof details.seekTime === 'number') seek(details.seekTime)
     })
-    navigator.mediaSession.setActionHandler('seekforward', () => seek(Math.min(duration, currentTime + 10)))
-    navigator.mediaSession.setActionHandler('seekbackward', () => seek(Math.max(0, currentTime - 10)))
+    navigator.mediaSession.setActionHandler('seekforward', () => {
+      // duration 0 = metadata not loaded: min(0, t+10) rewound to 0.
+      if (timeRef.current.duration > 0) seek(Math.min(timeRef.current.duration, timeRef.current.currentTime + 10))
+    })
+    navigator.mediaSession.setActionHandler('seekbackward', () => seek(Math.max(0, timeRef.current.currentTime - 10)))
     return () => {
       for (const action of ['play', 'pause', 'stop', 'nexttrack', 'previoustrack', 'seekto', 'seekforward', 'seekbackward'] as const) {
         try { navigator.mediaSession.setActionHandler(action, null) } catch { /* unsupported */ }
       }
     }
-  }, [track, playlist.length, play, pause, next, prev, seek, duration, currentTime])
+  }, [track, playlist.length, play, pause, next, prev, seek, playerVisible])
 
   useEffect(() => {
     if ('mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused'
+      navigator.mediaSession.playbackState = !playerVisible ? 'none' : playing ? 'playing' : 'paused'
     }
-  }, [playing])
+  }, [playing, playerVisible])
 
   // Persist position while playing and when the page is hidden/unloaded.
   // Playback itself is NOT paused on hide: background music keeps going.
@@ -400,13 +476,17 @@ export function MusicPlayer() {
     return () => window.removeEventListener('pagehide', onPageHide)
   }, [persist])
 
-  // If the visitor hides the player (or admin disables music) mid-play, stop.
+  // If the visitor hides the player (or admin disables music) mid-play,
+  // stop. Same on /admin: the player is hidden there and Media Session
+  // handlers are cleared, so music kept playing with no way to stop it.
+  const onAdminRoute = pathname?.startsWith('/admin') ?? false
   useEffect(() => {
-    if ((visitorHidden || !enabled) && audioRef.current && !audioRef.current.paused) {
+    if ((visitorHidden || !enabled || onAdminRoute) && audioRef.current && !audioRef.current.paused) {
       audioRef.current.pause()
+      setBuffering(false)
       persist()
     }
-  }, [visitorHidden, enabled, persist])
+  }, [visitorHidden, enabled, onAdminRoute, persist])
 
   if (!mounted || settings.loading || !enabled || visitorHidden || !track) return null
   if (pathname?.startsWith('/admin')) return null
@@ -422,7 +502,7 @@ export function MusicPlayer() {
     <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 md:bottom-6 md:left-6">
       {expanded && (
         <div
-          className="glass w-[min(20rem,calc(100vw-2rem))] rounded-2xl border p-3 shadow-2xl"
+          className="glass max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
           role="region"
           aria-label="Music player"
         >
@@ -557,6 +637,7 @@ export function MusicPlayer() {
         </button>
         <button
           type="button"
+          ref={expandToggleRef}
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} music player: ${track.title}`}

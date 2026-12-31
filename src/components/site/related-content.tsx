@@ -37,8 +37,10 @@ const gradients = [
 ]
 
 function formatDate(dateStr: string) {
+  const date = new Date(dateStr)
+  if (!Number.isFinite(date.getTime())) return ''
   try {
-    return new Date(dateStr).toLocaleDateString('en-US', {
+    return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
       day: 'numeric',
@@ -53,8 +55,10 @@ function parseTags(item: RelatedItem, entityType: 'blog' | 'project'): string[] 
     return item.tags ? item.tags.split(',').filter(Boolean).map(t => t.trim().toLowerCase()) : []
   }
   try {
-    const parsed = item.stack ? JSON.parse(item.stack) : []
-    return parsed.map((s: string) => s.trim().toLowerCase())
+    const parsed: unknown = item.stack ? JSON.parse(item.stack) : []
+    return Array.isArray(parsed)
+      ? parsed.filter((s): s is string => typeof s === 'string').map((s) => s.trim().toLowerCase()).filter(Boolean)
+      : []
   } catch {
     return []
   }
@@ -75,7 +79,7 @@ function RelatedContentInner({ entityType, currentSlug, currentTags = [], limit 
     fetch(url)
       .then(r => r.json())
       .then(data => {
-        setItems(data)
+        setItems(Array.isArray(data) ? data : [])
         setLoading(false)
       })
       .catch(() => setLoading(false))

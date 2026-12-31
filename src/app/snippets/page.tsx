@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "next-themes";
+import { safeHref } from "@/lib/safe-url";
 import {
   Light as SyntaxHighlighter,
 } from "react-syntax-highlighter";
@@ -167,7 +168,7 @@ function getTypeColor(type: string): string {
 }
 
 function getTypeIcon(type: string) {
-  return TYPE_ICONS[type] || <Sparkles className="w-3 h-3" />;
+  return (Object.hasOwn(TYPE_ICONS, type) ? TYPE_ICONS[type] : undefined) || <Sparkles className="w-3 h-3" />;
 }
 
 function getLangColor(lang: string): string {
@@ -179,6 +180,8 @@ export default function SnippetsPage() {
   const { resolvedTheme } = useTheme();
   const [snippets, setSnippets] = useState<CodeSnippet[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("");
@@ -203,6 +206,7 @@ export default function SnippetsPage() {
     void (async () => {
       try {
         setLoading(true);
+        setLoadError(false);
         const params = new URLSearchParams({ published: "true", limit: "200" });
         const res = await fetch(`/api/snippets?${params}`);
         if (!res.ok) throw new Error();
@@ -220,7 +224,7 @@ export default function SnippetsPage() {
         );
         setAllTags([...tagSet].sort());
       } catch {
-        console.error("Failed to fetch snippets");
+        if (!cancelled) setLoadError(true);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -228,7 +232,7 @@ export default function SnippetsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   // Close tag dropdown on outside click
   useEffect(() => {
@@ -275,6 +279,7 @@ export default function SnippetsPage() {
       const tag = (e.target as HTMLElement).tagName;
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return;
       if ((e.target as HTMLElement).isContentEditable) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const key = e.key.toLowerCase();
 
@@ -286,7 +291,7 @@ export default function SnippetsPage() {
 
       if (key === "j" || key === "arrowdown") {
         e.preventDefault();
-        setFocusedIdx((prev) => Math.min(prev + 1, filtered.length - 1));
+        setFocusedIdx((prev) => Math.max(0, Math.min(prev + 1, filtered.length - 1)));
       } else if (key === "k" || key === "arrowup") {
         e.preventDefault();
         setFocusedIdx((prev) => Math.max(prev - 1, 0));
@@ -338,16 +343,20 @@ export default function SnippetsPage() {
   };
 
   const copyToClipboard = async (text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard denied: do not claim success */ }
   };
 
-  const shareSnippet = (s: CodeSnippet) => {
+  const shareSnippet = async (s: CodeSnippet) => {
     const url = `${window.location.origin}/snippets?view=${s.slug}`;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard denied: do not claim success */ }
   };
 
   const lineCount = (text: string) => (text || "").split("\n").length;
@@ -368,7 +377,7 @@ export default function SnippetsPage() {
 
   // ─── Render ───────────────────────────────────────────────
   return (
-    <div className="flex flex-col min-h-screen bg-white dark:bg-gray-950 relative">
+    <div className="flex flex-col min-h-screen bg-background relative">
       <Navbar />
       
       {/* FIXED LAYOUT BREAKING: 
@@ -377,9 +386,9 @@ export default function SnippetsPage() {
       <main id="main-content" className="flex-1 w-full mx-auto max-w-6xl px-4 pt-24 pb-8 sm:px-6 lg:px-8"> 
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">Code Snippets</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Code, HLD, LLD, API designs &amp; more. Press <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-xs font-mono">/</kbd> to search, <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-xs font-mono">j</kbd>/<kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-xs font-mono">k</kbd> to navigate, <kbd className="px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-xs font-mono">Enter</kbd> to open.
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Code Snippets</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Code, HLD, LLD, API designs &amp; more. Press <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">/</kbd> to search, <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">j</kbd>/<kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">k</kbd> to navigate, <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">Enter</kbd> to open.
           </p>
         </motion.div>
 
@@ -389,8 +398,8 @@ export default function SnippetsPage() {
             onClick={() => setTypeFilter("all")}
             className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
               typeFilter === "all"
-                ? "border-gray-900 dark:border-white bg-gray-900 dark:bg-white text-white dark:text-gray-900"
-                : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
             All
@@ -402,7 +411,7 @@ export default function SnippetsPage() {
               className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                 typeFilter === type
                   ? `${getTypeColor(type)} border-current`
-                  : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
               {getTypeIcon(type)} {type}
@@ -420,8 +429,8 @@ export default function SnippetsPage() {
                 onClick={() => setCategoryFilter((prev) => (prev === cat ? "" : cat))}
                 className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
                   categoryFilter === cat
-                    ? "border-gray-900 dark:border-white bg-gray-900/10 dark:bg-white/10 text-gray-900 dark:text-white ring-1 ring-gray-900/20 dark:ring-white/20"
-                    : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+                    ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
+                    : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}
               >
                 {cat}
@@ -435,7 +444,7 @@ export default function SnippetsPage() {
         {/* Search + Tag Filters */}
         <div className="flex flex-col sm:flex-row gap-2 mb-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <input
               ref={searchRef}
               type="text"
@@ -445,7 +454,7 @@ export default function SnippetsPage() {
               className="min-h-11 w-full rounded-full border border-border bg-card py-2.5 pl-9 pr-11 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary transition-colors"
             />
             {search && (
-              <button onClick={() => setSearch("")} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground">
+              <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground">
                 <X className="w-4 h-4" />
               </button>
             )}
@@ -457,7 +466,7 @@ export default function SnippetsPage() {
               className={`inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm rounded-full border transition-colors whitespace-nowrap ${
                 tagFilters.length > 0
                   ? "border-primary bg-primary/10 text-primary"
-                  : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
+                  : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
               }`}
             >
               <Filter className="w-4 h-4" />
@@ -467,13 +476,13 @@ export default function SnippetsPage() {
 
             {showTagDropdown && (
               <div className="absolute right-0 top-full z-50 mt-1 max-h-[min(15rem,60dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg">
-                <div className="p-2 border-b border-gray-100 dark:border-gray-700">
-                  <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                <div className="p-2 border-b border-border">
+                  <p className="text-xs text-muted-foreground font-medium">
                     Select up to {MAX_TAG_FILTERS} tags
                   </p>
                 </div>
                 {allTags.length === 0 ? (
-                  <div className="p-3 text-sm text-gray-400 text-center">No tags available</div>
+                  <div className="p-3 text-sm text-muted-foreground text-center">No tags available</div>
                 ) : (
                   <div className="p-1">
                     {allTags.map((tag) => {
@@ -486,10 +495,10 @@ export default function SnippetsPage() {
                           disabled={isDisabled}
                           className={`w-full text-left px-3 py-1.5 rounded-lg text-sm transition-colors flex items-center justify-between ${
                             isActive
-                              ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
+                              ? "bg-primary/10 text-primary"
                               : isDisabled
-                              ? "text-gray-300 dark:text-gray-600 cursor-not-allowed"
-                              : "text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
+                              ? "text-muted-foreground/50 cursor-not-allowed"
+                              : "text-foreground hover:bg-accent"
                           }`}
                         >
                           <span>#{tag}</span>
@@ -507,17 +516,17 @@ export default function SnippetsPage() {
         {/* Active Tag Filters */}
         {tagFilters.length > 0 && (
           <div className="filter-row flex items-center gap-1.5 mb-4 overflow-x-auto pb-1">
-            <span className="text-xs text-gray-500 dark:text-gray-400">Filtering by:</span>
+            <span className="text-xs text-muted-foreground">Filtering by:</span>
             {tagFilters.map((tag) => (
               <button
                 key={tag}
                 onClick={() => removeTagFilter(tag)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-medium hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors"
               >
                 #{tag} <X className="w-3 h-3" />
               </button>
             ))}
-            <button onClick={() => setTagFilters([])} className="text-xs text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <button onClick={() => setTagFilters([])} className="text-xs text-muted-foreground hover:text-foreground">
               Clear all
             </button>
           </div>
@@ -525,14 +534,14 @@ export default function SnippetsPage() {
 
         {/* Compare bar */}
         {compareIds.size > 0 && (
-          <div className="flex items-center gap-3 mb-4 p-3 rounded-xl bg-blue-50 dark:bg-blue-900/10 border border-blue-200 dark:border-blue-800/30">
-            <GitCompare className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-            <span className="text-sm text-blue-700 dark:text-blue-300">
+          <div className="flex items-center gap-3 mb-4 border-y border-primary/30 py-3">
+            <GitCompare className="w-4 h-4 text-primary shrink-0" />
+            <span className="text-sm text-foreground">
               Comparing {compareIds.size}/3 snippets
             </span>
             <button
               onClick={() => setCompareIds(new Set())}
-              className="ml-auto text-xs text-blue-600 dark:text-blue-400 hover:underline"
+              className="ml-auto text-xs text-primary hover:underline"
             >
               Clear
             </button>
@@ -541,15 +550,22 @@ export default function SnippetsPage() {
 
         {/* ─── Loading ─────────────────────────────────────── */}
         {loading && (
-          <div className="flex items-center justify-center py-20 text-gray-400">
-            <div className="w-6 h-6 border-2 border-gray-300 border-t-blue-500 rounded-full animate-spin" />
+          <div className="flex items-center justify-center py-20 text-muted-foreground">
+            <div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin" />
             <span className="ml-3 text-sm">Loading snippets...</span>
           </div>
         )}
 
         {/* ─── Empty ───────────────────────────────────────── */}
-        {!loading && (snippets || []).length === 0 && (
-          <div className="text-center py-20 text-gray-400">
+        {!loading && loadError && (
+          <div className="border-y border-dashed border-border px-4 py-16 text-center" role="alert">
+            <p className="text-muted-foreground">Couldn&apos;t load snippets right now.</p>
+            <button onClick={() => setReloadKey((k) => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+          </div>
+        )}
+
+        {!loading && !loadError && (snippets || []).length === 0 && (
+          <div className="text-center py-20 text-muted-foreground">
             <Code2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No snippets yet</p>
             <p className="text-sm mt-1">Check back later for code, designs, and more.</p>
@@ -558,7 +574,7 @@ export default function SnippetsPage() {
 
         {/* ─── No Results ─────────────────────────────────── */}
         {!loading && (snippets || []).length > 0 && filtered.length === 0 && (
-          <div className="text-center py-20 text-gray-400">
+          <div className="text-center py-20 text-muted-foreground">
             <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No results match your filters</p>
             <button onClick={() => { setSearch(""); setTypeFilter("all");  setCategoryFilter(""); setTagFilters([]); }} className="mt-1 inline-flex min-h-11 items-center text-sm text-primary hover:underline">
@@ -593,7 +609,7 @@ export default function SnippetsPage() {
                 >
                   {/* Header */}
                   <div className="flex items-start justify-between gap-2 mb-2">
-                    <h3 className="font-semibold text-gray-900 dark:text-white text-sm leading-tight line-clamp-2">{s.title}</h3>
+                    <h3 className="font-semibold text-foreground text-sm leading-tight line-clamp-2">{s.title}</h3>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={(e) => { e.stopPropagation(); toggleCompare(s.id); }}
@@ -619,7 +635,7 @@ export default function SnippetsPage() {
 
                   {/* Description */}
                   {s.description && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-2">{s.description}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2 mb-2">{s.description}</p>
                   )}
 
                   {/* Tags */}
@@ -629,19 +645,19 @@ export default function SnippetsPage() {
                         <button
                           key={t}
                           onClick={(e) => { e.stopPropagation(); addTagFilter(t.trim()); }}
-                          className="px-1.5 py-0.5 rounded text-[10px] bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                          className="px-1.5 py-0.5 rounded text-[10px] bg-muted text-muted-foreground hover:bg-accent transition-colors"
                         >
                           #{t.trim()}
                         </button>
                       ))}
                       {s.tags.split(",").filter(Boolean).length > 3 && (
-                        <span className="text-[10px] text-gray-400">+{s.tags.split(",").length - 3}</span>
+                        <span className="text-[10px] text-muted-foreground">+{s.tags.split(",").length - 3}</span>
                       )}
                     </div>
                   )}
 
                   {/* Footer */}
-                  <div className="flex items-center justify-between text-[10px] text-gray-400">
+                  <div className="flex items-center justify-between text-[10px] text-muted-foreground">
                     <span>{lineCount(s.content)} lines</span>
                     <span>{new Date(s.updatedAt).toLocaleDateString()}</span>
                   </div>
@@ -662,14 +678,14 @@ export default function SnippetsPage() {
               exit={{ opacity: 0, height: 0 }}
               className="mt-6 space-y-3"
             >
-              <h2 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+              <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
                 <GitCompare className="w-5 h-5" /> Comparison
               </h2>
               <div className={`grid gap-3 ${compareIds.size === 2 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1 lg:grid-cols-3"}`}>
                 {compareSnippets.map((s) => (
                   <div key={s.id} className="overflow-hidden border-y border-border">
                     <div className="flex items-center justify-between px-1 py-2 border-b border-border">
-                      <span className="text-sm font-medium text-gray-900 dark:text-white truncate">{s.title}</span>
+                      <span className="text-sm font-medium text-foreground truncate">{s.title}</span>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${getTypeColor(s.type)}`}>{s.type}</span>
                         {s.language && (
@@ -713,17 +729,17 @@ export default function SnippetsPage() {
                 className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
               >
                 {/* Header */}
-                <div className="border-b border-gray-200 dark:border-gray-800 px-4 sm:px-6 py-4 shrink-0 bg-white dark:bg-gray-900">
+                <div className="border-b border-border px-4 sm:px-6 py-4 shrink-0 bg-background">
                   <button
                     onClick={() => { setDetailId(null); setDetailTab(0); }}
-                    className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 mb-2 transition-colors"
+                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors"
                   >
                     <ArrowLeft className="w-4 h-4" /> Back to all snippets
                   </button>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">{detailSnippet.title}</h2>
+                        <h2 className="text-lg sm:text-xl font-bold text-foreground">{detailSnippet.title}</h2>
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium ${getTypeColor(detailSnippet.type)}`}>
                           {getTypeIcon(detailSnippet.type)} {detailSnippet.type}
                         </span>
@@ -734,27 +750,27 @@ export default function SnippetsPage() {
                         )}
                       </div>
                       {detailSnippet.description && (
-                        <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{detailSnippet.description}</p>
+                        <p className="text-sm text-muted-foreground mt-1">{detailSnippet.description}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={() => copyToClipboard(detailSnippet.content)}
-                        className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                         title="Copy code"
                       >
                         {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
                       </button>
                       <button
                         onClick={() => shareSnippet(detailSnippet)}
-                        className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                         title="Share"
                       >
                         <Share2 className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => { setDetailId(null); setDetailTab(0); }}
-                        className="p-2 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -768,7 +784,7 @@ export default function SnippetsPage() {
                         <button
                           key={t}
                           onClick={() => { setDetailId(null); addTagFilter(t.trim()); }}
-                          className="px-2 py-0.5 rounded-full text-xs bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                          className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground hover:bg-accent transition-colors"
                         >
                           #{t.trim()}
                         </button>
@@ -796,8 +812,8 @@ export default function SnippetsPage() {
                             onClick={() => setDetailTab(i)}
                             className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                               detailTab === i
-                                ? "bg-gray-900 dark:bg-white text-white dark:text-gray-900"
-                                : "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
+                                ? "bg-primary text-primary-foreground"
+                                : "text-muted-foreground hover:bg-accent"
                             }`}
                           >
                             {tab.name}
@@ -827,26 +843,26 @@ export default function SnippetsPage() {
                     if (activeTab.name === "Demo") {
                       return (
                         <div className="space-y-3">
-                          {detailSnippet.demoType === "link" && detailSnippet.demoUrl && (
+                          {detailSnippet.demoType === "link" && safeHref(detailSnippet.demoUrl) && (
                             <a
-                              href={detailSnippet.demoUrl}
+                              href={safeHref(detailSnippet.demoUrl)!}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 text-white hover:bg-blue-700 transition-colors text-sm font-medium"
+                              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                             >
                               <ExternalLink className="w-4 h-4" /> Open Demo
                             </a>
                           )}
                           {detailSnippet.demoType === "output" && detailSnippet.demoOutput && (
-                            <div className="rounded-xl bg-gray-950 p-4 overflow-auto max-h-[400px]">
-                              <div className="flex items-center gap-2 mb-3 text-gray-500 text-xs">
+                            <div className="rounded-xl bg-muted p-4 overflow-auto max-h-[400px]">
+                              <div className="flex items-center gap-2 mb-3 text-muted-foreground text-xs">
                                 <Terminal className="w-3.5 h-3.5" /> Output
                               </div>
                               <pre className="text-sm text-green-400 font-mono whitespace-pre-wrap">{detailSnippet.demoOutput}</pre>
                             </div>
                           )}
                           {detailSnippet.demoType === "image" && (
-                            <div className="rounded-xl bg-gray-100 dark:bg-gray-800 p-4 text-center text-sm text-gray-500">
+                            <div className="rounded-xl bg-muted p-4 text-center text-sm text-muted-foreground">
                               Demo image configured
                             </div>
                           )}
@@ -856,14 +872,14 @@ export default function SnippetsPage() {
 
                     // Code tab — wider on big screens
                     return (
-                      <div className="rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700">
-                        <div className="flex items-center justify-between px-4 py-2 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
-                          <span className="text-xs text-gray-500 dark:text-gray-400">{activeTab.name} {activeTab.language && `· ${activeTab.language}`}</span>
+                      <div className="overflow-hidden border-y border-border">
+                        <div className="flex items-center justify-between px-4 py-2 bg-muted/50 border-b border-border">
+                          <span className="text-xs text-muted-foreground">{activeTab.name} {activeTab.language && `· ${activeTab.language}`}</span>
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] text-gray-400">{lineCount(activeTab.content)} lines</span>
+                            <span className="text-[10px] text-muted-foreground">{lineCount(activeTab.content)} lines</span>
                             <button
                               onClick={() => copyToClipboard(activeTab.content)}
-                              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                              className="text-muted-foreground hover:text-foreground"
                             >
                               {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
@@ -891,9 +907,9 @@ export default function SnippetsPage() {
 
                   {/* Comment */}
                   {detailSnippet.comment && (
-                    <div className="mt-4 rounded-xl border border-gray-200 dark:border-gray-700 p-4">
-                      <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Notes</div>
-                      <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{detailSnippet.comment}</p>
+                    <div className="mt-4 border-t border-border pt-4">
+                      <div className="text-xs font-medium text-muted-foreground mb-1">Notes</div>
+                      <p className="text-sm text-foreground whitespace-pre-wrap">{detailSnippet.comment}</p>
                     </div>
                   )}
 
@@ -907,15 +923,15 @@ export default function SnippetsPage() {
                   {/* Similar Snippets */}
                   {similarSnippets.length > 0 && (
                     <div className="mt-6">
-                      <h3 className="text-sm font-semibold text-gray-900 dark:text-white mb-3">Similar Snippets</h3>
+                      <h3 className="text-sm font-semibold text-foreground mb-3">Similar Snippets</h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
                         {similarSnippets.map((s) => (
                           <button
                             key={s.id}
                             onClick={() => { setDetailId(s.id); setDetailTab(0); }}
-                            className="text-left p-3 rounded-xl border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+                            className="text-left border-b border-border py-3 hover:border-primary/40 transition-colors"
                           >
-                            <div className="text-sm font-medium text-gray-900 dark:text-white truncate">{s.title}</div>
+                            <div className="text-sm font-medium text-foreground truncate">{s.title}</div>
                             <div className="flex items-center gap-1.5 mt-1">
                               <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${getTypeColor(s.type)}`}>{s.type}</span>
                               {s.language && (
@@ -934,11 +950,11 @@ export default function SnippetsPage() {
         </AnimatePresence>
 
         {/* Keyboard hint */}
-        <div className="fixed bottom-4 right-4 hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-full bg-white/80 dark:bg-gray-900/80 backdrop-blur border border-gray-200 dark:border-gray-800 text-[10px] text-gray-400 z-40">
-          <span><kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono">/</kbd> search</span>
-          <span><kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono">j</kbd><kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono">k</kbd> nav</span>
-          <span><kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono">Enter</kbd> open</span>
-          <span><kbd className="px-1 py-0.5 rounded bg-gray-100 dark:bg-gray-800 font-mono">Esc</kbd> close</span>
+        <div className="fixed bottom-4 right-4 hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-full glass backdrop-blur border border-border text-[10px] text-muted-foreground z-40">
+          <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">/</kbd> search</span>
+          <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">j</kbd><kbd className="px-1 py-0.5 rounded bg-muted font-mono">k</kbd> nav</span>
+          <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">Enter</kbd> open</span>
+          <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">Esc</kbd> close</span>
         </div>
       </main>
 

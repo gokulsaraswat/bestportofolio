@@ -12,6 +12,25 @@ public keys only; `contactEmail` only when `showContactEmail` is on,
 Rule: a setting with no consumer is a bug. Adding one means registry
 entry + consumer + admin control in the same commit.
 
+## Stale sample values (stored DB vs defaults)
+Seeded demo values sat in the live Profile row while their keys were
+stored-only; making the keys effective put them live (title "Full
+Stack Developer", description "Hi, Amigos My Boyes", primaryColor
+`#f73b3b`, accentColor `#ededed`, fontFamily `Inter`, sample
+heroTypingLines, snack-logo avatarUrl). `STALE_SAMPLE_VALUES` in the
+registry lists those exact values; resolution (`parseSiteSettings`,
+`getSiteSettings`, settings/profile APIs, client hook) treats an
+unconfirmed exact match as unset, so registry defaults apply
+(Backend SDE title/description, soft-green `#4caf7d`/`#7fc8a9`,
+geist, Backend SDE typing lines, no avatar) with no DB write and no
+data loss — the stored row is untouched until the admin saves.
+Deliberate use stays possible: saving that exact value in /admin
+records a `<key>__confirmed` marker in the blob and the value then
+resolves normally; saving any other value clears the marker.
+Markers never appear in API responses. Public `GET /api/profile`
+also strips the raw `siteSettings` blob (admin-only keys); public
+settings come only from the filtered `GET /api/settings`.
+
 ## Profile (Profile columns)
 name, shortname, occupation, company, tagline, bio, email, phone,
 location, avatarUrl, resumeUrl, githubUrl, linkedinUrl, twitterUrl,
@@ -21,7 +40,8 @@ agileExperience, heroTypingLines (home role lines), chatBotEnabled
 (chat widget + `/api/chat` + `/api/chat-status`; `enableRag` is its
 legacy twin, kept in sync by the settings route).
 Consumers: home hero/socials, navbar/footer name+socials, About
-(occupation/company/bio/tagline/socials/resume), Contact
+(shortname heading, avatarUrl photo, occupation/company/bio/tagline/
+socials/resume), Contact
 (email/location/phone/socials), metadata/JSON-LD name.
 
 ## Hero & home sections
@@ -91,8 +111,13 @@ mdxDisabledComponents (comma list; admin checkboxes generated from
 `MDX_COMPONENT_NAMES`). Disabled = plain-markdown children on site +
 hidden from editor insert bar.
 
-## Music (music slice keys, unchanged)
-enableMusic, musicUrl (legacy), musicPlaylist, musicDefaultVolume.
+## Music
+enableMusic, musicUrl (legacy), musicPlaylist, musicDefaultVolume,
+musicDefaultShuffle, musicDefaultRepeat (off/all/one) — admin defaults
+for a visitor's first play; the visitor's own volume/mute/shuffle/
+repeat/track/position then persist on their device. Player never
+autoplays. Admin: Settings → Music (playlist add/link/upload/reorder,
+enable, volume, shuffle, repeat).
 
 ## Backup
 backupIncludeUsers, backupIncludeMessages (defaults when no entities
@@ -105,3 +130,13 @@ Role map (`src/lib/permissions.ts`) ∪ additive granular grants
 (`AdminUser.permissions` checkboxes, every section grantable) enforced
 in admin nav and `requirePermission`/`requireAnyPermission` on the
 server, including settings/backup/users/logs/rag-bot sections.
+
+## URL & colour safety
+URL-valued settings/profile fields (hero CTAs, app cards, announcement,
+site/OG/favicon, music, avatar/resume/socials) and colour settings
+(primary/accent/PWA) are validated in `src/lib/settings-registry.ts`
+via `src/lib/safe-url.ts`: unsafe schemes (`javascript:`, `data:`,
+protocol-relative, credentialed) or non-hex colours are rejected on
+save and read as unset/default if already stored. Embeds are
+host-validated (YouTube/Spotify/X) and custom iframes are https-only
+with a sandbox that cannot remove itself.

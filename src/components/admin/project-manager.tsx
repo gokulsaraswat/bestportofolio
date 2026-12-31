@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Plus, Pencil, Trash2, ExternalLink, Github, Download, ChevronDown, ChevronUp, Search, X, Network, GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { safeHref } from '@/lib/safe-url'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -587,17 +588,19 @@ export function ProjectManager() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            {project.website && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                <a href={project.website} target="_blank" rel="noopener noreferrer">
-                                  <ExternalLink className="h-4 w-4" />
+                            {/* Stored URLs: a limited-permission author must not
+                                plant a javascript: link for a super-admin click. */}
+                            {safeHref(project.website) && (
+                              <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" asChild>
+                                <a href={safeHref(project.website)!} target="_blank" rel="noopener noreferrer" aria-label={`Open website for ${project.title}`}>
+                                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
                                 </a>
                               </Button>
                             )}
-                            {project.repository && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
-                                <a href={project.repository} target="_blank" rel="noopener noreferrer">
-                                  <Github className="h-4 w-4" />
+                            {safeHref(project.repository) && (
+                              <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" asChild>
+                                <a href={safeHref(project.repository)!} target="_blank" rel="noopener noreferrer" aria-label={`Open repository for ${project.title}`}>
+                                  <Github className="h-4 w-4" aria-hidden="true" />
                                 </a>
                               </Button>
                             )}

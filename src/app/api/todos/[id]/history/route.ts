@@ -12,6 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const history = await db.todoHistory.findMany({
       where: { todoId: id },
       orderBy: { createdAt: 'desc' },
+      take: 500,
     })
 
     return NextResponse.json(history)

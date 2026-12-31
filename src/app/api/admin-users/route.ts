@@ -2,6 +2,19 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getAdminSession, requirePermission } from '@/lib/require-admin'
 import { hashPassword, validatePasswordStrength } from '@/lib/password'
+import { ADMIN_SECTIONS } from '@/lib/permissions'
+
+/** Granular grants: only known sections, boolean values, nothing else stored. */
+function cleanPermissions(raw: unknown): string | null {
+  if (raw === undefined) return '{}'
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const out: Record<string, boolean> = {}
+  for (const [key, value] of Object.entries(raw)) {
+    if (!(ADMIN_SECTIONS as readonly string[]).includes(key) || typeof value !== 'boolean') return null
+    if (value) out[key] = true
+  }
+  return JSON.stringify(out)
+}
 
 // Must match AdminRole in src/lib/permissions.ts. An unknown or empty role
 // must never be stored: login falls back to 'admin' for an empty role.
@@ -29,16 +42,28 @@ export async function POST(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const body = await request.json()
-    if (!body.username || typeof body.password !== 'string' || !body.password) {
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
+    if (typeof body.username !== 'string' || typeof body.password !== 'string' || !body.password) {
       return NextResponse.json({ error: 'Username and password required' }, { status: 400 })
+    }
+    // Whitespace-only previously created an empty-username account;
+    // control chars / unbounded names break logs and the login form.
+    const username = body.username.trim()
+    if (!username || username.length > 64 || /[\u0000-\u001f\u007f]/.test(username)) {
+      return NextResponse.json({ error: 'Invalid username' }, { status: 400 })
+    }
+    const permissions = cleanPermissions(body.permissions)
+    if (permissions === null) {
+      return NextResponse.json({ error: 'Invalid permissions' }, { status: 400 })
     }
     const weak = validatePasswordStrength(body.password)
     if (weak) return NextResponse.json({ error: weak }, { status: 400 })
     if (body.role !== undefined && !VALID_ROLES.includes(body.role)) {
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
     }
-    const username = String(body.username).trim()
     const existing = await db.adminUser.findUnique({ where: { username } })
     if (existing) {
       return NextResponse.json({ error: 'Username already exists' }, { status: 409 })
@@ -49,7 +74,7 @@ export async function POST(request: NextRequest) {
         password: hashPassword(body.password),
         mustChangePassword: true,
         role: body.role || 'viewer',
-        permissions: body.permissions ? JSON.stringify(body.permissions) : '{}',
+        permissions,
       },
     })
     return NextResponse.json({ id: user.id, username: user.username, role: user.role, permissions: user.permissions }, { status: 201 })
@@ -64,9 +89,12 @@ export async function PUT(request: NextRequest) {
   if (denied) return denied
 
   try {
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
-    if (!body.id) {
+    if (typeof body.id !== 'string' || !body.id) {
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 })
     }
 
@@ -92,7 +120,11 @@ export async function PUT(request: NextRequest) {
     }
 
     if (body.permissions !== undefined) {
-      updateData.permissions = JSON.stringify(body.permissions)
+      const permissions = cleanPermissions(body.permissions)
+      if (permissions === null) {
+        return NextResponse.json({ error: 'Invalid permissions' }, { status: 400 })
+      }
+      updateData.permissions = permissions
     }
 
     if (typeof body.password === 'string' && body.password.trim()) {

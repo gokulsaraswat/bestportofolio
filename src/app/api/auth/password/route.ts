@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { currentPassword, newPassword } = await request.json()
+    const { currentPassword, newPassword } = (await request.json().catch(() => null)) ?? {}
 
     if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
       return NextResponse.json({ error: 'currentPassword and newPassword are required' }, { status: 400 })

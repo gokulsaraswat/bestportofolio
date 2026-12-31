@@ -46,19 +46,36 @@ async function fetchGithub(username: string): Promise<GithubCache> {
   )
   const repos = reposRes.ok ? ((await reposRes.json()) as Record<string, unknown>[]) : []
 
+  // Finite, non-negative counts only: NaN/Infinity in the cache blob
+  // rendered as "NaN public repos" in every visitor's footer.
+  const count = (v: unknown) => {
+    const n = Number(v ?? 0)
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+  }
+  const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, 300) : '')
   return {
     username,
-    publicRepos: Number(user.public_repos ?? 0),
-    followers: Number(user.followers ?? 0),
-    following: Number(user.following ?? 0),
-    repos: (Array.isArray(repos) ? repos : []).map((repo) => ({
-      name: String(repo.name ?? ''),
-      url: String(repo.html_url ?? ''),
-      description: String(repo.description ?? ''),
-      stars: Number(repo.stargazers_count ?? 0),
-      language: String(repo.language ?? ''),
-    })),
+    publicRepos: count(user.public_repos),
+    followers: count(user.followers),
+    following: count(user.following),
+    repos: (Array.isArray(repos) ? repos : [])
+      .filter((repo) => repo && typeof repo === 'object')
+      .map((repo) => ({
+        name: text(repo.name),
+        url: text(repo.html_url),
+        description: text(repo.description),
+        stars: count(repo.stargazers_count),
+        language: text(repo.language),
+      })),
   }
+}
+
+// Numeric entities outside the valid scalar range (0, surrogates,
+// > U+10FFFF) become U+FFFD instead of a lone surrogate in the cache.
+function entityChar(cp: number): string {
+  return Number.isInteger(cp) && cp > 0 && cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)
+    ? String.fromCodePoint(cp)
+    : '\uFFFD'
 }
 
 async function fetchYoutube(channelId: string): Promise<VideoCache[]> {
@@ -73,11 +90,20 @@ async function fetchYoutube(channelId: string): Promise<VideoCache[]> {
     const title = /<title>([^<]+)<\/title>/.exec(entry)?.[1] ?? ''
     const id = /<yt:videoId>([^<]+)<\/yt:videoId>/.exec(entry)?.[1] ?? ''
     const publishedAt = /<published>([^<]+)<\/published>/.exec(entry)?.[1] ?? ''
-    if (title && id) {
+    // Video ids are [A-Za-z0-9_-]{11}; anything else in the feed XML
+    // must not be interpolated into a stored href. Decode the full
+    // entity set YouTube emits, not just three of them.
+    if (title && /^[A-Za-z0-9_-]{6,20}$/.test(id)) {
       videos.push({
-        title: title.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"),
+        title: title
+          .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+          .replace(/&#x([0-9a-fA-F]+);/g, (_, n) => entityChar(parseInt(n, 16)))
+          .replace(/&#(\d+);/g, (_, n) => entityChar(Number(n)))
+          .replace(/&amp;/g, '&')
+          .slice(0, 300),
         url: `https://www.youtube.com/watch?v=${id}`,
-        publishedAt,
+        publishedAt: publishedAt.slice(0, 64),
       })
     }
   }
@@ -103,10 +129,13 @@ export async function POST(request: NextRequest) {
   const errors: string[] = []
   const siteSettings = parseSiteSettings(profile.siteSettings)
 
-  const username =
+  const rawUsername =
     stringSetting(settings, 'githubUsername') ||
     String(settings.githubUrl ?? '').replace(/\/$/, '').split('/').pop() ||
     ''
+  // GitHub logins: alphanumerics + single hyphens. Anything else is a
+  // misconfigured setting, not a lookup worth an API call.
+  const username = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(rawUsername) ? rawUsername : ''
   if (username) {
     try {
       const github = await fetchGithub(username)
@@ -117,7 +146,8 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const channelId = stringSetting(settings, 'youtubeChannelId')
+  const rawChannelId = stringSetting(settings, 'youtubeChannelId')
+  const channelId = /^[A-Za-z0-9_-]{10,64}$/.test(rawChannelId) ? rawChannelId : ''
   if (channelId) {
     try {
       const videos = await fetchYoutube(channelId)
@@ -132,6 +162,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { error: 'Set a GitHub username or YouTube channel ID first.' },
       { status: 400 }
+    )
+  }
+
+  // Every attempted source failed: do not stamp socialSyncedAt or rewrite
+  // the settings blob — "last synced just now" after a total failure sent
+  // the admin looking at stale caches believing they were fresh.
+  if (Object.keys(result).length === 0) {
+    return NextResponse.json(
+      { error: `Social sync failed: ${errors.join('; ') || 'no source responded'}`, errors },
+      { status: 502 }
     )
   }
 

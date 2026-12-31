@@ -15,14 +15,15 @@ interface ShortcutItem {
   description: string
 }
 
+// Only shortcuts that actually exist: / and j/k work on the Snippets page
+// alone, so they are labelled as such instead of promised site-wide.
 const shortcuts: ShortcutItem[] = [
   { keys: ['Ctrl', 'K'], description: 'Open search' },
-  { keys: ['/'], description: 'Focus search (when available)' },
-  { keys: ['Esc'], description: 'Close modal / dialog' },
-  { keys: ['j'], description: 'Navigate down' },
-  { keys: ['k'], description: 'Navigate up' },
   { keys: ['t'], description: 'Toggle theme' },
   { keys: ['?'], description: 'Show this shortcuts overlay' },
+  { keys: ['Esc'], description: 'Close modal / dialog' },
+  { keys: ['/'], description: 'Focus search (Snippets page)' },
+  { keys: ['j', 'k'], description: 'Move through snippets (Snippets page)' },
 ]
 
 function Kbd({ children }: { children: React.ReactNode }) {
@@ -43,18 +44,23 @@ export function KeyboardShortcutsOverlay() {
       if (
         target.tagName === 'INPUT' ||
         target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
+        target.tagName === 'SELECT' ||
+        target.isContentEditable ||
+        e.metaKey || e.ctrlKey || e.altKey || e.repeat
       ) {
         return
       }
+      // A modal/chat/lightbox owns the keyboard while open: 't' must not
+      // flip the theme behind it, '?' must not stack this dialog on top.
+      const modalOpen = document.querySelector('[role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"])')
 
-      if (e.key === '?') {
+      if (e.key === '?' && (!modalOpen || open)) {
         e.preventDefault()
         setOpen((prev) => !prev)
       }
 
       // Theme toggle
-      if (e.key === 't' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === 't' && !modalOpen) {
         const themeBtn = document.querySelector<HTMLButtonElement>(
           '[data-theme-toggle]'
         )
@@ -68,7 +74,7 @@ export function KeyboardShortcutsOverlay() {
         setOpen(false)
       }
     },
-    []
+    [open]
   )
 
   useEffect(() => {

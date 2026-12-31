@@ -10,27 +10,37 @@ export async function GET() {
   if (!boolSetting(settings, 'enableLlmsTxt')) {
     return new Response('Not found', { status: 404 })
   }
-  const name = typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat'
-  const title = stringSetting(settings, 'title')
+  // Single-line heading: stored newlines must not inject fake sections.
+  const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim()
+  const name = oneLine(typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat')
+  const title = oneLine(stringSetting(settings, 'title'))
+  // Disabled sections are not advertised: llms.txt must match the site
+  // visitors (and crawlers following these links) actually get.
+  const pages: string[] = [`- [Home](${SITE_URL}/): featured systems, stack, writing and courses`]
+  pages.push(`- [About](${SITE_URL}/about): story and experience`)
+  if (boolSetting(settings, 'enableProjects')) pages.push(`- [Projects](${SITE_URL}/projects): systems built, with architecture notes`)
+  if (boolSetting(settings, 'enableBlog')) pages.push(`- [Blog](${SITE_URL}/blog): articles and notes`)
+  if (boolSetting(settings, 'enableCourses')) pages.push(`- [Courses](${SITE_URL}/courses): structured learning paths`)
+  if (boolSetting(settings, 'enableSnippets')) pages.push(`- [Snippets](${SITE_URL}/snippets): reusable code`)
+  pages.push(`- [Contact](${SITE_URL}/contact): get in touch`)
+  const feeds: string[] = []
+  if (boolSetting(settings, 'enableRss') && boolSetting(settings, 'enableBlog')) feeds.push(`- [RSS](${SITE_URL}/feed.xml)`)
+  feeds.push(`- [Sitemap](${SITE_URL}/sitemap.xml)`)
   const body = `# ${name} — ${title}
 
 > APIs and services that stay up when traffic doesn't stay down:
 > microservices, Kafka, Redis and system design.
 
 ## Pages
-- [Home](${SITE_URL}/): featured systems, stack, writing and courses
-- [About](${SITE_URL}/about): story and experience
-- [Projects](${SITE_URL}/projects): systems built, with architecture notes
-- [Blog](${SITE_URL}/blog): articles and notes
-- [Courses](${SITE_URL}/courses): structured learning paths
-- [Snippets](${SITE_URL}/snippets): reusable code
-- [Contact](${SITE_URL}/contact): get in touch
+${pages.join('\n')}
 
 ## Feeds
-- [RSS](${SITE_URL}/feed.xml)
-- [Sitemap](${SITE_URL}/sitemap.xml)
+${feeds.join('\n')}
 `
   return new Response(body, {
-    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    headers: {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300',
+    },
   })
 }

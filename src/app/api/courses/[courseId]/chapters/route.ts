@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isValidSlug } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { chapterWriteError } from '@/lib/course-input'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ courseId: string }> }
 ) {
+  const gate = await sectionGate(request, 'courses', 'enableCourses')
+  if (gate) return gate
   try {
     const { courseId } = await params
     const chapters = await db.courseChapter.findMany({
@@ -39,14 +42,20 @@ export async function POST(
 
   try {
     const { courseId } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
-    if (!body.title) {
+    if (typeof body.title !== 'string' || !body.title.trim()) {
       return NextResponse.json(
         { error: 'Title is required' },
         { status: 400 }
       )
     }
+
+    const invalid = chapterWriteError(body)
+    if (invalid) return NextResponse.json({ error: invalid }, { status: 400 })
 
     const course = await db.course.findUnique({ where: { id: courseId } })
     if (!course) {
@@ -56,7 +65,24 @@ export async function POST(
       )
     }
 
+    if (body.slug !== undefined && body.slug !== '' && !isValidSlug(body.slug)) {
+      return NextResponse.json({ error: 'Slug must be a single URL segment' }, { status: 400 })
+    }
     const slug = body.slug || generateSlug(body.title)
+    if (!slug) {
+      return NextResponse.json(
+        { error: 'Title must contain letters or numbers to build a slug' },
+        { status: 400 }
+      )
+    }
+
+    // A parent from another course (or a nonexistent id) stored a chapter
+    // the tree builder could never reach — it vanished from the course page.
+    const parentId = typeof body.parentId === 'string' && body.parentId ? body.parentId : null
+    if (parentId) {
+      const parent = await db.courseChapter.findFirst({ where: { id: parentId, courseId }, select: { id: true } })
+      if (!parent) return NextResponse.json({ error: 'Parent chapter not found in this course' }, { status: 400 })
+    }
 
     // Feature #17: persist linked blog/snippet slugs + optional title override
     const linkedBlogSlug = typeof body.linkedBlogSlug === 'string' ? body.linkedBlogSlug : ''
@@ -65,14 +91,14 @@ export async function POST(
 
     const chapter = await db.courseChapter.create({
       data: {
-        title: body.title,
+        title: body.title.trim(),
         slug,
         content: body.content ?? '',
-        order: body.order ?? 0,
+        order: typeof body.order === 'number' ? Math.round(body.order) : 0,
         sectionName: body.sectionName ?? '',
         chapterType: body.chapterType ?? 'content',
         courseId,
-        parentId: body.parentId ?? null,
+        parentId,
         linkedBlogSlug,
         linkedSnippetSlug,
         titleOverride,
@@ -86,7 +112,7 @@ export async function POST(
       details: `Created chapter "${chapter.title}" in course "${course.title}"${
         linkedBlogSlug ? ` (linked blog: ${linkedBlogSlug})` : ''
       }${linkedSnippetSlug ? ` (linked snippet: ${linkedSnippetSlug})` : ''}`,
-      actor: body.actor || 'admin',
+      actor: typeof body.actor === 'string' ? body.actor.slice(0, 200) : 'admin',
     })
 
     return NextResponse.json(chapter, { status: 201 })

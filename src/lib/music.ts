@@ -16,6 +16,8 @@
  *    bytes never ride along in every visitor's settings fetch)
  */
 
+import { safeEmbedUrl } from './safe-url'
+
 export interface MusicTrack {
   id: string
   title: string
@@ -58,8 +60,13 @@ export function isDataAudioUrl(url: string): boolean {
 /** A URL the <audio> element may load. Rejects javascript:/data:text etc. */
 export function isPlayableUrl(url: unknown): url is string {
   if (typeof url !== 'string' || !url) return false
-  if (url.startsWith('/')) return !url.startsWith('//') && url.length <= MAX_LINK_URL_LEN
-  if (url.startsWith('https://')) return url.length <= MAX_LINK_URL_LEN
+  if (url.startsWith('/')) {
+    // `/\evil.example/x.mp3` resolves protocol-relative in browsers, and
+    // whitespace/control chars get stripped by the URL parser.
+    return !url.startsWith('//') && !/[\s\\\u0000-\u001f\u007f]/.test(url) && url.length <= MAX_LINK_URL_LEN
+  }
+  // Bare `https://`, credentialed and non-DNS hosts are not playable links.
+  if (url.startsWith('https://')) return safeEmbedUrl(url) !== null && url.length <= MAX_LINK_URL_LEN
   if (isDataAudioUrl(url)) return url.length <= MAX_DATA_URL_LEN
   return false
 }

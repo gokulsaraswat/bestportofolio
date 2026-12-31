@@ -35,7 +35,8 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       )
     }
 
-    const body = await request.json().catch(() => ({}))
+    const rawBody: unknown = await request.json().catch(() => null)
+    const body = (rawBody && typeof rawBody === 'object' && !Array.isArray(rawBody) ? rawBody : {}) as Record<string, unknown>
 
     const data: {
       read?: boolean
@@ -49,7 +50,17 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     if (typeof body.replied === 'boolean') {
       data.replied = body.replied
       if (body.replied) {
-        data.repliedAt = body.repliedAt ? new Date(body.repliedAt) : new Date()
+        if (body.repliedAt !== undefined) {
+          const parsedRepliedAt = typeof body.repliedAt === 'string' ? new Date(body.repliedAt) : null
+          // A supplied-but-invalid/future date was silently replaced with
+          // now, rewriting reply history; reject it instead.
+          if (!parsedRepliedAt || Number.isNaN(parsedRepliedAt.getTime()) || parsedRepliedAt.getTime() > Date.now() + 5 * 60 * 1000) {
+            return NextResponse.json({ error: 'repliedAt must be a valid past date' }, { status: 400 })
+          }
+          data.repliedAt = parsedRepliedAt
+        } else {
+          data.repliedAt = new Date()
+        }
       } else {
         data.repliedAt = null
       }
@@ -61,7 +72,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       data.replied = false
     }
 
-    if (typeof body.replyNote === 'string') data.replyNote = body.replyNote
+    if (typeof body.replyNote === 'string') data.replyNote = body.replyNote.slice(0, 4000)
 
     const message = await db.contactMessage.update({
       where: { id },

@@ -8,10 +8,13 @@
 const READ_ONLY = new Set(['id', 'createdAt', 'updatedAt'])
 
 export function pickFields(
-  body: Record<string, unknown>,
+  body: Record<string, unknown> | null | undefined,
   fields: Record<string, string>
 ): Record<string, unknown> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {}
+  // hasOwn, not `in`: 'constructor'/'__proto__' are `in` every object and
+  // would reach Prisma as unknown fields (500) from a crafted body.
   return Object.fromEntries(
-    Object.entries(body).filter(([key]) => key in fields && !READ_ONLY.has(key))
+    Object.entries(body).filter(([key]) => Object.hasOwn(fields, key) && !READ_ONLY.has(key))
   )
 }

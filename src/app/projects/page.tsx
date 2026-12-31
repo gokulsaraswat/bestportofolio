@@ -18,15 +18,25 @@ interface Project {
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [search, setSearch] = useState('')
   const [selectedSkills, setSelectedSkills] = useState<string[]>([])
 
   useEffect(() => {
-    fetch('/api/projects').then(r => r.json()).then(data => { setProjects(Array.isArray(data) ? data : []); setLoading(false) }).catch(() => setLoading(false))
-  }, [])
+    setLoading(true); setLoadError(false)
+    fetch('/api/projects').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).then(data => { setProjects(Array.isArray(data) ? data : []); setLoading(false) }).catch(() => { setLoadError(true); setLoading(false) })
+  }, [reloadKey])
 
   const allSkills = useMemo(() =>
-    [...new Set(projects.flatMap(p => { try { return JSON.parse(p.stack) } catch { return [] } }))]
+    // Non-array / non-string stack values crashed the chip render
+    // (React cannot render an object child).
+    [...new Set(projects.flatMap(p => {
+      try {
+        const parsed: unknown = JSON.parse(p.stack)
+        return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string' && !!s.trim()) : []
+      } catch { return [] }
+    }))]
   , [projects])
 
   const handleSkillToggle = (skill: string) => {
@@ -41,7 +51,8 @@ export default function ProjectsPage() {
     const matchSearch = !search || p.title.toLowerCase().includes(search.toLowerCase()) || p.shortDesc.toLowerCase().includes(search.toLowerCase())
     const matchSkills = selectedSkills.length === 0 || (() => {
       try {
-        const stack: string[] = JSON.parse(p.stack || '[]')
+        const parsed: unknown = JSON.parse(p.stack || '[]')
+        const stack = Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === 'string') : []
         return selectedSkills.every(sel => stack.some(s => s.toLowerCase().includes(sel.toLowerCase())))
       } catch { return false }
     })()
@@ -63,7 +74,7 @@ export default function ProjectsPage() {
             <div className="relative max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input placeholder="Search projects..." aria-label="Search projects" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
-              {search && <button type="button" aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
+              {search && <button type="button" aria-label="Clear search" className="absolute right-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-4 w-4" /></button>}
             </div>
           </div>
 
@@ -115,7 +126,12 @@ export default function ProjectsPage() {
             </div>
           </div>
 
-          {loading ? <LoadingCards count={6} /> : filtered.length > 0 ? (
+          {loading ? <LoadingCards count={6} /> : loadError ? (
+            <div className="border-y border-dashed border-border px-4 py-12 text-center" role="alert">
+              <p className="text-muted-foreground">Couldn&apos;t load right now. Check your connection and try again.</p>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            </div>
+          ) : filtered.length > 0 ? (
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filtered.map((project, i) => (
                 <motion.div key={project.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>

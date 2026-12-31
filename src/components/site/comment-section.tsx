@@ -30,17 +30,20 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
   const { enableComments, loading: settingsLoading } = useAppSettings()
   const [comments, setComments] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', content: '' })
   const [submitting, setSubmitting] = useState(false)
 
   const fetchComments = useCallback(async () => {
+    setLoadError(false)
     try {
-      const res = await fetch(`/api/comments?entityType=${entityType}&entityId=${entityId}`)
-      if (res.ok) {
-        const data = await res.json()
-        setComments(data)
-      }
-    } catch { /* ignore */ } finally {
+      const res = await fetch(`/api/comments?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`)
+      if (!res.ok) throw new Error(String(res.status))
+      const data = await res.json()
+      setComments(Array.isArray(data) ? data : [])
+    } catch {
+      setLoadError(true)
+    } finally {
       setLoading(false)
     }
   }, [entityType, entityId])
@@ -98,11 +101,11 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
     >
       <h3 className="text-lg font-semibold mb-6 flex items-center gap-2">
         <MessageSquare className="h-5 w-5" />
-        Comments ({comments.length})
+        Comments{loading ? '' : ` (${comments.length})`}
       </h3>
 
       {/* Comment Form */}
-      <Card className="mb-8">
+      <Card className="mb-8 rounded-none border-x-0 border-t border-b-0 bg-transparent shadow-none">
         <CardContent className="p-5">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -113,6 +116,8 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
                 <Input
                   id={`cmt-name-${entityId}`}
                   placeholder="Your name"
+                  autoComplete="name"
+                  maxLength={80}
                   value={form.name}
                   onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
                 />
@@ -124,6 +129,8 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
                 <Input
                   id={`cmt-email-${entityId}`}
                   type="email"
+                  autoComplete="email"
+                  maxLength={160}
                   placeholder="you@example.com"
                   value={form.email}
                   onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
@@ -150,7 +157,7 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
                 maxLength={MAX_CONTENT}
               />
             </div>
-            <Button type="submit" disabled={submitting} size="sm" className="gap-1.5">
+            <Button type="submit" disabled={submitting} size="sm" className="min-h-11 gap-1.5">
               <Send className="h-3.5 w-3.5" />
               {submitting ? 'Posting...' : 'Post Comment'}
             </Button>
@@ -169,6 +176,11 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
             </CardContent></Card>
           ))}
         </div>
+      ) : loadError ? (
+        <div className="text-center py-6" role="alert">
+          <p className="text-sm text-muted-foreground">Couldn&apos;t load comments.</p>
+          <button onClick={fetchComments} className="mt-1 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+        </div>
       ) : comments.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-6">No comments yet. Be the first!</p>
       ) : (
@@ -182,20 +194,24 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
                 exit={{ opacity: 0 }}
                 layout
               >
-                <Card>
-                  <CardContent className="p-5">
+                <Card className="rounded-none border-x-0 border-t border-b-0 bg-transparent shadow-none">
+                  <CardContent className="px-0 py-5">
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-2">
                         <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-medium text-sm">
-                          {comment.name.charAt(0).toUpperCase()}
+                          {/* First grapheme, not charAt(0): emoji/Hindi
+                              names split into a lone surrogate/combining mark. */}
+                          {[...comment.name.trim()][0]?.toUpperCase() ?? '?'}
                         </div>
                         <span className="text-sm font-medium">{comment.name}</span>
                       </div>
                       <span className="text-xs text-muted-foreground">
-                        {format(new Date(comment.createdAt), 'MMM d, yyyy \'at\' h:mm a')}
+                        {(() => { const d = new Date(comment.createdAt); return Number.isNaN(d.getTime()) ? '' : format(d, 'MMM d, yyyy \'at\' h:mm a') })()}
                       </span>
                     </div>
-                    <p className="text-sm text-foreground/90 leading-relaxed ml-10">{comment.content}</p>
+                    {/* pre-wrap: multi-line comments collapsed to one
+                        line; break-words: a long URL overflowed phones. */}
+                    <p className="text-sm text-foreground/90 leading-relaxed ml-10 whitespace-pre-wrap break-words">{comment.content}</p>
                   </CardContent>
                 </Card>
               </motion.div>

@@ -80,7 +80,7 @@ function getActionIcon(action: string) {
   return { icon: Activity, color: "text-gray-400", bg: "bg-gray-100 dark:bg-gray-800/40", ring: "ring-gray-200 dark:ring-gray-700" };
 }
 
-export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) => void }) {
+export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavigate: (section: string) => void; canAccess?: (section: string) => boolean }) {
   const [stats, setStats] = useState<StatCard[]>([]);
   const [recentItems, setRecentItems] = useState<RecentItem[]>([]);
   const [health, setHealth] = useState<SystemHealth | null>(null);
@@ -102,8 +102,8 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
           fetch("/api/projects"),
           fetch("/api/courses"),
           fetch("/api/snippets"),
-          fetch("/api/messages?limit=5"),
-          fetch("/api/operation-logs?limit=20"),
+          canAccess("messages") ? fetch("/api/messages?count=true") : Promise.reject(new Error("no-access")),
+          canAccess("logs") ? fetch("/api/operation-logs?limit=20") : Promise.reject(new Error("no-access")),
         ]);
 
       const asArray = async (res: PromiseSettledResult<Response>) => {
@@ -207,7 +207,7 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canAccess]);
 
   useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
 
@@ -235,13 +235,22 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
 
       {/* Quick Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {stats.map((stat, i) => (
+        {stats.filter((stat) => !stat.href || canAccess(stat.href)).map((stat, i) => (
           <motion.div
             key={stat.label}
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.05 }}
             onClick={() => stat.href && onNavigate(stat.href)}
+            role={stat.href ? "button" : undefined}
+            tabIndex={stat.href ? 0 : undefined}
+            aria-label={stat.href ? `Open ${stat.label}` : undefined}
+            onKeyDown={(e) => {
+              if (stat.href && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                e.preventDefault();
+                onNavigate(stat.href);
+              }
+            }}
             className={`relative rounded-xl border border-gray-200 dark:border-gray-700 p-4 transition-all hover:shadow-md cursor-pointer group ${
               stat.href ? "hover:border-gray-300 dark:hover:border-gray-600" : ""
             } bg-white dark:bg-gray-900`}
@@ -280,17 +289,18 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-500 dark:text-gray-400">Status</span>
-              <Badge variant="outline" className="text-[10px] border-green-300 text-green-700 dark:border-green-600 dark:text-green-400">
-                <CheckCircle2 className="w-3 h-3 mr-1" /> Healthy
+              <Badge variant="outline" className="text-[10px]">
+                {health?.status === "error" ? <XCircle className="w-3 h-3 mr-1" /> : health?.status === "warning" ? <AlertCircle className="w-3 h-3 mr-1" /> : <CheckCircle2 className="w-3 h-3 mr-1" />}
+                {loading ? "Checking…" : health?.status === "error" ? "APIs failing" : health?.status === "warning" ? "Degraded" : "Healthy"}
               </Badge>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-500 dark:text-gray-400">Runtime</span>
-              <span className="text-xs text-gray-700 dark:text-gray-300">Next.js 16 + Turbopack</span>
+              <span className="text-xs text-gray-700 dark:text-gray-300">Next.js 16</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-500 dark:text-gray-400">Database</span>
-              <span className="text-xs text-gray-700 dark:text-gray-300">SQLite + Prisma</span>
+              <span className="text-xs text-gray-700 dark:text-gray-300">PostgreSQL (Supabase) + Prisma</span>
             </div>
             <div className="flex items-center justify-between">
               <span className="text-xs text-gray-500 dark:text-gray-400">Theme</span>
@@ -302,30 +312,30 @@ export function AdminDashboard({ onNavigate }: { onNavigate: (section: string) =
           <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
             <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">Quick Actions</div>
             <div className="grid grid-cols-2 gap-2">
-              <button
+              {canAccess("logs") && (<button
                 onClick={() => onNavigate("logs")}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Activity className="w-3.5 h-3.5" /> View Logs
-              </button>
-              <button
+              </button>)}
+              {canAccess("backup") && (<button
                 onClick={() => onNavigate("backup")}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Database className="w-3.5 h-3.5" /> Backup
-              </button>
-              <button
+              </button>)}
+              {canAccess("snippets") && (<button
                 onClick={() => onNavigate("snippets")}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Code2 className="w-3.5 h-3.5" /> Snippets
-              </button>
-              <button
+              </button>)}
+              {canAccess("settings") && (<button
                 onClick={() => onNavigate("settings")}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <BarChart3 className="w-3.5 h-3.5" /> Settings
-              </button>
+              </button>)}
             </div>
           </div>
         </div>

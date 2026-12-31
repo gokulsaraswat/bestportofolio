@@ -8,17 +8,25 @@ function ReadingProgressInner() {
   const [progress, setProgress] = useState(0)
 
   useEffect(() => {
-    function handleScroll() {
-      const scrollTop = window.scrollY
+    let raf = 0
+    function update() {
+      raf = 0
       const docHeight = document.documentElement.scrollHeight - window.innerHeight
-      if (docHeight > 0) {
-        setProgress(Math.min((scrollTop / docHeight) * 100, 100))
-      }
+      // Short page: reset instead of keeping a stale bar from before
+      // content shrank / the window grew.
+      setProgress(docHeight > 0 ? Math.min(Math.max((window.scrollY / docHeight) * 100, 0), 100) : 0)
     }
-
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    handleScroll()
-    return () => window.removeEventListener('scroll', handleScroll)
+    function schedule() {
+      if (!raf) raf = requestAnimationFrame(update)
+    }
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    update()
+    return () => {
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      if (raf) cancelAnimationFrame(raf)
+    }
   }, [])
 
   const rounded = Math.round(progress)

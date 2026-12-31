@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { Github, Linkedin, Twitter, Mail } from 'lucide-react'
 import { Footer as SharedFooter, type FooterColumn, type FooterSocial } from '@gokulsaraswat/ui'
+import { safeHref } from '@/lib/safe-url'
 
 const columns: FooterColumn[] = [
   {
@@ -70,15 +71,26 @@ export function Footer() {
 
   const socials: FooterSocial[] = socialDefs.map((s) => {
     const raw = settings[s.key]
-    const href = typeof raw === 'string' && raw.trim()
-      ? (s.key === 'email' && !raw.startsWith('mailto:') ? `mailto:${raw}` : raw)
+    const candidate = typeof raw === 'string' && raw.trim()
+      ? (s.key === 'email' && !raw.trim().startsWith('mailto:') ? `mailto:${raw.trim()}` : raw.trim())
       : s.href
-    return { label: s.label, href, icon: s.icon }
+    // Same guard as the navbar: a stored javascript:/mailto:?cc= value
+    // must never reach the shared footer's anchors.
+    return { label: s.label, href: safeHref(candidate) ?? s.href, icon: s.icon }
   })
 
   let githubStats: { publicRepos?: number; followers?: number } | null = null
   if (settings.showGithubStats === true && typeof settings.githubStatsCache === 'string' && settings.githubStatsCache) {
-    try { githubStats = JSON.parse(settings.githubStatsCache) } catch { githubStats = null }
+    try {
+      const parsed: unknown = JSON.parse(settings.githubStatsCache)
+      // Shape-guard: a stored {"publicRepos":{}} crashed every page's
+      // footer (object as React child); non-finite counts read as 0.
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const p = parsed as Record<string, unknown>
+        const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
+        githubStats = { publicRepos: num(p.publicRepos), followers: num(p.followers) }
+      }
+    } catch { githubStats = null }
   }
   const visibleColumns = columns
     .map((column) => ({

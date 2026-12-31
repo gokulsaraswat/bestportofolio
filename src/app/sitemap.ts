@@ -17,11 +17,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     if (url.protocol === 'https:') BASE_URL = url.origin
   } catch { /* keep live origin */ }
   const on = (key: Parameters<typeof boolSetting>[1]) => boolSetting(settings, key)
+  // A DB blip must not 500 the sitemap: fall back to the static pages.
+  const now = new Date()
   const [blogs, projects, courses, snippets] = await Promise.all([
-    db.blogPost.findMany({ where: { published: true, slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] } }, select: { slug: true, updatedAt: true } }),
-    db.project.findMany({ where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.projects] } }, select: { slug: true, updatedAt: true } }),
-    db.course.findMany({ select: { slug: true, updatedAt: true } }),
-    db.codeSnippet.findMany({ where: { published: true, slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.snippets] } }, select: { slug: true, updatedAt: true } }),
+    // Scheduled-live rows (published=false, scheduledAt passed) are public
+    // on the site/feed; published:true alone dropped them from the sitemap.
+    db.blogPost.findMany({ take: 10000, where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] }, OR: [{ published: true }, { scheduledAt: { lte: now } }] }, select: { slug: true, updatedAt: true } }).catch(() => []),
+    db.project.findMany({ take: 10000, where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.projects] } }, select: { slug: true, updatedAt: true } }).catch(() => []),
+    db.course.findMany({ take: 10000, select: { slug: true, updatedAt: true } }).catch(() => []),
+    db.codeSnippet.findMany({ take: 10000, where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.snippets] }, OR: [{ published: true }, { scheduledAt: { lte: now } }] }, select: { slug: true, updatedAt: true } }).catch(() => []),
   ])
 
   // Use the most recent content update as the last-modified date for listing pages
@@ -31,9 +35,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...courses.map(c => c.updatedAt),
     ...snippets.map(s => s.updatedAt),
   ]
-  const lastContentUpdate = allUpdateTimes.length > 0
-    ? new Date(Math.max(...allUpdateTimes.map(d => new Date(d).getTime())))
-    : new Date()
+  // Loop, not Math.max(...spread): tens of thousands of rows overflow
+  // the argument stack and 500 the sitemap.
+  let lastMs = 0
+  for (const d of allUpdateTimes) {
+    const t = new Date(d).getTime()
+    if (Number.isFinite(t) && t > lastMs) lastMs = t
+  }
+  const lastContentUpdate = lastMs > 0 ? new Date(lastMs) : new Date()
 
   const staticPages: MetadataRoute.Sitemap = [
     { url: BASE_URL, lastModified: lastContentUpdate, changeFrequency: 'weekly', priority: 1 },
@@ -47,28 +56,28 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]
 
   const blogPages: MetadataRoute.Sitemap = blogs.map(b => ({
-    url: `${BASE_URL}/blog/${b.slug}`,
+    url: `${BASE_URL}/blog/${encodeURIComponent(b.slug)}`,
     lastModified: new Date(b.updatedAt),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }))
 
   const projectPages: MetadataRoute.Sitemap = projects.map(p => ({
-    url: `${BASE_URL}/projects/${p.slug}`,
+    url: `${BASE_URL}/projects/${encodeURIComponent(p.slug)}`,
     lastModified: new Date(p.updatedAt),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }))
 
   const coursePages: MetadataRoute.Sitemap = courses.map(c => ({
-    url: `${BASE_URL}/courses/${c.slug}`,
+    url: `${BASE_URL}/courses/${encodeURIComponent(c.slug)}`,
     lastModified: new Date(c.updatedAt),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }))
 
   const snippetPages: MetadataRoute.Sitemap = snippets.map(s => ({
-    url: `${BASE_URL}/snippets?view=${s.slug}`,
+    url: `${BASE_URL}/snippets?view=${encodeURIComponent(s.slug)}`,
     lastModified: new Date(s.updatedAt),
     changeFrequency: 'monthly' as const,
     priority: 0.6,

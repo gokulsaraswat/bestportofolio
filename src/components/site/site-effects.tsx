@@ -7,9 +7,9 @@
  * never when the visitor asked for reduced motion.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { loadPrefs } from '@/components/site/visitor-settings'
+import { loadPrefs, PREFS_EVENT } from '@/components/site/visitor-settings'
 
 function effectsAllowed(): boolean {
   if (typeof window === 'undefined') return false
@@ -21,8 +21,22 @@ function effectsAllowed(): boolean {
   return true
 }
 
+function usePrefsTick(): number {
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const onPrefs = () => setTick((t) => t + 1)
+    window.addEventListener(PREFS_EVENT, onPrefs)
+    return () => window.removeEventListener(PREFS_EVENT, onPrefs)
+  }, [])
+  return tick
+}
+
 export function Particles() {
   const settings = useAppSettings()
+  // effectsAllowed() reads prefs once per effect run: without this,
+  // toggling Reduce motion in Display settings left particles/cursor
+  // running until reload.
+  const prefsTick = usePrefsTick()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const enabled = settings.enableParticles === true && settings.enableAnimations !== false
 
@@ -54,6 +68,7 @@ export function Particles() {
     }))
 
     const tick = () => {
+      if (document.hidden) { raf = requestAnimationFrame(tick); return }
       ctx.clearRect(0, 0, w, h)
       ctx.fillStyle = color
       for (const d of dots) {
@@ -72,7 +87,7 @@ export function Particles() {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
     }
-  }, [enabled, settings.primaryColor])
+  }, [enabled, settings.primaryColor, prefsTick])
 
   if (!enabled) return null
   return (
@@ -86,6 +101,7 @@ export function Particles() {
 
 export function CustomCursor() {
   const settings = useAppSettings()
+  const prefsTick = usePrefsTick()
   const dotRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
   const enabled = settings.enableCustomCursor === true
@@ -141,7 +157,7 @@ export function CustomCursor() {
       window.removeEventListener('mousemove', onMove)
       cancelAnimationFrame(raf)
     }
-  }, [enabled, magnetic])
+  }, [enabled, magnetic, prefsTick])
 
   if (!enabled) return null
   return (

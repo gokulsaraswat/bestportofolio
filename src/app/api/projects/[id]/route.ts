@@ -2,19 +2,22 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { generateSlug, isUniqueViolation } from '@/lib/slug'
+import { generateSlug, isUniqueViolation, isValidSlug } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
-import { requirePermission } from '@/lib/require-admin'
+import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { isHiddenPublicSlug } from '@/lib/public-content'
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const gate = await sectionGate(request, 'projects', 'enableProjects')
+  if (gate) return gate
   try {
     const { id } = await params
     const project = await db.project.findUnique({ where: { id } })
 
-    if (!project) {
+    if (!project || (isHiddenPublicSlug('projects', project.slug) && await requirePermission(request, 'projects'))) {
       return NextResponse.json(
         { error: 'Project not found' },
         { status: 404 }
@@ -63,7 +66,10 @@ export async function PUT(
 
   try {
     const { id } = await params
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    }
 
     const existing = await db.project.findUnique({ where: { id } })
     if (!existing) {
@@ -76,8 +82,13 @@ export async function PUT(
     const data = pickFields(body, Prisma.ProjectScalarFieldEnum)
 
     // If title changed and no explicit slug provided, regenerate slug
-    if (body.title && body.title !== existing.title && !body.slug) {
-      data.slug = generateSlug(body.title)
+    if (body.slug !== undefined && body.slug !== '' && !isValidSlug(body.slug)) {
+      return NextResponse.json({ error: 'Slug must be a single URL segment' }, { status: 400 })
+    }
+    if (typeof body.title === 'string' && body.title !== existing.title && !body.slug) {
+      // A punctuation-only new title slugifies to '' — keep the live slug.
+      const regenerated = generateSlug(body.title)
+      if (regenerated) data.slug = regenerated
     }
 
     if (!body.slug) {
