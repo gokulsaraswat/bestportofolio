@@ -132,7 +132,17 @@ export function ChatWidget() {
   const [openSources, setOpenSources] = useState<Set<number>>(new Set())
   const [speakReplies, setSpeakReplies] = useState(false)
   const spokenRef = useRef(0)
-  useEffect(() => { try { setSpeakReplies(localStorage.getItem('chat-speak-replies') === '1') } catch { /* noop */ } }, [])
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('chat-speak-replies') === '1') {
+        // Persisted ON must not read the welcome (or any existing
+        // message) aloud on page load, panel still closed: only
+        // replies arriving after load speak.
+        spokenRef.current = 1
+        setSpeakReplies(true)
+      }
+    } catch { /* noop */ }
+  }, [])
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: chatWelcome },
   ])
@@ -195,7 +205,10 @@ export function ChatWidget() {
   }, [open])
   // Unmount (hidden in settings / route change) must cancel the stream,
   // not keep spending quota writing to a dead widget.
-  useEffect(() => () => abortRef.current?.abort(), [])
+  useEffect(() => () => {
+    abortRef.current?.abort()
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+  }, [])
 
   useEffect(() => {
     if (open && inputRef.current && !listening) {
@@ -249,6 +262,7 @@ export function ChatWidget() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (listening) stopListening()
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel()
         setOpen(false)
       }
     }
@@ -627,6 +641,7 @@ export function ChatWidget() {
                 aria-label="Close chat"
                 onClick={() => {
                   if (listening) stopListening()
+                  if ('speechSynthesis' in window) window.speechSynthesis.cancel()
                   setOpen(false)
                 }}
               >
@@ -667,14 +682,14 @@ export function ChatWidget() {
                         <span className="mt-2 block">
                           <button type="button" aria-expanded={openSources.has(i)}
                             onClick={() => setOpenSources((prev) => { const next = new Set(prev); if (next.has(i)) next.delete(i); else next.add(i); return next })}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary">
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-background/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary">
                             Sources · {msg.sources.length} {openSources.has(i) ? '▴' : '▾'}
                           </button>
                           {openSources.has(i) && msg.sources.map((source, sourceIndex) => (
                             <a
                               key={`${sourceIndex}-${source.type}-${source.url}`}
                               href={source.url}
-                              className="mt-1 block truncate pl-1 text-xs font-medium text-primary hover:underline"
+                              className="mt-1 flex min-h-11 items-center truncate pl-1 text-xs font-medium text-primary hover:underline"
                             >
                               {source.title}
                             </a>
@@ -739,7 +754,7 @@ export function ChatWidget() {
                   }
                   maxLength={4000}
                   aria-label="Ask a question about Gokul"
-                  className="flex-1 h-11 text-base lg:text-sm rounded-full px-4"
+                  className="min-w-0 flex-1 h-11 text-base lg:text-sm rounded-full px-4"
                 />
 
                 {/* Mic button — only when SpeechRecognition is supported */}

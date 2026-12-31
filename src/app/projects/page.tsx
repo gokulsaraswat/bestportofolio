@@ -64,7 +64,8 @@ export default function ProjectsPage() {
   }
 
   const filtered = sortProjects(allProjects, settings.projectOrder).filter(p => {
-    const matchSearch = !search || `${p.title} ${p.shortDesc} ${p.tags ?? ''} ${p.writer ?? ''} ${p.stack}`.toLowerCase().includes(search.toLowerCase())
+    const haystack = `${p.title} ${p.shortDesc} ${p.tags ?? ''} ${p.writer ?? ''} ${p.stack}`.toLowerCase()
+    const matchSearch = search.trim().toLowerCase().split(/\s+/).filter(Boolean).every((token) => haystack.includes(token))
     const matchFeatured = featuredOnly !== 'featured' || p.featured
     const matchKind = !kind || projectType(p.role) === kind
     const matchSkills = selectedSkills.length === 0 || (() => {
@@ -129,7 +130,7 @@ export default function ProjectsPage() {
             </FilterBar>
           )}
 
-          {loading ? <LoadingCards count={6} /> : loadError && projects.length === 0 && settings.showSampleContent === false ? (
+          {loading ? <LoadingCards count={6} /> : loadError && allProjects.length === 0 ? (
             <div className="border-y border-dashed border-border px-4 py-12 text-center" role="alert">
               <p className="text-muted-foreground">Couldn&apos;t load right now. Check your connection and try again.</p>
               <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">{str('retryLabel', 'Retry')}</button>

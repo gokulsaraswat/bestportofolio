@@ -161,8 +161,10 @@ function SidebarContent({
     ...pins.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i)),
     ...items.filter((i) => !pins.includes(i.id)),
   ]
+  // Token-AND: "ai bot" / "blog ideas" word order must still match.
+  const filterTokens = filter.trim().toLowerCase().split(/\s+/).filter(Boolean)
   const visibleItems = orderedItems.filter((item) =>
-    item.label.toLowerCase().includes(filter.trim().toLowerCase()),
+    filterTokens.every((token) => item.label.toLowerCase().includes(token)),
   )
   const content = (
     <div className="glass flex h-full min-h-0 flex-col text-card-foreground">
@@ -205,6 +207,7 @@ function SidebarContent({
             <span className="sr-only">Filter admin sections</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input type="search" autoFocus value={filter} onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Escape') { if (filter) setFilter(''); else setSearchOpen(false) } }}
               placeholder="Find a section"
               className="h-10 w-full rounded-full border border-border bg-background/60 pl-9 pr-10 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/60" />
             {filter && (
@@ -330,8 +333,20 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
     window.scrollTo({ top: 0 })
   }
 
+  // A role with no granted sections (or whose grants changed) must
+  // not land on the Dashboard it cannot access.
+  const effectiveSection: Section | null =
+    filteredNavItems.find((i) => i.id === activeSection)?.id ?? filteredNavItems[0]?.id ?? null
   const renderContent = () => {
-    switch (activeSection) {
+    if (!effectiveSection) {
+      return (
+        <div className="py-16 text-center">
+          <p className="text-sm font-medium">No sections are available for your account yet.</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">Ask the site owner to grant you a section, or log out below.</p>
+        </div>
+      )
+    }
+    switch (effectiveSection) {
       case 'dashboard': return <AdminDashboard onNavigate={handleNavigate} canAccess={canAccess} />
       case 'blogs': return <BlogManager />
       case 'blog-ideas': return <BlogIdeasManager />
@@ -357,7 +372,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
     return () => window.removeEventListener('keydown', onKey)
   }, [previewOpen, closePreview])
 
-  const sectionTitle = filteredNavItems.find((item) => item.id === activeSection)?.label ?? 'Dashboard'
+  const sectionTitle = filteredNavItems.find((item) => item.id === effectiveSection)?.label ?? 'Studio'
   const bottomItems = BOTTOM_NAV
     .map((id) => filteredNavItems.find((i) => i.id === id))
     .filter((i): i is NavItem => Boolean(i))
@@ -369,12 +384,12 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
     <div className="admin-shell flex min-h-dvh bg-background">
       {/* Tablet icon rail */}
       <aside className="sticky top-0 hidden h-dvh w-14 shrink-0 border-r md:block lg:hidden">
-        <SidebarContent rail activeSection={activeSection} onNavigate={handleNavigate}
+        <SidebarContent rail activeSection={effectiveSection ?? activeSection} onNavigate={handleNavigate}
           onLogout={onLogout} items={filteredNavItems} />
       </aside>
       {/* Laptop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 border-r lg:block">
-        <SidebarContent activeSection={activeSection} onNavigate={handleNavigate}
+        <SidebarContent activeSection={effectiveSection ?? activeSection} onNavigate={handleNavigate}
           onLogout={onLogout} items={filteredNavItems} />
       </aside>
 
@@ -391,7 +406,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
               <SheetContent side="left" showClose={false} className="w-[min(17rem,85vw)] p-0"
                 onOpenAutoFocus={(e) => e.preventDefault()}>
                 <SheetTitle className="sr-only">Navigation Menu</SheetTitle>
-                <SidebarContent activeSection={activeSection} onNavigate={handleNavigate}
+                <SidebarContent activeSection={effectiveSection ?? activeSection} onNavigate={handleNavigate}
                   onLogout={onLogout} items={filteredNavItems}
                   onClose={() => setMobileOpen(false)} />
               </SheetContent>
@@ -411,7 +426,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
 
         <main className="mx-auto w-full max-w-6xl px-3 pb-24 pt-3 sm:px-5 sm:pt-4 md:pb-10">
           <AnimatePresence mode="wait">
-            <motion.div key={activeSection} variants={pageVariants} initial="initial"
+            <motion.div key={effectiveSection ?? 'none'} variants={pageVariants} initial="initial"
               animate="animate" exit="exit" transition={pageTransition}>
               {renderContent()}
             </motion.div>
@@ -423,7 +438,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
       <nav aria-label="Primary" className="glass fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:hidden">
         <div className="mx-auto flex max-w-md items-stretch justify-around px-1">
           {bottomItems.map((item) => {
-            const isActive = activeSection === item.id
+            const isActive = effectiveSection === item.id
             return (
               <button key={item.id} type="button" onClick={() => handleNavigate(item.id)}
                 aria-current={isActive ? 'page' : undefined}
@@ -444,7 +459,7 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
 
       {previewOpen && (
         <div className="fixed inset-0 z-[70] flex flex-col bg-background" role="dialog" aria-modal="true" aria-label="Site preview">
-          <SitePreview initialPath={SECTION_PREVIEW[activeSection] ?? '/'} onClose={closePreview} autoFocusClose />
+          <SitePreview initialPath={(effectiveSection && SECTION_PREVIEW[effectiveSection]) || '/'} onClose={closePreview} autoFocusClose />
         </div>
       )}
     </div>

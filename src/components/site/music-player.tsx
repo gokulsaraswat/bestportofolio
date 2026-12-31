@@ -615,9 +615,19 @@ export function MusicPlayer() {
       onPointerDownCapture={() => {
         // Holding a slider/button must not auto-collapse mid-gesture:
         // pause the timer while the pointer is down, re-time on release.
-        if (expanded && collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
-        // Release outside the player (slider drag) must still re-time.
-        if (expanded) window.addEventListener('pointerup', () => scheduleCollapse(), { once: true })
+        if (!expanded) return
+        if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
+        // Release/cancel outside the player (slider drag) must still
+        // re-time — and the listener must remove itself either way,
+        // or a cancelled gesture left it armed for a later stray
+        // pointerup that re-timed a fresh expansion.
+        const done = () => {
+          window.removeEventListener('pointerup', done)
+          window.removeEventListener('pointercancel', done)
+          scheduleCollapse()
+        }
+        window.addEventListener('pointerup', done)
+        window.addEventListener('pointercancel', done)
       }}
       onPointerUpCapture={() => { if (expanded) scheduleCollapse() }}
       onPointerCancelCapture={() => { if (expanded) scheduleCollapse() }}
@@ -638,7 +648,7 @@ export function MusicPlayer() {
         >
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{track.title}</p>
+              <p className="truncate text-sm font-semibold" title={track.title}>{track.title}</p>
               {track.artist && (
                 <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
               )}
@@ -809,9 +819,9 @@ export function MusicPlayer() {
             {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           </button>
           <span className="min-w-0 flex-1 px-1">
-            <span className="block truncate text-sm font-semibold leading-tight">{track.title}</span>
+            <span className="block truncate text-sm font-semibold leading-tight" title={track.title}>{track.title}</span>
             <span className="block truncate text-[11px] leading-tight text-muted-foreground">
-              {buffering ? 'Loading…' : autoplayBlocked && !playing ? 'Tap play to start' : track.artist || (playing ? 'Playing' : 'Paused')}
+              {error ? 'Could not load — open player' : buffering ? 'Loading…' : autoplayBlocked && !playing ? 'Tap play to start' : track.artist || (playing ? 'Playing' : 'Paused')}
             </span>
           </span>
           {playing && !reduceMotion && (

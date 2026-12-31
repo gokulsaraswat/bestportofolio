@@ -314,7 +314,10 @@ export default function ProjectDetailPage() {
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    setLoading(true); setLoadError(false)
+    // Slug change: drop the previous project/tab and ignore a slow
+    // earlier response landing after a newer one.
+    let cancelled = false
+    setLoading(true); setLoadError(false); setProject(null); setActiveTab('overview')
     fetch(`/api/projects?slug=${encodeURIComponent(String(params.slug))}`)
       .then(async r => {
         if (r.status === 404) return null
@@ -322,6 +325,7 @@ export default function ProjectDetailPage() {
         return r.json()
       })
       .then((found: Project | null) => {
+        if (cancelled) return
         if (found && found.id) setProject(found)
         else {
           const sample = findGateProject(String(params.slug)) ?? findSampleProject(String(params.slug))
@@ -330,11 +334,13 @@ export default function ProjectDetailPage() {
         setLoading(false)
       })
       .catch(() => {
+        if (cancelled) return
         const sample = findGateProject(String(params.slug)) ?? findSampleProject(String(params.slug))
         if (sample) setProject(sample as Project)
         else setLoadError(true)
         setLoading(false)
       })
+    return () => { cancelled = true }
   }, [params.slug, reloadKey])
 
   useEffect(() => {
@@ -384,7 +390,7 @@ export default function ProjectDetailPage() {
   }
   const stack = [...new Set(parseStringList(project.stack))]
   const screenshots = parseStringList(project.screenshots)
-  const allImages = [project.banner, ...screenshots].map((u) => safeMediaSrc(u)).filter(Boolean) as string[]
+  const allImages = [...new Set([project.banner, ...screenshots].map((u) => safeMediaSrc(u)).filter(Boolean) as string[])]
   const diagrams = parseArchitectureDiagrams(project.architectureDiagrams)
 
   const tabs = [
@@ -477,7 +483,7 @@ export default function ProjectDetailPage() {
                 {allImages.map((src, i) => (
                   <div key={src + i} className="aspect-video w-[92%] shrink-0 snap-center overflow-hidden rounded-3xl bg-muted sm:w-[80%]">
                     {/\.(mp4|webm|mov)(\?|$)/i.test(src) ? (
-                      <video src={src} autoPlay muted loop playsInline className="h-full w-full object-cover" aria-label={`${project.title} clip ${i + 1}`} />
+                      <video src={src} autoPlay muted loop playsInline controls preload="metadata" className="h-full w-full object-cover" aria-label={`${project.title} clip ${i + 1}`} />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element -- admin screenshot/GIF
                       <img src={src} alt={`${project.title} ${i + 1}`} loading="lazy" decoding="async" className="ken-burns h-full w-full object-cover" />
@@ -525,10 +531,12 @@ export default function ProjectDetailPage() {
                 <div className="prose prose-neutral dark:prose-invert max-w-none">
                   <ContentRenderer content={project.description} />
                 </div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Calendar className="h-4 w-4" />
-                  {Number.isNaN(Date.parse(project.createdAt)) ? '' : format(new Date(project.createdAt), 'MMMM yyyy')}
-                </div>
+                {!Number.isNaN(Date.parse(project.createdAt)) && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Calendar className="h-4 w-4" />
+                    {format(new Date(project.createdAt), 'MMMM yyyy')}
+                  </div>
+                )}
 
                 {/* Embeds */}
                 {project.embeds && <EmbedList urls={project.embeds} />}
