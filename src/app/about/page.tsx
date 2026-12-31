@@ -180,7 +180,6 @@ export default function AboutPage() {
               <p className="text-sm text-muted-foreground">Bangalore, India</p>
             </motion.div>
           </motion.section>
-          )}
 
           {/* Certifications — clickable links */}
           <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>

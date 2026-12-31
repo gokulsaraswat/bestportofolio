@@ -264,3 +264,4 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Phone occlusion: expanded music panel lifted above Ask AI launcher+hint stack (was sliding under them, hiding collapse/repeat/volume), internal scroll on short screens. Tablet/laptop unchanged (no overlap at md+).
 - Ask AI: plain small "Ask about my work" text, no background, above glassy launcher, bold/unbold + back-forth 2s pulse (verified, +nowrap guard).
 - Tests: bun transpile 2/2, static spec checks 11/11, diff-check clean. No Next build (no node_modules/NODE_AUTH_TOKEN).
+- Build fix: stray ` )}` after Education section in about/page.tsx broke Turbopack production build (deployment dpl_8Hrc9arQ ERROR, not daily-limit); removed, all src TS/TSX transpile PASS.
