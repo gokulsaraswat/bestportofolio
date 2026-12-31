@@ -38,13 +38,13 @@ function TypeIcon({ type }: { type: string }) {
 export function BlogCard({ blog }: { blog: Blog }) {
   return (
     <Link href={`/blog/${blog.slug}`} className="block group">
-    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
+    <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {blog.coverImage ? (
         <div className="aspect-video overflow-hidden bg-muted">
           <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
         </div>
       ) : null}
-      <CardContent className="p-5">
+      <CardContent className="px-0 py-5">
         <div className="flex items-center gap-2 mb-2">
           <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-primary">
             <TypeIcon type={blog.type} />
@@ -88,7 +88,7 @@ export function ProjectCard({ project }: { project: Project }) {
 
   return (
     <div onClick={handleCardClick} className="block group cursor-pointer">
-    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
+    <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
         {project.banner ? (
           <img src={project.banner} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
@@ -117,7 +117,7 @@ export function ProjectCard({ project }: { project: Project }) {
           </div>
         )}
       </div>
-      <CardContent className="p-5">
+      <CardContent className="px-0 py-5">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{project.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{project.shortDesc}</p>
         {stack.length > 0 && (
@@ -132,7 +132,7 @@ export function ProjectCard({ project }: { project: Project }) {
               target="_blank"
               rel="noreferrer"
               onClick={e => e.stopPropagation()}
-              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 h-8 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 min-h-11 px-4 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               <ExternalLink className="h-3 w-3" />Visit
             </a>
@@ -143,7 +143,7 @@ export function ProjectCard({ project }: { project: Project }) {
               target="_blank"
               rel="noreferrer"
               onClick={e => e.stopPropagation()}
-              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 h-8 px-3 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 min-h-11 px-4 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               <Download className="h-3 w-3" />Download
             </a>
@@ -154,7 +154,7 @@ export function ProjectCard({ project }: { project: Project }) {
               target="_blank"
               rel="noreferrer"
               onClick={e => e.stopPropagation()}
-              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 h-8 px-3 rounded-md border border-input bg-background hover:bg-accent transition-colors"
+              className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 min-h-11 px-4 rounded-full border border-input bg-background hover:bg-accent transition-colors"
             >
               <Github className="h-3 w-3" />Code
             </a>
@@ -169,13 +169,13 @@ export function ProjectCard({ project }: { project: Project }) {
 export function CourseCard({ course }: { course: Course }) {
   return (
     <Link href={`/courses/${course.slug}`} className="block group">
-    <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
+    <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {course.banner ? (
         <div className="aspect-video overflow-hidden bg-muted">
           <img src={course.banner} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
         </div>
       ) : null}
-      <CardContent className="p-5">
+      <CardContent className="px-0 py-5">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{course.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{course.description}</p>
         <div className="flex items-center justify-between">
@@ -192,7 +192,7 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
   return (
     <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
-        <Card key={i}><CardContent className="p-5 space-y-3">
+        <Card key={i} className="rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none"><CardContent className="px-0 py-5 space-y-3">
           <Skeleton className="h-32 w-full rounded" />
           <Skeleton className="h-5 w-3/4" />
           <Skeleton className="h-4 w-full" />

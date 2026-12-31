@@ -435,7 +435,7 @@ export default function CourseDetailPage() {
                   </motion.div>
                 </AnimatePresence>
               ) : (
-                <div className="rounded-xl border-2 border-dashed p-16 text-center">
+                <div className="border-y border-dashed border-border px-4 py-12 text-center">
                   <BookOpen className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
                   <p className="text-sm text-muted-foreground">Select a chapter from the sidebar to start reading.</p>
                 </div>

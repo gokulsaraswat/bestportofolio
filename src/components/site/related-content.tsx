@@ -151,10 +151,10 @@ export function RelatedContent({ entityType, currentSlug, currentTags = [], limi
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.35, delay: i * 0.1 }}
-              className="min-w-[280px] snap-start sm:min-w-0"
+              className="min-w-[min(280px,85vw)] snap-start sm:min-w-0"
             >
               <Link href={`${basePath}/${item.slug}`} className="block group">
-                <Card className="overflow-hidden border-border/50 hover:border-border transition-all duration-300 hover:shadow-lg hover:shadow-primary/5 hover:scale-[1.02] h-full py-0 gap-0">
+                <Card className="h-full gap-0 overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent py-0 shadow-none transition-colors hover:border-primary/40">
                   {/* Image / placeholder */}
                   <div className="aspect-[16/9] relative overflow-hidden">
                     {image ? (

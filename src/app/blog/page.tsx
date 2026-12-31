@@ -171,7 +171,7 @@ export default function BlogPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border-2 border-dashed p-16 text-center">
+            <div className="border-y border-dashed border-border px-4 py-12 text-center">
               <p className="text-muted-foreground">{search || typeFilter !== 'all' || categoryFilter || selectedTags.length > 0 ? 'No posts match your filters.' : 'No blog posts yet.'}</p>
               {(search || typeFilter !== 'all' || categoryFilter || selectedTags.length > 0) && (
                 <button onClick={() => { setSearch(''); setTypeFilter('all'); setCategoryFilter(''); setSelectedTags([]) }} className="mt-2 text-sm text-primary hover:underline">Clear all filters</button>

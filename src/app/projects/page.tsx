@@ -124,7 +124,7 @@ export default function ProjectsPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border-2 border-dashed p-16 text-center">
+            <div className="border-y border-dashed border-border px-4 py-12 text-center">
               <p className="text-muted-foreground">{search || selectedSkills.length > 0 ? 'No projects match your filters.' : 'No projects yet. Add them from the admin panel!'}</p>
               {(search || selectedSkills.length > 0) && (
                 <button onClick={() => { setSearch(''); setSelectedSkills([]) }} className="mt-2 text-sm text-primary hover:underline">Clear all filters</button>

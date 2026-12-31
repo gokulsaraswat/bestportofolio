@@ -471,7 +471,7 @@ export default function ProjectDetailPage() {
             {activeTab === 'technical' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
                 {!hasTechnical ? (
-                  <div className="rounded-xl border-2 border-dashed p-10 text-center">
+                  <div className="border-y border-dashed border-border px-4 py-10 text-center">
                     <Code2 className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
                     <p className="text-sm text-muted-foreground">No technical details added yet. The admin can add architecture diagrams, CI/CD configs, DB schemas, and more.</p>
                   </div>

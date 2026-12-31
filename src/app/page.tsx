@@ -263,7 +263,7 @@ export default function Home() {
             {loading ? (
               <LoadingCards count={2} />
             ) : loadError && featuredProjects.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed p-12 text-center">
+              <div className="border-y border-dashed border-border px-4 py-10 text-center">
                 <p className="text-muted-foreground">Couldn&apos;t load the latest systems right now.</p>
                 <button onClick={() => window.location.reload()} className="mt-2 text-sm font-medium text-primary hover:underline">
                   Try again
@@ -276,7 +276,7 @@ export default function Home() {
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border-2 border-dashed p-12 text-center">
+              <div className="border-y border-dashed border-border px-4 py-10 text-center">
                 <p className="text-muted-foreground">
                   {activeSkill ? 'No featured system matches that skill.' : 'Featured systems are on the way.'}
                 </p>

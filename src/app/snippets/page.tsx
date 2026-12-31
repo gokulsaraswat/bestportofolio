@@ -384,7 +384,7 @@ export default function SnippetsPage() {
         </motion.div>
 
         {/* Type Filter Bar */}
-        <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
+        <div className="filter-row mb-4 flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-hide">
           <button
             onClick={() => setTypeFilter("all")}
             className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
@@ -413,7 +413,7 @@ export default function SnippetsPage() {
         
         {/* Category Filter */}
         {allCategories.length > 0 && (
-          <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-2 scrollbar-hide">
+          <div className="filter-row mb-4 flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-hide">
             {allCategories.map((cat) => (
               <button
                 key={cat}
@@ -442,10 +442,10 @@ export default function SnippetsPage() {
               placeholder="Search snippets... (press / to focus)"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setFocusedIdx(-1); }}
-              className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-colors"
+              className="min-h-11 w-full rounded-full border border-border bg-card py-2.5 pl-9 pr-11 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary transition-colors"
             />
             {search && (
-              <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
+              <button onClick={() => setSearch("")} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground">
                 <X className="w-4 h-4" />
               </button>
             )}
@@ -454,9 +454,9 @@ export default function SnippetsPage() {
           <div className="relative" ref={tagDropdownRef}>
             <button
               onClick={() => setShowTagDropdown(!showTagDropdown)}
-              className={`inline-flex items-center gap-2 px-3 py-2.5 text-sm rounded-xl border transition-colors whitespace-nowrap ${
+              className={`inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm rounded-full border transition-colors whitespace-nowrap ${
                 tagFilters.length > 0
-                  ? "border-blue-500 bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-500/50"
+                  ? "border-primary bg-primary/10 text-primary"
                   : "border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800"
               }`}
             >
@@ -466,7 +466,7 @@ export default function SnippetsPage() {
             </button>
 
             {showTagDropdown && (
-              <div className="absolute right-0 top-full mt-1 w-64 max-h-60 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-lg z-50">
+              <div className="absolute right-0 top-full z-50 mt-1 max-h-[min(15rem,60dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg">
                 <div className="p-2 border-b border-gray-100 dark:border-gray-700">
                   <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                     Select up to {MAX_TAG_FILTERS} tags
@@ -561,7 +561,7 @@ export default function SnippetsPage() {
           <div className="text-center py-20 text-gray-400">
             <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No results match your filters</p>
-            <button onClick={() => { setSearch(""); setTypeFilter("all");  setCategoryFilter(""); setTagFilters([]); }} className="text-sm text-blue-600 dark:text-blue-400 hover:underline mt-1">
+            <button onClick={() => { setSearch(""); setTypeFilter("all");  setCategoryFilter(""); setTagFilters([]); }} className="mt-1 inline-flex min-h-11 items-center text-sm text-primary hover:underline">
               Clear all filters
             </button>
           </div>
@@ -583,12 +583,12 @@ export default function SnippetsPage() {
                   viewport={{ once: true }}
                   transition={{ delay: idx * 0.03 }}
                   onClick={() => { setDetailId(s.id); setDetailTab(0); }}
-                  className={`group relative rounded-xl border p-4 cursor-pointer transition-all hover:shadow-md hover:-translate-y-0.5 ${
+                  className={`group relative cursor-pointer border-b p-4 transition-colors ${
                     isCompared
-                      ? "border-blue-400 dark:border-blue-500/50 bg-blue-50/50 dark:bg-blue-900/10 ring-1 ring-blue-400/30"
+                      ? "border-primary/60 bg-primary/5"
                       : isFocused
-                      ? "border-blue-500 dark:border-blue-400 bg-gray-50 dark:bg-gray-800/50 ring-2 ring-blue-500/30"
-                      : "border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 bg-white dark:bg-gray-900"
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                      : "border-border/60 hover:border-primary/40 bg-transparent"
                   }`}
                 >
                   {/* Header */}
@@ -597,7 +597,7 @@ export default function SnippetsPage() {
                     <div className="flex items-center gap-1 shrink-0">
                       <button
                         onClick={(e) => { e.stopPropagation(); toggleCompare(s.id); }}
-                        className={`p-1 rounded-md transition-colors ${isCompared ? "text-blue-600 dark:text-blue-400 bg-blue-100 dark:bg-blue-900/30" : "text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"}`}
+                        className={`grid h-11 w-11 place-items-center rounded-full transition-colors ${isCompared ? "text-primary bg-primary/10" : "text-muted-foreground hover:text-foreground"}`}
                         title={isCompared ? "Remove from compare" : "Compare (max 3)"}
                       >
                         <GitCompare className="w-3.5 h-3.5" />
@@ -667,8 +667,8 @@ export default function SnippetsPage() {
               </h2>
               <div className={`grid gap-3 ${compareIds.size === 2 ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1 lg:grid-cols-3"}`}>
                 {compareSnippets.map((s) => (
-                  <div key={s.id} className="rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-                    <div className="flex items-center justify-between px-3 py-2 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
+                  <div key={s.id} className="overflow-hidden border-y border-border">
+                    <div className="flex items-center justify-between px-1 py-2 border-b border-border">
                       <span className="text-sm font-medium text-gray-900 dark:text-white truncate">{s.title}</span>
                       <div className="flex items-center gap-1.5 shrink-0 ml-2">
                         <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${getTypeColor(s.type)}`}>{s.type}</span>
@@ -677,7 +677,7 @@ export default function SnippetsPage() {
                         )}
                       </div>
                     </div>
-                    <div className="overflow-auto max-h-[500px]">
+                    <div className="max-h-[min(500px,70dvh)] overflow-auto overscroll-contain">
                       <SyntaxHighlighter
                         language={getHljsLang(s.language)}
                         style={resolvedTheme === "dark" ? oneDark : oneLight}
@@ -704,13 +704,13 @@ export default function SnippetsPage() {
             ═══════════════════════════════════════════════════════ */}
         <AnimatePresence>
           {detailSnippet && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-gray-900/50 backdrop-blur-sm">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:px-6">
               <motion.div
                 ref={detailRef}
                 initial={{ opacity: 0, scale: 0.95, y: 20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="w-full max-w-5xl max-h-[90vh] flex flex-col bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl overflow-hidden relative"
+                className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
               >
                 {/* Header */}
                 <div className="border-b border-gray-200 dark:border-gray-800 px-4 sm:px-6 py-4 shrink-0 bg-white dark:bg-gray-900">

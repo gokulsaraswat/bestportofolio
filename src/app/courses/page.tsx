@@ -27,7 +27,7 @@ export default function CoursesPage() {
           </motion.div>
 
           {loading ? <LoadingCards count={2} /> : courses.length > 0 ? (
-            <div className="grid gap-6 sm:grid-cols-2">
+            <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {courses.map((course, i) => (
                 <motion.div key={course.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1, duration: 0.5 }}>
                   <CourseCard course={course} />
@@ -35,7 +35,7 @@ export default function CoursesPage() {
               ))}
             </div>
           ) : (
-            <div className="rounded-xl border-2 border-dashed p-16 text-center">
+            <div className="border-y border-dashed border-border px-4 py-12 text-center">
               <p className="text-muted-foreground">No courses yet.</p>
             </div>
           )}

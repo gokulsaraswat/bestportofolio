@@ -107,7 +107,7 @@ export default function AboutPage() {
           {/* Education */}
           <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Education</h2>
-            <motion.div className="rounded-xl border p-6 hover:shadow-sm transition-shadow" variants={item}>
+            <motion.div className="border-t border-border pt-6 transition-colors" variants={item}>
               <h3 className="font-semibold">BE in Information Science and Engineering</h3>
               <p className="text-sm text-muted-foreground">BMS Institute Of Technology and Management &middot; August 2019 &ndash; June 2023</p>
               <p className="text-sm text-muted-foreground">Bangalore, India</p>
@@ -143,7 +143,7 @@ export default function AboutPage() {
                 <motion.div key={i} variants={item} whileHover={{ y: -2 }}>
                   {ach.url ? (
                     <a href={ach.url} target="_blank" rel="noreferrer" className="block">
-                      <div className="rounded-xl border p-6 hover:shadow-sm hover:border-primary/30 transition-all group">
+                      <div className="border-t border-border pt-6 hover:border-primary/40 transition-colors group">
                         <p className="text-3xl font-bold text-primary">{ach.title}</p>
                         <p className="text-sm font-medium mt-1">{ach.subtitle}</p>
                         <p className="text-xs text-muted-foreground mt-1">{ach.description}</p>
@@ -151,7 +151,7 @@ export default function AboutPage() {
                       </div>
                     </a>
                   ) : (
-                    <div className="rounded-xl border p-6 hover:shadow-sm transition-shadow">
+                    <div className="border-t border-border pt-6 transition-colors">
                       <p className="text-3xl font-bold text-primary">{ach.title}</p>
                       <p className="text-sm font-medium mt-1">{ach.subtitle}</p>
                       <p className="text-xs text-muted-foreground mt-1">{ach.description}</p>
@@ -170,7 +170,7 @@ export default function AboutPage() {
                 href="https://twitter.com/gokulsaraswat"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
               >
                 Twitter / X
               </a>
@@ -178,7 +178,7 @@ export default function AboutPage() {
                 href="https://www.linkedin.com/in/gokulsaraswat"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
               >
                 LinkedIn
               </a>
@@ -186,7 +186,7 @@ export default function AboutPage() {
                 href="https://github.com/gokulsaraswat"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-5 py-3 text-sm font-medium hover:border-primary/50 transition-colors"
               >
                 GitHub
               </a>
@@ -206,7 +206,7 @@ export default function AboutPage() {
           <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Engineering Philosophy</h2>
             <div className="grid gap-6 sm:grid-cols-2">
-              <motion.div className="rounded-xl border p-6 hover:shadow-sm transition-shadow" variants={item} whileHover={{ y: -2 }}>
+              <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
                 <h3 className="font-semibold mb-2">Code Reviews</h3>
                 <p className="text-sm text-muted-foreground">
                   I believe in constructive, empathetic code reviews. I focus on maintaining consistency with project style guides,
@@ -214,7 +214,7 @@ export default function AboutPage() {
                   Every review should leave the codebase better than it was found.
                 </p>
               </motion.div>
-              <motion.div className="rounded-xl border p-6 hover:shadow-sm transition-shadow" variants={item} whileHover={{ y: -2 }}>
+              <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
                 <h3 className="font-semibold mb-2">Agile &amp; Scrum</h3>
                 <p className="text-sm text-muted-foreground">
                   Experienced in Sprint Planning, backlog grooming, and breaking down monolithic business requirements into technical tasks.

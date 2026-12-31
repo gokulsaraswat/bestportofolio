@@ -77,7 +77,7 @@ export default function ContactPage() {
 
             {/* Form */}
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="lg:col-span-3">
-              <form onSubmit={handleSubmit} className="rounded-xl border p-6 space-y-4">
+              <form onSubmit={handleSubmit} className="border-t border-border pt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="name">Name *</Label>

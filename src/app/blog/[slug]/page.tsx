@@ -85,7 +85,7 @@ function ResourcesSection({ links }: { links: ResourceLink[] }) {
           return (
             <Card
               key={`${i}-${href}`}
-              className="overflow-hidden transition-all hover:shadow-md hover:border-primary/40"
+              className="overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors hover:border-primary/40"
             >
               <a
                 href={href}
@@ -273,7 +273,7 @@ export default function BlogDetailPage() {
                 />
               )}
               {blog.type === 'tweet' && (
-                <div className="rounded-xl border p-4">
+                <div className="border-y border-border py-4">
                   <blockquote className="text-sm">{blog.content || blog.excerpt}</blockquote>
                   <a href={blog.embedUrl} target="_blank" rel="noreferrer" className="text-xs text-primary mt-2 inline-block hover:underline">
                     View on X.com
@@ -307,7 +307,7 @@ export default function BlogDetailPage() {
               initial={{ opacity: 0, y: 10 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="mt-8 rounded-xl border border-dashed p-6"
+              className="mt-8 border-y border-dashed border-border py-6"
             >
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Behind the Scenes</h3>
               <div className="prose prose-sm prose-neutral dark:prose-invert max-w-none">
