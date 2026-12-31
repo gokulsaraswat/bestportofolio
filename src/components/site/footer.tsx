@@ -28,6 +28,9 @@ const columns: FooterColumn[] = [
     title: 'Apps',
     links: [
       { label: 'GSpace', href: 'https://g-space-mauve.vercel.app/' },
+      { label: 'G Mobilize', href: 'https://gokulmobilize.vercel.app/apps/' },
+      { label: 'Admin', href: '/admin' },
+      { label: 'Super Admin', href: 'https://admin-eta-six-83.vercel.app/login' },
       { label: 'Markdown Studio', href: 'https://gokulsaraswat.github.io/Markdown-studio/' },
     ],
   },
@@ -96,6 +99,7 @@ export function Footer() {
     .map((column) => ({
       ...column,
       links: column.links.filter((link) => {
+        if (link.href === '/admin' && settings.showAdminLink === false) return false
         const key = SECTION_SETTING[link.href]
         return !key || settings[key] !== false
       }),

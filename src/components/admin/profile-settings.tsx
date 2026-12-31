@@ -554,6 +554,7 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="maintenanceMode" label="Maintenance mode" desc="Visitors see the message below; /admin stays open" />
             <Text ctx={ctx} k="maintenanceMessage" label="Maintenance Message" wide />
             <Heading>Stats & contact email</Heading>
+            <Toggle ctx={ctx} k="showAdminLink" label="Admin link in footer" desc="Off hides the /admin footer link (page stays reachable directly)" />
             <Toggle ctx={ctx} k="showVisitorCount" label="Visitor counter" desc="Counts sessions, shown in footer" />
             <Toggle ctx={ctx} k="showGithubStats" label="GitHub stats" desc="From Social sync cache, shown in footer" />
             <Toggle ctx={ctx} k="showContactEmail" label="Show contact email" desc="Uses the address below instead of profile email" />

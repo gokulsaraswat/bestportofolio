@@ -132,6 +132,7 @@ export const SITE_SETTINGS = {
   showNotifications: b(true),
   showVisitorSettingsButton: b(true),
   showBackToTop: b(true),
+  showAdminLink: b(true),
   enableKeyboardShortcuts: b(true),
   showBottomNav: b(true),
   showAnnouncement: b(false),
