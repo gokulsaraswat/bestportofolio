@@ -19,6 +19,7 @@ interface Project {
 
 export default function ProjectsPage() {
   const settings = useAppSettings()
+  const str = (key: string, fallback: string) => typeof settings[key] === 'string' && (settings[key] as string).trim() ? (settings[key] as string) : fallback
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -84,8 +85,8 @@ export default function ProjectsPage() {
       <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-6xl">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-2 flex flex-wrap items-baseline gap-x-3">
-            <h1 className="text-3xl font-bold sm:text-4xl">Projects</h1>
-            <p className="text-sm text-muted-foreground">A curated selection of my work — quality over quantity</p>
+            <h1 className="text-3xl font-bold sm:text-4xl">{str('projectsPageHeading', 'Projects')}</h1>
+            <p className="text-sm text-muted-foreground">{str('projectsPageSubheading', 'A curated selection of my work — quality over quantity')}</p>
           </motion.div>
 
           {settings.showListFilters !== false && (
@@ -93,7 +94,7 @@ export default function ProjectsPage() {
               <FilterSearch
                 value={search}
                 onChange={(v) => { setSearch(v); resetPage() }}
-                placeholder="Search"
+                placeholder={str('projectsSearchPlaceholder', 'Search')}
                 label="Search projects"
               />
               <div className="flex shrink-0 rounded-full bg-muted p-1" role="group" aria-label="Office or personal projects">
@@ -126,7 +127,7 @@ export default function ProjectsPage() {
           {loading ? <LoadingCards count={6} /> : loadError && projects.length === 0 && settings.showSampleContent === false ? (
             <div className="border-y border-dashed border-border px-4 py-12 text-center" role="alert">
               <p className="text-muted-foreground">Couldn&apos;t load right now. Check your connection and try again.</p>
-              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+              <button onClick={() => setReloadKey(k => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">{str('retryLabel', 'Retry')}</button>
             </div>
           ) : paged.items.length > 0 ? (
             <>
@@ -141,9 +142,9 @@ export default function ProjectsPage() {
             </>
           ) : (
             <div className="border-y border-dashed border-border px-4 py-12 text-center">
-              <p className="text-muted-foreground">{hasFilters ? 'No projects match your filters.' : 'No projects yet. Add them from the admin panel!'}</p>
+              <p className="text-muted-foreground">{hasFilters ? str('projectsNoMatchText', 'No projects match your filters.') : str('projectsEmptyText', 'No projects yet. Add them from the admin panel!')}</p>
               {hasFilters && (
-                <button onClick={clearFilters} className="mt-2 inline-flex min-h-11 items-center text-sm text-primary hover:underline">Clear all filters</button>
+                <button onClick={clearFilters} className="mt-2 inline-flex min-h-11 items-center text-sm text-primary hover:underline">{str('clearFiltersLabel', 'Clear all filters')}</button>
               )}
             </div>
           )}

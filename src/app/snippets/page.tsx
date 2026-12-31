@@ -205,6 +205,7 @@ function getLangColor(lang: string): string {
 export default function SnippetsPage() {
   const { resolvedTheme } = useTheme();
   const settings = useAppSettings();
+  const str = (key: string, fallback: string) => typeof settings[key] === 'string' && (settings[key] as string).trim() ? (settings[key] as string) : fallback
   const [page, setPage, resetPage] = usePageParam();
   const [snippets, setSnippets] = useState<CodeSnippet[]>([]);
   const [loading, setLoading] = useState(true);
@@ -433,8 +434,8 @@ export default function SnippetsPage() {
       <main id="main-content" className="flex-1 w-full mx-auto max-w-6xl px-4 pt-20 pb-8 sm:px-6 lg:px-8"> 
         {/* Header */}
         <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-2 flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Snippets</h1>
-          <p className="text-sm text-muted-foreground">Code, HLD, LLD &amp; API designs</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">{str('snippetsPageHeading', 'Snippets')}</h1>
+          <p className="text-sm text-muted-foreground">{str('snippetsPageSubheading', 'Code, HLD, LLD & API designs')}</p>
         </motion.div>
 
         {settings.showListFilters !== false && (
@@ -443,7 +444,7 @@ export default function SnippetsPage() {
               inputRef={searchRef}
               value={search}
               onChange={(v) => { setSearch(v); setFocusedIdx(-1); resetPage(); }}
-              placeholder="Search"
+              placeholder={str('snippetsSearchPlaceholder', 'Search')}
               label="Search snippets"
             />
             <FilterSelect
@@ -512,15 +513,15 @@ export default function SnippetsPage() {
         {!loading && loadError && settings.showSampleContent === false && (
           <div className="border-y border-dashed border-border px-4 py-16 text-center" role="alert">
             <p className="text-muted-foreground">Couldn&apos;t load snippets right now.</p>
-            <button onClick={() => setReloadKey((k) => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
+            <button onClick={() => setReloadKey((k) => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">{str('retryLabel', 'Retry')}</button>
           </div>
         )}
 
         {!loading && !loadError && allSnippets.length === 0 && (
           <div className="text-center py-10 text-muted-foreground">
             <Code2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
-            <p className="text-lg font-medium">No snippets yet</p>
-            <p className="text-sm mt-1">Check back later for code, designs, and more.</p>
+            <p className="text-lg font-medium">{str('snippetsEmptyText', 'No snippets yet')}</p>
+            <p className="text-sm mt-1">{str('snippetsEmptySubtext', 'Check back later for code, designs, and more.')}</p>
           </div>
         )}
 

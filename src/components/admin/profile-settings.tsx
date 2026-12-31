@@ -13,7 +13,7 @@ import { useState, useEffect } from "react";
 import {
   Save, RotateCcw, Loader2, User, Palette, Layout, Type, Zap, Globe,
   MousePointer2, Music, Smartphone, Share2, Blocks, Database, RefreshCw,
-  AlertCircle, CheckCircle2, Monitor, Moon, Sun, ClipboardCopy,
+  AlertCircle, CheckCircle2, Monitor, Moon, Sun, ClipboardCopy, Eye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTheme } from "next-themes";
 import { MusicSettings } from "./music-settings";
 import { editorPlaylist, sanitizeMusicPlaylist, type MusicTrack } from "@/lib/music";
-import { SITE_SETTINGS } from "@/lib/settings-registry";
+import { SITE_SETTINGS, SITE_COPY_FIELDS } from "@/lib/settings-registry";
+import { SitePreview } from "./site-preview";
 import { MDX_COMPONENT_NAMES } from "@/lib/mdx";
 
 type Value = string | boolean | number;
@@ -70,6 +71,7 @@ const TABS = [
   { id: "mdx", label: "MDX", icon: Blocks },
   { id: "backup", label: "Backup", icon: Database },
   { id: "footer", label: "Footer", icon: Layout },
+  { id: "copy", label: "Site copy", icon: Type },
 ];
 
 function safeParseStringArray(value: unknown): string[] {
@@ -190,6 +192,8 @@ export function ProfileSettings() {
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState("profile");
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [copyFilter, setCopyFilter] = useState("");
   const [typingLines, setTypingLines] = useState<string[]>(["Backend SDE", "Java / Spring Boot"]);
 
   const showMessage = (type: "success" | "error", text: string) => {
@@ -327,9 +331,8 @@ export function ProfileSettings() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-gray-900 dark:text-white">Settings</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400">
-            Every setting here is live on the public site after Save.
+          <p className="text-[13px] text-gray-500 dark:text-gray-400">
+            Live on the public site after Save. Preview shows unsaved edits.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -338,6 +341,9 @@ export function ProfileSettings() {
               {changedKeys.length} unsaved change{changedKeys.length === 1 ? "" : "s"}
             </span>
           )}
+          <Button variant="outline" size="sm" onClick={() => setPreviewOpen((v) => !v)} aria-expanded={previewOpen}>
+            <Eye className="mr-1 h-3.5 w-3.5" />{previewOpen ? "Hide preview" : "Preview"}
+          </Button>
           <Button variant="outline" size="sm" onClick={copySettingsJson}>
             <ClipboardCopy className="mr-1 h-3.5 w-3.5" />Copy JSON
           </Button>
@@ -362,6 +368,15 @@ export function ProfileSettings() {
         </div>
       )}
 
+      {previewOpen && (
+        <div className="flex h-[min(72dvh,640px)] flex-col overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
+          <SitePreview
+            settings={Object.fromEntries(Object.entries(settings).filter(([k]) => !["phone", "contactEmail", "chatSystemPromptExtra", "resumeData"].includes(k)))}
+            onClose={() => setPreviewOpen(false)}
+          />
+        </div>
+      )}
+
       <div className="scrollbar-hide flex gap-1 overflow-x-auto border-b border-gray-200 pb-1 dark:border-gray-700" role="tablist" aria-label="Settings sections">
         {TABS.map((tab) => (
           <button
@@ -369,7 +384,7 @@ export function ProfileSettings() {
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"}`}
+            className={`inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 text-[13px] font-medium transition-colors ${activeTab === tab.id ? "border-primary text-primary" : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"}`}
           >
             <tab.icon className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">{tab.label}</span>
@@ -377,7 +392,7 @@ export function ProfileSettings() {
         ))}
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-6">
+      <div className="rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900 sm:p-4">
         {activeTab === "profile" && (
           <div className="space-y-4">
             <Heading>Profile information</Heading>
@@ -933,6 +948,37 @@ export function ProfileSettings() {
           </div>
         )}
 
+        {activeTab === "copy" && (
+          <div className="space-y-3">
+            <Heading>Site copy A–Z</Heading>
+            <Note>Every public heading, label, order and toggle. Defaults are the current site copy; edits preview live above, Save makes them permanent.</Note>
+            <Input type="search" value={copyFilter} onChange={(e) => setCopyFilter(e.target.value)}
+              placeholder="Filter copy fields (e.g. nav, about, footer)" aria-label="Filter copy fields"
+              className="h-10 rounded-full" />
+            {[...new Set(SITE_COPY_FIELDS.map((f) => f.group))].map((group) => {
+              const fields = SITE_COPY_FIELDS.filter((f) => f.group === group &&
+                (!copyFilter.trim() || `${f.group} ${f.label} ${f.key}`.toLowerCase().includes(copyFilter.trim().toLowerCase())));
+              if (fields.length === 0) return null;
+              return (
+                <div key={group}>
+                  <Heading>{group}</Heading>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {fields.map((f) => {
+                      const def = (SITE_SETTINGS as Record<string, { type: string }>)[f.key];
+                      return def?.type === "boolean" ? (
+                        <Toggle key={f.key} ctx={ctx} k={f.key} label={f.label} />
+                      ) : (
+                        <Text key={f.key} ctx={ctx} k={f.key} label={f.label}
+                          rows={f.rows > 0 ? f.rows : undefined} wide={f.rows > 0} />
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
         {activeTab === "backup" && (
           <div className="space-y-2">
             <Heading>Backup defaults</Heading>
@@ -953,8 +999,8 @@ export function ProfileSettings() {
       </div>
 
       {hasChanges && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 dark:bg-gray-900 lg:hidden">
-          <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full">
+        <div className="fixed inset-x-0 bottom-[calc(52px+env(safe-area-inset-bottom))] z-40 border-t border-gray-200 bg-white p-2.5 dark:border-gray-700 dark:bg-gray-900 md:bottom-0 md:pb-[max(0.625rem,env(safe-area-inset-bottom))] lg:hidden">
+          <Button onClick={handleSave} disabled={saving} className="h-10 w-full">
             {saving
               ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               : <Save className="mr-1.5 h-4 w-4" />}

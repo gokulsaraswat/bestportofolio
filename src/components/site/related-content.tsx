@@ -71,6 +71,7 @@ function getRelevanceScore(item: RelatedItem, currentTags: string[], entityType:
 }
 
 function RelatedContentInner({ entityType, currentSlug, currentTags = [], limit = 3 }: RelatedContentProps) {
+  const copySettings = useAppSettings()
   const [items, setItems] = useState<RelatedItem[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -124,7 +125,7 @@ function RelatedContentInner({ entityType, currentSlug, currentTags = [], limit 
     >
       {/* Section header */}
       <div className="flex items-center gap-4 mb-6">
-        <h2 className="text-xl font-semibold tracking-tight">You Might Also Like</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{typeof copySettings.relatedHeading === 'string' && copySettings.relatedHeading.trim() ? copySettings.relatedHeading : 'You Might Also Like'}</h2>
         {relatedItems[0]?.score > 0 && (
           <Badge variant="secondary" className="text-[10px] font-normal">by tag match</Badge>
         )}

@@ -212,7 +212,6 @@ function LoginForm({ onSuccess }: { onSuccess: (s: Session) => void }) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
-                autoFocus
               />
             </div>
             <div className="flex flex-col gap-2">
@@ -311,7 +310,6 @@ function ChangePasswordForm({ username, onDone }: { username: string; onDone: ()
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 autoComplete="current-password"
-                autoFocus
               />
             </div>
             <div className="flex flex-col gap-2">

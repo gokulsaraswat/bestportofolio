@@ -24,6 +24,7 @@ const KIND_META: Record<SavedKind, { label: string; icon: typeof FileText }> = {
 
 export default function SavedPage() {
   const settings = useAppSettings()
+  const str = (key: string, fallback: string) => typeof settings[key] === 'string' && (settings[key] as string).trim() ? (settings[key] as string) : fallback
   const max =
     typeof settings.readingListMax === 'number' && Number.isFinite(settings.readingListMax)
       ? Math.min(200, Math.max(5, Math.floor(settings.readingListMax)))
@@ -98,7 +99,7 @@ export default function SavedPage() {
       <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-3xl">
           <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-widest text-primary">
-            <Bookmark className="h-3.5 w-3.5" aria-hidden /> On this device
+            <Bookmark className="h-3.5 w-3.5" aria-hidden /> {str('savedSubheading', 'On this device')}
           </p>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{title}</h1>
@@ -144,7 +145,7 @@ export default function SavedPage() {
             <div className="mt-8 border-y border-dashed border-border py-10 text-center">
               <Bookmark className="mx-auto h-6 w-6 text-primary/70" aria-hidden />
               <p className="mt-3 text-sm text-muted-foreground">
-                Nothing saved yet. Tap the bookmark on any post, project or course and it lands here.
+                {str('savedEmptyText', 'Nothing saved yet. Tap the bookmark on any post, project or course and it lands here.')}
               </p>
               <div className="mt-4 flex flex-wrap justify-center gap-2">
                 {[

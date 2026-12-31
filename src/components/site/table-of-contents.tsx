@@ -80,6 +80,8 @@ function ensureHeadingIds(container: HTMLElement | null): Heading[] {
 }
 
 function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<HTMLElement | null> }) {
+  const copySettings = useAppSettings()
+  const tocHeading = typeof copySettings.tocHeading === 'string' && copySettings.tocHeading.trim() ? copySettings.tocHeading : 'On this page'
   const [headings, setHeadings] = useState<Heading[]>([])
   const [activeId, setActiveId] = useState<string>('')
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -207,7 +209,7 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
       <aside className="hidden lg:block" aria-label="Table of contents">
         <div className="sticky top-24">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
-            On this page
+            {tocHeading}
           </p>
           <ScrollArea className="max-h-[calc(100dvh-8rem)]">
             <div className="pr-4">{tocContent}</div>

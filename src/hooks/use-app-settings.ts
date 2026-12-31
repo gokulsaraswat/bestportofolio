@@ -55,6 +55,25 @@ function loadSettings(): Promise<AppSettings> {
   return inFlight;
 }
 
+// Admin live preview: parent /admin posts unsaved settings into the
+// preview iframe; merge public keys only, same-origin + embedded only,
+// so a random opener can never restyle a visitor's page.
+if (typeof window !== 'undefined' && window.parent !== window) {
+  window.addEventListener('message', (e: MessageEvent) => {
+    if (e.origin !== window.location.origin) return
+    const data = e.data as { type?: string; settings?: Record<string, unknown> } | null
+    if (!data || data.type !== 'portfolio-preview-settings' || !data.settings) return
+    const clean: Record<string, unknown> = {}
+    for (const [k, v] of Object.entries(data.settings)) {
+      const def = Object.hasOwn(SITE_SETTINGS, k)
+        ? (SITE_SETTINGS as Record<string, { public: boolean }>)[k] : undefined
+      if (def?.public || ['name','shortname','occupation','company','bio','tagline','avatarUrl','resumeUrl','githubUrl','linkedinUrl','twitterUrl','websiteUrl','youtube','spotify','codechef','leetcode','skills','certifications','carouselImages','codeReviewPhilosophy','agileExperience','heroTypingLines'].includes(k)) clean[k] = v
+    }
+    cachedSettings = { ...(cachedSettings ?? DEFAULTS), ...resolveStaleSamples(clean) }
+    subscribers.forEach((notify) => notify(cachedSettings as AppSettings))
+  })
+}
+
 export function useAppSettings(): AppSettings & { loading: boolean } {
   const [settings, setSettings] = useState<AppSettings>(cachedSettings ?? DEFAULTS);
   const [loading, setLoading] = useState(!cachedSettings);

@@ -31,10 +31,6 @@ const DEFAULT_CERTIFICATIONS = [
   { name: 'GDSC Cloud Track', url: 'https://developers.google.com/community/gdsc' },
 ]
 
-const achievements = [
-  { title: '3 Stars', subtitle: 'CodeChef Rating: 1414', description: '500+ problems across LeetCode, CodeChef, and GeeksforGeeks', url: 'https://www.codechef.com/' },
-  { title: '30%', subtitle: 'API Latency Reduction', description: 'Through WebLogic optimizations across global banking rollouts', url: '' },
-]
 
 export default function AboutPage() {
   const settings = useAppSettings()
@@ -65,11 +61,30 @@ export default function AboutPage() {
     } catch { /* fall through */ }
     return DEFAULT_CERTIFICATIONS
   })()
+  // Experience/education/achievements: admin JSON (Settings → Site copy),
+  // registry defaults = previous hardcoded items; junk-safe parsing.
+  const parseItems = <T,>(key: string): T[] => {
+    try {
+      const parsed: unknown = JSON.parse(str(key, '[]'))
+      return Array.isArray(parsed) ? (parsed as T[]) : []
+    } catch { return [] }
+  }
+  const experience = parseItems<{ title?: string; period?: string; org?: string; bullets?: string[] }>('experienceItems')
+    .filter((i) => i && typeof i.title === 'string')
+  const education = parseItems<{ title?: string; org?: string; detail?: string }>('educationItems')
+    .filter((i) => i && typeof i.title === 'string')
+  const achievementItems = parseItems<{ title?: string; subtitle?: string; description?: string; url?: string }>('achievementItems')
+    .filter((i) => i && typeof i.title === 'string')
+  const ord = (key: string) => {
+    const list = String(settings.aboutSectionOrder ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+    const idx = list.indexOf(key)
+    return idx >= 0 ? idx + 1 : 50
+  }
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto flex max-w-4xl flex-col">
           {/* Header */}
           <motion.div className="mb-6" initial="hidden" animate="visible" variants={fadeUp} custom={0}>
             <div className="flex items-center gap-4">
@@ -87,15 +102,15 @@ export default function AboutPage() {
                 />
               )}
               <div>
-                <h1 className="text-3xl font-bold sm:text-4xl">About {shortname || 'Me'}</h1>
+                <h1 className="text-3xl font-bold sm:text-4xl">{str('aboutHeadingPrefix', 'About')} {shortname || 'Me'}</h1>
                 <p className="mt-2 text-lg text-muted-foreground">{occupation}{company ? <> &middot; {company}</> : null}</p>
               </div>
             </div>
           </motion.div>
 
           {/* Animated stack strip (logos) — settings hide/edit */}
-          {settings.enableStackMarquee !== false && settings.showStack !== false && (
-            <motion.section className="mb-6" initial="hidden" animate="visible" variants={fadeUp} custom={1} aria-label="Tech stack">
+          {settings.showAboutStack !== false && settings.enableStackMarquee !== false && settings.showStack !== false && (
+            <motion.section style={{ order: ord('stack') }} className="mb-6" initial="hidden" animate="visible" variants={fadeUp} custom={1} aria-label="Tech stack">
               <h2 className="mb-3 text-xl font-bold">{str('stackHeading', 'Stack')}</h2>
               <StackMarquee
                 items={flattenSkills(parseSkillCategories(typeof settings.skills === 'string' ? settings.skills : undefined))}
@@ -106,13 +121,14 @@ export default function AboutPage() {
           )}
 
           {/* Summary */}
-          {(bio || tagline) && (
-            <motion.section className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
+          {settings.showAboutSummary !== false && (bio || tagline) && (
+            <motion.section style={{ order: ord('summary') }} className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
               {tagline && <motion.p className="text-lg font-medium text-primary" variants={item}>{tagline}</motion.p>}
               {bio && <motion.p className="text-lg leading-relaxed text-foreground/90 whitespace-pre-wrap" variants={item}>{bio}</motion.p>}
             </motion.section>
           )}
-          <motion.section className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
+          {settings.showAboutSummary !== false && (
+          <motion.section style={{ order: ord('summary') }} className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
             <motion.p className="text-lg leading-relaxed text-foreground/90" variants={item}>
               {str('aboutSummary', 'Developer building APIs and services with Java and Spring Boot — systems designed for failure, explained clearly.')}
             </motion.p>
@@ -120,70 +136,52 @@ export default function AboutPage() {
               {str('aboutSummary2', 'I own the end-to-end SDLC: API design, production deployments and root-cause analysis.')}
             </motion.p>
           </motion.section>
+          )}
 
-          {/* Experience */}
-          {settings.showAboutExperience !== false && (
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Experience</h2>
+          {/* Experience — admin JSON items */}
+          {settings.showAboutExperience !== false && experience.length > 0 && (
+          <motion.section style={{ order: ord('experience') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('experienceHeading', 'Experience')}</h2>
             <div className="space-y-8">
-              <motion.div className="relative pl-8 border-l-2 border-primary/20" variants={item}>
-                <motion.div
-                  className="absolute left-0 top-0 h-4 w-4 -translate-x-[9px] rounded-full bg-primary"
-                  initial={{ scale: 0 }}
-                  whileInView={{ scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.2, type: 'spring' }}
-                />
+              {experience.map((job, ji) => (
+              <motion.div key={`${job.title}-${ji}`} className="relative pl-8 border-l-2 border-primary/20" variants={item}>
+                <motion.div className="absolute left-0 top-0 h-4 w-4 -translate-x-[9px] rounded-full bg-primary"
+                  initial={{ scale: 0 }} whileInView={{ scale: 1 }} viewport={{ once: true }}
+                  transition={{ delay: 0.2, type: 'spring' }} />
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
-                  <h3 className="font-semibold">Associate Consultant</h3>
-                  <span className="text-sm text-muted-foreground">3 Years</span>
+                  <h3 className="font-semibold">{job.title}</h3>
+                  {job.period && <span className="text-sm text-muted-foreground">{job.period}</span>}
                 </div>
-                <p className="text-sm font-medium text-primary mb-3">Oracle Financial Services Software &middot; Bangalore, India</p>
+                {job.org && <p className="text-sm font-medium text-primary mb-3">{job.org}</p>}
                 <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Designed and implemented a Report Microservice to aggregate complex transactional and audit data from Oracle BIP using optimized SQL, delivering Base64-encoded PDF/Excel output via Spring Boot REST APIs.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Integrated reporting services as virtual layers in Oracle Banking Microservices Architecture (OBX) using OJET, designing dynamic menu hierarchies for custom enterprise banking modules.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Engineered end-to-end backend integrations and WebLogic server optimizations, <span className="font-semibold text-foreground">decreasing API transaction latency by 30%</span> across multiple global banking rollouts.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Formulated 30+ RESTful APIs utilizing standardized microservices configuration, mitigating system integration friction and ensuring atomic transactional behavior.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Delivered Tier-3 production support for high-availability banking apps, resolving 100+ critical production bottlenecks (RCA) to maintain <span className="font-semibold text-foreground">98% system uptime</span>.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Managed EOD batch processing and data migration for 1 year of historical core banking transactions, guaranteeing <span className="font-semibold text-foreground">99.9% data integrity</span> and zero cutover loss.</span></li>
+                  {(Array.isArray(job.bullets) ? job.bullets : []).filter((x) => typeof x === 'string').map((bullet, bi) => (
+                    <li key={bi} className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>{bullet}</span></li>
+                  ))}
                 </ul>
               </motion.div>
-
-              <motion.div className="relative pl-8 border-l-2 border-primary/20" variants={item}>
-                <motion.div
-                  className="absolute left-0 top-0 h-4 w-4 -translate-x-[9px] rounded-full bg-primary/60"
-                  initial={{ scale: 0 }}
-                  whileInView={{ scale: 1 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: 0.2, type: 'spring' }}
-                />
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1">
-                  <h3 className="font-semibold">SDE Intern</h3>
-                  <span className="text-sm text-muted-foreground">Feb 2023 &ndash; Jul 2023</span>
-                </div>
-                <p className="text-sm font-medium text-primary mb-3">Devsnest &middot; Bangalore, India</p>
-                <ul className="space-y-2 text-sm text-muted-foreground">
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Developed a React-JS frontend featuring Firebase Authentication and Redis caching, reducing application latency by 30%.</span></li>
-                  <li className="flex gap-2"><span className="text-primary mt-1 shrink-0">&#x2022;</span><span>Contributed to an Agile team of 5, ensuring timely sprint deliveries and high-quality feature implementation.</span></li>
-                </ul>
-              </motion.div>
+              ))}
             </div>
           </motion.section>
-
           )}
-          {/* Education */}
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Education</h2>
-            <motion.div className="border-t border-border pt-6 transition-colors" variants={item}>
-              <h3 className="font-semibold">BE in Information Science and Engineering</h3>
-              <p className="text-sm text-muted-foreground">BMS Institute Of Technology and Management &middot; August 2019 &ndash; June 2023</p>
-              <p className="text-sm text-muted-foreground">Bangalore, India</p>
+
+          {/* Education — admin JSON items */}
+          {settings.showEducation !== false && education.length > 0 && (
+          <motion.section style={{ order: ord('education') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('educationHeading', 'Education')}</h2>
+            {education.map((ed, i) => (
+            <motion.div key={`${ed.title}-${i}`} className="border-t border-border pt-6 transition-colors" variants={item}>
+              <h3 className="font-semibold">{ed.title}</h3>
+              {ed.org && <p className="text-sm text-muted-foreground">{ed.org}</p>}
+              {ed.detail && <p className="text-sm text-muted-foreground">{ed.detail}</p>}
             </motion.div>
+            ))}
           </motion.section>
+          )}
 
           {/* Certifications — clickable links */}
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Certifications</h2>
+          {settings.showCertifications !== false && (
+          <motion.section style={{ order: ord('certifications') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('certificationsHeading', 'Certifications')}</h2>
             <motion.div className="flex flex-wrap gap-3" variants={stagger}>
               {certifications.map((cert) => {
                 const href = safeHref(cert.url)
@@ -208,12 +206,14 @@ export default function AboutPage() {
               })}
             </motion.div>
           </motion.section>
+          )}
 
           {/* Achievements — clickable links */}
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Achievements</h2>
+          {settings.showAchievements !== false && achievementItems.length > 0 && (
+          <motion.section style={{ order: ord('achievements') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('achievementsHeading', 'Achievements')}</h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              {achievements.map((ach, i) => (
+              {achievementItems.map((ach, i) => (
                 <motion.div key={i} variants={item} whileHover={{ y: -2 }}>
                   {safeHref(ach.url) ? (
                     <a href={safeHref(ach.url)!} target="_blank" rel="noreferrer" className="block">
@@ -235,8 +235,9 @@ export default function AboutPage() {
               ))}
             </div>
           </motion.section>
+          )}
 
-          {(() => {
+          {settings.showAboutCarousel !== false && (() => {
             let images: string[] = []
             try {
               const parsed = JSON.parse(str('carouselImages', '[]'))
@@ -247,7 +248,7 @@ export default function AboutPage() {
               }
             } catch { images = [] }
             return images.length > 0 ? (
-              <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+              <motion.section style={{ order: ord('carousel') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
                 <div className="flex gap-4 overflow-x-auto pb-2">
                   {images.map((src) => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -260,8 +261,9 @@ export default function AboutPage() {
           })()}
 
           {/* Connect / Resume Download */}
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Connect</h2>
+          {settings.showConnect !== false && (
+          <motion.section style={{ order: ord('connect') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('connectHeading', 'Connect')}</h2>
             <div className="flex flex-wrap gap-3">
               <a
                 href={url('twitterUrl', 'https://twitter.com/gokulsaraswat')}
@@ -310,25 +312,28 @@ export default function AboutPage() {
               </Link>
             </div>
           </motion.section>
+          )}
 
           {/* Engineering Philosophy */}
-          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
-            <h2 className="text-xl font-bold mb-6">Engineering Philosophy</h2>
+          {settings.showPhilosophy !== false && (
+          <motion.section style={{ order: ord('philosophy') }} className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+            <h2 className="text-xl font-bold mb-6">{str('philosophyHeading', 'Engineering Philosophy')}</h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
-                <h3 className="font-semibold mb-2">Code Reviews</h3>
+                <h3 className="font-semibold mb-2">{str('codeReviewsHeading', 'Code Reviews')}</h3>
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                   {str('codeReviewPhilosophy', 'I believe in constructive, empathetic code reviews. I focus on maintaining consistency with project style guides, keeping PRs small and manageable, and treating reviews as a collaborative learning opportunity rather than a gatekeeping exercise. Every review should leave the codebase better than it was found.')}
                 </p>
               </motion.div>
               <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>
-                <h3 className="font-semibold mb-2">Agile &amp; Scrum</h3>
+                <h3 className="font-semibold mb-2">{str('agileHeading', 'Agile & Scrum')}</h3>
                 <p className="text-sm text-muted-foreground whitespace-pre-wrap">
                   {str('agileExperience', 'Experienced in Sprint Planning, backlog grooming, and breaking down monolithic business requirements into technical tasks. I thrive in iterative environments where feedback loops are short and collaboration drives quality outcomes.')}
                 </p>
               </motion.div>
             </div>
           </motion.section>
+          )}
         </div>
         <AnimatePresence>
           {fullCert && (

@@ -7,32 +7,35 @@ import { Github, Linkedin, Twitter, Mail, Youtube } from 'lucide-react'
 import { Footer as SharedFooter, type FooterColumn, type FooterSocial } from '@gokulsaraswat/ui'
 import { safeHref } from '@/lib/safe-url'
 
-const columns: FooterColumn[] = [
-  {
-    title: 'Explore',
-    links: [
-      { label: 'Home', href: '/' },
-      { label: 'Projects', href: '/projects' },
-      { label: 'Blog', href: '/blog' },
-    ],
-  },
-  {
-    title: 'Learn',
-    links: [
-      { label: 'Courses', href: '/courses' },
-      { label: 'Snippets', href: '/snippets' },
-    ],
-  },
-  {
-    // Verified from gokulmobilize hub config; Markdown Studio link only (paused).
-    title: 'Apps',
-    links: [
-      { label: 'GSpace', href: 'https://g-space-mauve.vercel.app/' },
-      { label: 'G Mobilize', href: 'https://gokulmobilize.vercel.app/apps/' },
-      { label: 'InkForge', href: 'https://gokulsaraswat.github.io/Markdown-studio/' },
-    ],
-  },
-]
+// Column titles/labels/URLs/order inputs are admin settings (Site copy);
+// built inside the component from settings, defaults = previous copy.
+function buildColumns(s: Record<string, unknown>): FooterColumn[] {
+  const str = (k: string, d: string) => typeof s[k] === 'string' && (s[k] as string).trim() ? (s[k] as string).trim() : d
+  const href = (k: string, d: string) => safeHref(str(k, d)) ?? d
+  const cols: FooterColumn[] = [
+    { title: str('footerExploreTitle', 'Explore'), links: [
+      { label: str('navHomeLabel', 'Home'), href: '/' },
+      { label: str('navProjectsLabel', 'Projects'), href: '/projects' },
+      { label: str('navBlogLabel', 'Blog'), href: '/blog' },
+    ] },
+    { title: str('footerLearnTitle', 'Learn'), links: [
+      { label: str('navCoursesLabel', 'Courses'), href: '/courses' },
+      { label: str('navSnippetsLabel', 'Snippets'), href: '/snippets' },
+    ] },
+  ]
+  if (s.showFooterApps !== false) {
+    const apps: Record<string, { label: string; href: string; show: boolean }> = {
+      gspace: { label: str('gspaceName', 'GSpace'), href: href('gspaceUrl', 'https://g-space-mauve.vercel.app/'), show: s.showGspace !== false },
+      gmobilize: { label: str('gmobilizeName', 'G Mobilize'), href: href('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), show: s.showGmobilize !== false },
+      inkforge: { label: str('markdownStudioName', 'InkForge'), href: href('markdownStudioUrl', 'https://gokulsaraswat.github.io/Markdown-studio/'), show: s.showMarkdownStudio !== false },
+    }
+    const order = String(s.appsOrder ?? '').split(',').map((x) => x.trim()).filter((x) => x in apps)
+    const ids = [...order, ...Object.keys(apps).filter((id) => !order.includes(id))]
+    cols.push({ title: str('footerAppsTitle', 'Apps'),
+      links: ids.filter((id) => apps[id].show).map((id) => ({ label: apps[id].label, href: apps[id].href })) })
+  }
+  return cols
+}
 
 const iconClass = 'h-4 w-4'
 // Fallbacks only; hrefs come from admin settings.
@@ -98,8 +101,9 @@ export function Footer() {
     typeof settings.readingListTitle === 'string' && settings.readingListTitle.trim()
       ? settings.readingListTitle.trim().slice(0, 40)
       : 'Saved for later'
-  const columnsWithSaved: FooterColumn[] = columns.map((column) =>
-    column.title === 'Learn' && settings.enableReadingList !== false
+  const columns = buildColumns(settings as Record<string, unknown>)
+  const columnsWithSaved: FooterColumn[] = columns.map((column, idx) =>
+    idx === 1 && settings.enableReadingList !== false
       ? { ...column, links: [...column.links, { label: readingListTitle, href: '/saved' }] }
       : column,
   )
@@ -118,7 +122,10 @@ export function Footer() {
   const footerText =
     typeof settings.footerText === 'string' && settings.footerText.trim()
       ? settings.footerText
-      : `${footerRole} — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down.`
+      : (typeof settings.footerTagline === 'string' && settings.footerTagline.trim()
+          ? settings.footerTagline
+          : '{role} — Java / Spring Boot. APIs and services that stay up when traffic doesn\'t stay down.')
+          .replaceAll('{role}', footerRole)
   const copyrightName =
     typeof settings.copyrightName === 'string' && settings.copyrightName.trim()
       ? settings.copyrightName
@@ -129,7 +136,7 @@ export function Footer() {
         siteName={copyrightName}
         tagline={footerText}
         columns={visibleColumns}
-        socials={socials}
+        socials={settings.showFooterSocials === false ? [] : socials}
         linkComponent={Link}
       />
       {settings.showAdminLogin !== false && (

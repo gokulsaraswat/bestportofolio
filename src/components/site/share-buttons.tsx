@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-function ShareButtonsInner({ showShare, printLabel }: { showShare: boolean; printLabel: string | null }) {
+function ShareButtonsInner({ showShare, printLabel, shareLabel = 'Share:' }: { showShare: boolean; printLabel: string | null; shareLabel?: string }) {
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // navigator.share exists only on the client: reading it during render
@@ -111,7 +111,7 @@ function ShareButtonsInner({ showShare, printLabel }: { showShare: boolean; prin
 
   return (
     <div className="flex items-center gap-2 flex-wrap print:hidden">
-      {showShare && <span className="text-sm text-muted-foreground mr-1">Share:</span>}
+      {showShare && <span className="text-sm text-muted-foreground mr-1">{shareLabel}</span>}
       <span role="status" className="sr-only">{copied ? 'Link copied' : ''}</span>
       {showShare && (<>
       <Tooltip>
@@ -228,5 +228,5 @@ export function ShareButtons() {
         ? settings.printLabel.trim()
         : 'Print / PDF'
   if (!showShare && !printLabel) return null
-  return <ShareButtonsInner showShare={showShare} printLabel={printLabel} />
+  return <ShareButtonsInner showShare={showShare} printLabel={printLabel} shareLabel={typeof settings.shareLabel === 'string' && settings.shareLabel.trim() ? settings.shareLabel : 'Share:'} />
 }

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { SAMPLE_BLOGS, SAMPLE_PROJECTS, SAMPLE_COURSES, SAMPLE_SNIPPETS } from '@/lib/sample-content'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 interface SearchResult {
   type: 'blog' | 'project' | 'course' | 'snippet'
@@ -57,6 +58,8 @@ async function loadSearchLists(): Promise<SearchLists | null> {
 }
 
 export function GlobalSearch() {
+  const copySettings = useAppSettings()
+  const searchPlaceholder = typeof copySettings.searchPlaceholder === 'string' && copySettings.searchPlaceholder.trim() ? copySettings.searchPlaceholder : 'Search blogs, projects, courses, snippets'
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [listening, setListening] = useState(false)
@@ -225,7 +228,7 @@ export function GlobalSearch() {
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder={typed || "What's in your mind…"}
-              aria-label="Search blogs, projects, courses, snippets"
+              aria-label={searchPlaceholder}
               role="combobox"
               aria-expanded={results.length > 0}
               aria-controls="global-search-results"
@@ -250,7 +253,7 @@ export function GlobalSearch() {
             </span>
             {!loading && query && results.length === 0 && (
               <div className="px-4 py-8 text-center text-sm text-muted-foreground" role={loadError ? 'alert' : undefined}>
-                {loadError ? 'Search is unavailable right now. Try again in a moment.' : <>No results for &ldquo;{query}&rdquo;</>}
+                {loadError ? 'Search is unavailable right now. Try again in a moment.' : <>{typeof copySettings.searchEmptyText === 'string' && copySettings.searchEmptyText.trim() ? copySettings.searchEmptyText : 'No results'} &ldquo;{query}&rdquo;</>}
               </div>
             )}
 

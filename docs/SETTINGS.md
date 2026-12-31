@@ -184,3 +184,17 @@ protocol-relative, credentialed) or non-hex colours are rejected on
 save and read as unset/default if already stored. Embeds are
 host-validated (YouTube/Spotify/X) and custom iframes are https-only
 with a sandbox that cannot remove itself.
+
+## Site copy A–Z (2027-01-01)
+Settings → Site copy auto-generates controls from `SITE_COPY_FIELDS`
+(139 fields, grouped Navigation/Footer/Home/Pages/About/Contact/
+Legal & states/SEO page titles) over +135 registry keys. Covers nav
+labels/order/bottom-nav order/logo, footer columns/tagline, home
+kickers/proof/app cards (name/desc/logo/order), page headings and
+empty states, About experience/education/achievement JSON items +
+section order/toggles, contact copy, privacy body (`##` headings,
+`{email}`), legal-pages JSON override, error/404/offline copy and
+per-page SEO. Live preview (Settings → Preview, phone/tablet/laptop)
+posts unsaved edits into the preview iframe; the public
+`useAppSettings` hook merges public keys only, same-origin + embedded
+only. Save persists via the same PUT /api/settings flow.

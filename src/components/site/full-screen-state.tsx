@@ -31,12 +31,17 @@ export function FullScreenState({
   const settings = useAppSettings()
   const reduce = useReducedMotion()
   const mediaKey = kind === 'offline' ? 'offlineMediaUrl' : 'errorMediaUrl'
-  const headingKey = kind === 'offline' ? 'offlineHeading' : 'errorHeading'
+  const headingKey = kind === 'offline' ? 'offlineHeading' : kind === 'notfound' ? 'notFoundHeading' : 'errorHeading'
   const media = safeMediaSrc(typeof settings[mediaKey] === 'string' ? (settings[mediaKey] as string) : '')
   const adminHeading =
     typeof settings[headingKey] === 'string' && (settings[headingKey] as string).trim()
       ? (settings[headingKey] as string).slice(0, 80)
       : heading
+  const copy = (key: string, fallback: string) =>
+    typeof settings[key] === 'string' && (settings[key] as string).trim()
+      ? (settings[key] as string) : fallback
+  const adminMessage = copy(
+    kind === 'offline' ? 'offlineText' : kind === 'notfound' ? 'notFoundText' : 'errorText', message)
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center overflow-hidden px-4 py-10 text-center">
@@ -88,17 +93,17 @@ export function FullScreenState({
           {kind === 'offline' ? 'Offline' : kind === 'notfound' ? '404' : 'Oops'}
         </p>
         <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{adminHeading}</h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">{message}</p>
+        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">{adminMessage}</p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
           {onRetry && (
             <button type="button" onClick={onRetry}
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground transition-transform hover:scale-105 active:scale-95">
-              <RotateCcw className="h-4 w-4" aria-hidden /> Try again
+              <RotateCcw className="h-4 w-4" aria-hidden /> {copy('tryAgainLabel', 'Try again')}
             </button>
           )}
           <Link href="/"
             className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 text-sm font-medium transition-all hover:scale-105 hover:border-primary/50 hover:text-primary active:scale-95">
-            <Home className="h-4 w-4" aria-hidden /> Go home
+            <Home className="h-4 w-4" aria-hidden /> {copy('goHomeLabel', 'Go home')}
           </Link>
           {secondaryHref && secondaryLabel && (
             <Link href={secondaryHref}
@@ -109,7 +114,7 @@ export function FullScreenState({
           {kind === 'offline' && (
             <Link href="/saved"
               className="inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-medium transition-all hover:scale-105 hover:border-primary/50 hover:text-primary active:scale-95">
-              Saved pages
+              {copy('savedPagesLabel', 'Saved pages')}
             </Link>
           )}
         </div>

@@ -188,12 +188,12 @@ export default function Home() {
   // Proof strip: only counts verified from live content. No invented
   // metrics, employer claims or years — a tile with no data is omitted.
   const proof = [
-    { value: featuredProjects.length, label: 'Featured systems' },
-    { value: blogCount, label: 'Articles published' },
-    { value: courses.length, label: 'Courses' },
+    { value: featuredProjects.length, label: str('proofProjectsLabel', 'Featured systems') },
+    { value: blogCount, label: str('proofArticlesLabel', 'Articles published') },
+    { value: courses.length, label: str('proofCoursesLabel', 'Courses') },
     {
       value: courses.reduce((sum, course) => sum + (course._count?.chapters ?? 0), 0),
-      label: 'Course chapters',
+      label: str('proofChaptersLabel', 'Course chapters'),
     },
   ].filter(item => item.value > 0)
 
@@ -317,7 +317,7 @@ export default function Home() {
             {appSettings.showResumeButton !== false && resumeUrl && (
               <div className="mt-5">
                 <Button size="lg" className="gap-2 rounded-full border-0 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105 active:scale-95" asChild>
-                  <a href={resumeUrl} download><FileDown className="h-4 w-4" /> Resume</a>
+                  <a href={resumeUrl} download><FileDown className="h-4 w-4" /> {str('resumeLabel', 'Resume')}</a>
                 </Button>
               </div>
             )}
@@ -345,8 +345,9 @@ export default function Home() {
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0">
-                <p className="font-mono text-xs uppercase tracking-widest text-primary">01 — Systems</p>
+                <p className="font-mono text-xs uppercase tracking-widest text-primary">{str('projectsKicker', '01 — Systems')}</p>
                 <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('projectsHeading', 'Featured systems')}</h2>
+                {str('projectsSubheading', '') && <p className="mt-1 text-sm text-muted-foreground">{str('projectsSubheading', '')}</p>}
               </div>
               {/* Filter + search live in the header's blank space — no extra line. */}
               <div className="filter-row flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter featured systems">
@@ -361,7 +362,7 @@ export default function Home() {
                 ))}
               </div>
               <Button variant="ghost" className="shrink-0 gap-1" asChild>
-                <Link href="/projects">View all <ChevronRight className="h-4 w-4" /></Link>
+                <Link href="/projects">{str('viewAllLabel', 'View all')} <ChevronRight className="h-4 w-4" /></Link>
               </Button>
             </motion.div>
 
@@ -393,7 +394,7 @@ export default function Home() {
             ) : (
               <div className="border-y border-dashed border-border px-4 py-10 text-center">
                 <p className="text-muted-foreground">
-                  {activeSkill ? 'No featured system matches that skill.' : 'Featured systems are on the way.'}
+                  {activeSkill ? 'No featured system matches that skill.' : str('homeProjectsEmptyText', 'Featured systems are on the way.')}
                 </p>
                 {activeSkill && (
                   <button onClick={() => setActiveSkill('')} className="mt-2 text-sm text-primary hover:underline">
@@ -411,9 +412,9 @@ export default function Home() {
         <section style={{ order: sectionOrder('stack') }} className="px-4 py-8 sm:py-12 bg-muted/20">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4">
-              <p className="font-mono text-xs uppercase tracking-widest text-primary">02 — Stack</p>
+              <p className="font-mono text-xs uppercase tracking-widest text-primary">{str('stackKicker', '02 — Stack')}</p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('stackHeading', 'Stack')}</h2>
-              <p className="mt-1 text-muted-foreground">Grouped by layer, once. Project cards carry their own stack.</p>
+              <p className="mt-1 text-muted-foreground">{str('stackSubheading', 'Grouped by layer, once. Project cards carry their own stack.')}</p>
             </motion.div>
             {appSettings.enableStackMarquee !== false && (
               <div>
@@ -438,7 +439,7 @@ export default function Home() {
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-widest text-primary">03 — Writing</p>
+                  <p className="font-mono text-xs uppercase tracking-widest text-primary">{str('writingKicker', '03 — Writing')}</p>
                   <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('writingHeading', 'Writing & courses')}</h2>
                 </div>
                 <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Writing or courses">
@@ -451,7 +452,7 @@ export default function Home() {
                 </div>
                 <Button variant="ghost" className="ml-auto shrink-0 gap-1" asChild>
                   <Link href={writingTab === 'blog' ? '/blog' : '/courses'}>
-                    {writingTab === 'blog' ? 'Browse writing' : 'Browse courses'} <ChevronRight className="h-4 w-4" />
+                    {writingTab === 'blog' ? str('browseWritingLabel', 'Browse writing') : str('browseCoursesLabel', 'Browse courses')} <ChevronRight className="h-4 w-4" />
                   </Link>
                 </Button>
               </motion.div>
@@ -474,12 +475,12 @@ export default function Home() {
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="font-mono text-xs uppercase tracking-widest text-primary">04 — Snippets</p>
-                  <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Code &amp; designs</h2>
-                  <p className="mt-1 text-muted-foreground">Snippets, HLD/LLD sketches and API designs — swipe through.</p>
+                  <p className="font-mono text-xs uppercase tracking-widest text-primary">{str('snippetsKicker', '04 — Snippets')}</p>
+                  <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('snippetsHeading', 'Code & designs')}</h2>
+                  <p className="mt-1 text-muted-foreground">{str('snippetsSubheading', 'Snippets, HLD/LLD sketches and API designs — swipe through.')}</p>
                 </div>
                 <Button variant="ghost" className="shrink-0 gap-1" asChild>
-                  <Link href="/snippets">All snippets <ChevronRight className="h-4 w-4" /></Link>
+                  <Link href="/snippets">{str('allSnippetsLabel', 'All snippets')} <ChevronRight className="h-4 w-4" /></Link>
                 </Button>
               </motion.div>
               <ShowcaseRail label="Snippets and designs">
@@ -517,15 +518,15 @@ export default function Home() {
         <section style={{ order: sectionOrder('apps') }} className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Also building">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4">
-              <p className="font-mono text-xs uppercase tracking-widest text-primary">05 — Apps</p>
+              <p className="font-mono text-xs uppercase tracking-widest text-primary">{str('appsKicker', '05 — Apps')}</p>
               <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('appsHeading', 'Also building')}</h2>
             </motion.div>
             <ShowcaseRail label="Apps">
               {([
-                { id: 'gspace', show: appSettings.showGspace !== false, name: 'GSpace', sub: 'Notes & progress, offline-first', mark: 'G', hue: 'from-emerald-400 to-teal-600', href: url('gspaceUrl', GSPACE_URL), video: safeVideoSrc(str('gspaceVideoUrl', '')) },
-                { id: 'inkforge', show: appSettings.showMarkdownStudio !== false, name: str('markdownStudioName', 'InkForge'), sub: 'Markdown Studio — write .md / .mdx beautifully', mark: '✒', hue: 'from-amber-400 to-orange-600', href: url('markdownStudioUrl', MARKDOWN_STUDIO_URL), video: safeVideoSrc(str('inkforgeVideoUrl', '')) },
-                { id: 'gmobilize', show: appSettings.showGmobilize !== false, name: 'G Mobilize', sub: 'Every app, one thumb away', mark: 'GM', hue: 'from-sky-400 to-indigo-600', href: url('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), video: safeVideoSrc(str('gmobilizeVideoUrl', '')) },
-              ]).filter(a => a.show).map(app => (
+                { id: 'gspace', show: appSettings.showGspace !== false, name: str('gspaceName', 'GSpace'), sub: str('gspaceDesc', 'Notes & progress, offline-first'), logo: safeMediaSrc(str('gspaceLogoUrl', '')), mark: 'G', hue: 'from-emerald-400 to-teal-600', href: url('gspaceUrl', GSPACE_URL), video: safeVideoSrc(str('gspaceVideoUrl', '')) },
+                { id: 'inkforge', show: appSettings.showMarkdownStudio !== false, name: str('markdownStudioName', 'InkForge'), sub: str('inkforgeDesc', 'Markdown Studio — write .md / .mdx beautifully'), logo: safeMediaSrc(str('inkforgeLogoUrl', '')), mark: '✒', hue: 'from-amber-400 to-orange-600', href: url('markdownStudioUrl', MARKDOWN_STUDIO_URL), video: safeVideoSrc(str('inkforgeVideoUrl', '')) },
+                { id: 'gmobilize', show: appSettings.showGmobilize !== false, name: str('gmobilizeName', 'G Mobilize'), sub: str('gmobilizeDesc', 'Every app, one thumb away'), logo: safeMediaSrc(str('gmobilizeLogoUrl', '')), mark: 'GM', hue: 'from-sky-400 to-indigo-600', href: url('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), video: safeVideoSrc(str('gmobilizeVideoUrl', '')) },
+              ]).filter(a => a.show).sort((a, b) => { const o = String(appSettings.appsOrder ?? '').split(',').map(s => s.trim()); const ia = o.indexOf(a.id); const ib = o.indexOf(b.id); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) }).map(app => (
                 <div key={app.id} className={`${railItem} group`}>
                   <button type="button" aria-label={`Play ${app.name} preview`}
                     onClick={() => setPlayingApp(playingApp === app.id ? '' : app.id)}
@@ -534,7 +535,12 @@ export default function Home() {
                       <video src={app.video} autoPlay muted loop playsInline className="h-full w-full object-cover" />
                     ) : (
                       <span className={`app-logo-tile flex h-full w-full items-center justify-center bg-gradient-to-br ${app.hue} ${playingApp === app.id ? 'is-playing' : ''}`}>
-                        <span className="text-6xl font-black text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
+                        {app.logo ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- admin app logo
+                          <img src={app.logo} alt="" loading="lazy" className="h-24 w-24 object-contain drop-shadow-lg transition-transform duration-500 group-hover:scale-110" />
+                        ) : (
+                          <span className="text-6xl font-black text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
+                        )}
                         <span className="absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
                           {playingApp === app.id ? '❚❚' : '▶'}
                         </span>
@@ -556,12 +562,12 @@ export default function Home() {
         {latestVideos.length > 0 && (
           <section style={{ order: sectionOrder('videos') }} className="px-4 py-8 sm:py-12" aria-label="Latest videos">
             <div className="mx-auto max-w-6xl">
-              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Latest videos</h2>
+              <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{str('latestVideosHeading', 'Latest videos')}</h2>
               <div className="mt-6 grid gap-6 sm:grid-cols-3">
                 {latestVideos.map((video) => (
                   <a key={video.url} href={video.url} target="_blank" rel="noreferrer" className="group border-t border-border/60 py-4 transition-colors hover:border-primary/50">
                     <span className="text-sm font-semibold group-hover:text-primary">{video.title}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">Watch on YouTube</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{str('watchOnYoutubeLabel', 'Watch on YouTube')}</span>
                   </a>
                 ))}
               </div>
@@ -582,7 +588,7 @@ export default function Home() {
                 </Button>
                 <Button size="lg" variant="outline" asChild>
                   <a href={safeMailto(str('email', 'gokulsaraswat07@gmail.com')) ?? 'mailto:gokulsaraswat07@gmail.com'} className="gap-2">
-                    <Mail className="h-4 w-4" /> Email me
+                    <Mail className="h-4 w-4" /> {str('emailMeLabel', 'Email me')}
                   </a>
                 </Button>
               </div>

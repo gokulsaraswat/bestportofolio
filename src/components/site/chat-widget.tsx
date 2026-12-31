@@ -549,7 +549,7 @@ export function ChatWidget() {
               }}
               transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             >
-              Ask about my work
+              {typeof appSettings.chatHintLabel === 'string' && appSettings.chatHintLabel.trim() ? appSettings.chatHintLabel : 'Ask about my work'}
             </motion.span>
           </motion.button>
         )}
@@ -571,7 +571,7 @@ export function ChatWidget() {
             aria-label="Open chat — ask about Gokul's work"
           >
             <MessageCircle className="h-5 w-5 text-primary" aria-hidden="true" />
-            <span className="text-sm font-medium">Ask AI</span>
+            <span className="text-sm font-medium">{typeof appSettings.chatLauncherLabel === 'string' && appSettings.chatLauncherLabel.trim() ? appSettings.chatLauncherLabel : 'Ask AI'}</span>
           </motion.button>
         )}
       </AnimatePresence>

@@ -24,15 +24,16 @@ const SECTION_SETTING: Record<string, string> = {
   '/about': 'enableAbout',
 }
 
+// Labels/order are admin-editable (Settings → Site copy); defaults here.
 const navLinks = [
-  { href: '/', label: 'Home', desc: 'Start here' },
-  { href: '/about', label: 'About', desc: 'My story & experience' },
-  { href: '/projects', label: 'Projects', desc: 'Things I have built' },
-  { href: '/blog', label: 'Blog', desc: 'Articles & notes' },
-  { href: '/courses', label: 'Courses', desc: 'Learning paths' },
-  { href: '/snippets', label: 'Snippets', desc: 'Reusable code' },
-  { href: '/contact', label: 'Contact', desc: 'Get in touch' },
-]
+  { id: 'home', href: '/', label: 'Home', labelKey: 'navHomeLabel' },
+  { id: 'about', href: '/about', label: 'About', labelKey: 'navAboutLabel' },
+  { id: 'projects', href: '/projects', label: 'Projects', labelKey: 'navProjectsLabel' },
+  { id: 'blog', href: '/blog', label: 'Blog', labelKey: 'navBlogLabel' },
+  { id: 'courses', href: '/courses', label: 'Courses', labelKey: 'navCoursesLabel' },
+  { id: 'snippets', href: '/snippets', label: 'Snippets', labelKey: 'navSnippetsLabel' },
+  { id: 'contact', href: '/contact', label: 'Contact', labelKey: 'navContactLabel' },
+] as const
 
 // Phone thumb nav: the four primary destinations + More (full menu).
 // Section toggles still apply; More is always present so every page
@@ -41,12 +42,7 @@ const navIcons: Record<string, typeof Home> = {
   '/': Home, '/about': User, '/projects': FolderKanban, '/blog': Newspaper,
   '/courses': GraduationCap, '/snippets': Code2, '/contact': Send,
 }
-const bottomLinks = [
-  { href: '/', label: 'Home', icon: Home },
-  { href: '/projects', label: 'Projects', icon: FolderKanban },
-  { href: '/blog', label: 'Blog', icon: Newspaper },
-  { href: '/courses', label: 'Courses', icon: GraduationCap },
-]
+const bottomLinks = navLinks
 
 // Fallbacks only; hrefs come from admin settings (githubUrl etc.).
 const socialLinks = [
@@ -133,14 +129,29 @@ export function Navbar() {
     .filter((s) => s.href)
   // Admin section toggles (profile-settings) hide nav entries when
   // explicitly off; unset keeps today's behaviour.
-  const visibleLinks = navLinks.filter((link) => {
+  const ordered = (list: readonly (typeof navLinks)[number][], orderKey: string) => {
+    const order = String(appSettings[orderKey] ?? '').split(',').map((s) => s.trim()).filter(Boolean)
+    return [...list].sort((a, b) => {
+      const ia = order.indexOf(a.id); const ib = order.indexOf(b.id)
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib)
+    })
+  }
+  const labelOf = (link: (typeof navLinks)[number]) => {
+    const custom = appSettings[link.labelKey]
+    // Custom admin label wins verbatim; default still translates.
+    return typeof custom === 'string' && custom.trim() && custom.trim() !== link.label
+      ? custom.trim() : t(link.label)
+  }
+  const visibleLinks = ordered(navLinks, 'navOrder').filter((link) => {
     const key = SECTION_SETTING[link.href]
     return !key || appSettings[key] !== false
   })
-  const visibleBottomLinks = bottomLinks.filter((link) => {
-    const key = SECTION_SETTING[link.href]
-    return !key || appSettings[key] !== false
-  })
+  const visibleBottomLinks = ordered(bottomLinks, 'bottomNavOrder')
+    .filter((link) => {
+      const key = SECTION_SETTING[link.href]
+      return !key || appSettings[key] !== false
+    })
+    .slice(0, 4)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -202,12 +213,17 @@ export function Navbar() {
       <header className={`fixed ${announcement ? 'top-11' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" aria-label={`${siteName} — home`} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
+            {typeof appSettings.logoUrl === 'string' && safeHref(appSettings.logoUrl) ? (
+              // eslint-disable-next-line @next/next/no-img-element -- admin logo URL
+              <img src={safeHref(appSettings.logoUrl)!} alt="" className="h-7 w-7 shrink-0 rounded-lg object-contain" />
+            ) : (
             <motion.span
               className="h-2 w-2 shrink-0 rounded-full bg-primary"
               aria-hidden="true"
               animate={pathname !== '/' ? { scale: [1, 1.5, 1] } : { scale: 1 }}
               transition={{ duration: 0.9, repeat: pathname !== '/' ? Infinity : 0, repeatDelay: 2.6 }}
             />
+            )}
             <AnimatedSiteName
               name={siteName}
               initialsOnly={
@@ -225,7 +241,7 @@ export function Navbar() {
                 aria-current={isActive(link.href) ? 'page' : undefined}
                 className={`whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition-colors hover:bg-accent lg:px-3 lg:text-sm ${isActive(link.href) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                {t(link.label)}
+                {labelOf(link)}
               </Link>
             ))}
           </div>
@@ -307,7 +323,7 @@ export function Navbar() {
                             <Icon className="h-6 w-6" aria-hidden="true" />
                           </span>) })()}
                         <span className={`text-2xl font-semibold transition-colors ${active ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
-                          {t(link.label)}
+                          {labelOf(link)}
                         </span>
                       </Link>
                     </motion.div>
@@ -323,7 +339,7 @@ export function Navbar() {
                 transition={{ delay: 0.1 + visibleLinks.length * 0.06 + 0.1, duration: 0.4 }}
               >
                 <div className="flex items-center gap-3">
-                  {resolvedSocials.map((s) => (
+                  {appSettings.showNavSocials !== false && resolvedSocials.map((s) => (
                     <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-110 ${s.hover}`} aria-label={s.label}>
                       <s.icon className="h-5 w-5" />
                     </a>
@@ -367,8 +383,8 @@ export function Navbar() {
                     active ? 'text-primary' : 'text-muted-foreground active:text-foreground'
                   }`}
                 >
-                  <link.icon className="h-5 w-5" aria-hidden="true" />
-                  {t(link.label)}
+                  {(() => { const Icon = navIcons[link.href] ?? Home; return <Icon className="h-5 w-5" aria-hidden="true" /> })()}
+                  {labelOf(link)}
                   <span
                     aria-hidden="true"
                     className={`h-1 w-1 rounded-full ${active ? 'bg-primary' : 'bg-transparent'}`}

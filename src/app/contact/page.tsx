@@ -67,7 +67,7 @@ export default function ContactPage() {
     try {
       const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, companyWebsite: honeypot, turnstileToken: turnstileToken.current }) })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error)
-      toast({ title: 'Message sent!', description: 'Thank you for reaching out. I\'ll get back to you soon.' })
+      toast({ title: str('contactSuccessTitle', 'Message sent!'), description: str('contactSuccessText', "Thank you for reaching out. I'll get back to you soon.") })
       setForm({ name: '', email: '', subject: '', message: '' }); setStep(1)
     } catch (err) {
       toast({ title: 'Failed to send', description: (err instanceof Error && err.message) || 'Please try again later.', variant: 'destructive' })
@@ -93,6 +93,14 @@ export default function ContactPage() {
                 <span className="truncate">{str('contactAvailability', 'Open to interesting systems work — say hi')}</span>
               </p>
             )}
+            {settings.showContactResponseTime === true && str('contactResponseTime', '') && (
+              <p className="mt-2 text-xs text-muted-foreground">{str('contactResponseTime', '')}</p>
+            )}
+            {settings.showContactResume === true && (
+              <p className="mt-3"><a href={url('resumeUrl', '/Gokul_Saraswat.pdf')} download
+                className="inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium hover:border-primary/50 hover:text-primary">
+                {str('resumeLabel', 'Resume')}</a></p>
+            )}
           </motion.div>
 
           <div className="grid gap-8 lg:grid-cols-5">
@@ -100,23 +108,23 @@ export default function ContactPage() {
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="lg:col-span-2 space-y-6">
               <div className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Email</p><a href={emailHref} className="inline-flex min-h-11 items-center break-all text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
+                <div><p className="text-sm font-medium">{str('contactEmailLabel', 'Email')}</p><a href={emailHref} className="inline-flex min-h-11 items-center break-all text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
               </div>
               {settings.showContactLocation !== false && (
               <div className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Location</p><p className="text-sm text-muted-foreground">{str('location', 'Bangalore, Karnataka, India')}</p></div>
+                <div><p className="text-sm font-medium">{str('contactLocationLabel', 'Location')}</p><p className="text-sm text-muted-foreground">{str('location', 'Bangalore, Karnataka, India')}</p></div>
               </div>
               )}
               {settings.showPhone !== false && typeof settings.phone === 'string' && settings.phone && (
               <div className="flex items-start gap-3">
                 <Phone className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Phone</p><p className="text-sm text-muted-foreground">{settings.phone}</p></div>
+                <div><p className="text-sm font-medium">{str('contactPhoneLabel', 'Phone')}</p><p className="text-sm text-muted-foreground">{settings.phone}</p></div>
               </div>
               )}
               {settings.showContactSocials !== false && (
               <div className="pt-4 border-t">
-                <p className="text-sm font-medium mb-3">Connect</p>
+                <p className="text-sm font-medium mb-3">{str('contactConnectHeading', 'Connect')}</p>
                 <div className="flex gap-3">
                   <a href={url('githubUrl', 'https://github.com/gokulsaraswat')} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="GitHub"><Github className="h-5 w-5" /></a>
                   <a href={url('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat')} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
@@ -155,7 +163,7 @@ export default function ContactPage() {
                 <div className="flex items-end gap-2">
                   <Textarea id="message" aria-label="Message" rows={3} maxLength={4000} value={form.message}
                     onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
-                    placeholder="What's on your mind?"
+                    placeholder={str('contactMessagePlaceholder', "What's on your mind?")}
                     className="min-w-0 flex-1 resize-none rounded-3xl bg-muted/50 px-4 py-3" />
                   <button type="submit" disabled={sending || (step === 1 && !form.message.trim())}
                     aria-label={step === 1 ? 'Continue' : 'Send message'}
@@ -165,17 +173,17 @@ export default function ContactPage() {
                 </div>
                 {step === 2 && (
                   <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }} className="space-y-3">
-                    <p className="text-sm font-medium">Almost there — who&apos;s this from?</p>
+                    <p className="text-sm font-medium">{str('contactStep2Heading', "Almost there — who's this from?")}</p>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <Input id="name" aria-label="Name" autoComplete="name" autoFocus maxLength={80} value={form.name}
-                        onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name"
+                        onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={str('contactNamePlaceholder', 'Your name')}
                         className="h-12 rounded-full bg-muted/50 px-4" />
                       <Input id="email" aria-label="Email" type="email" autoComplete="email" maxLength={160} value={form.email}
                         onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com"
                         className="h-12 rounded-full bg-muted/50 px-4" />
                     </div>
                     <Input id="subject" aria-label="Subject (optional)" maxLength={200} value={form.subject}
-                      onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="Subject (optional)"
+                      onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder={str('contactSubjectPlaceholder', 'Subject (optional)')}
                       className="h-12 rounded-full bg-muted/50 px-4" />
                     <Button type="submit" disabled={sending} className="h-12 w-full gap-2 rounded-full">
                       {sending ? 'Sending…' : <><Send className="h-4 w-4" /> Send</>}

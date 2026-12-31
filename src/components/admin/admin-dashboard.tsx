@@ -212,13 +212,10 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
   useEffect(() => { fetchDashboard(); }, [fetchDashboard]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       {/* Dashboard header with export */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-gray-900 dark:text-white">Dashboard</h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Overview of your portfolio content & activity</p>
-        </div>
+        <p className="text-[13px] text-gray-500 dark:text-gray-400">Content & activity overview</p>
         <ExportData
           filename={`dashboard-export-${new Date().toISOString().slice(0, 10)}`}
           data={{
@@ -251,14 +248,14 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
                 onNavigate(stat.href);
               }
             }}
-            className={`relative rounded-xl border border-gray-200 dark:border-gray-700 p-4 transition-all hover:shadow-md cursor-pointer group ${
+            className={`relative rounded-xl border border-gray-200 dark:border-gray-700 p-3 transition-colors cursor-pointer group ${
               stat.href ? "hover:border-gray-300 dark:hover:border-gray-600" : ""
             } bg-white dark:bg-gray-900`}
           >
-            <div className={`inline-flex items-center justify-center w-9 h-9 rounded-lg ${stat.color} mb-3`}>
+            <div className={`inline-flex items-center justify-center w-8 h-8 rounded-lg ${stat.color} mb-2`}>
               {stat.icon}
             </div>
-            <div className="text-2xl font-bold text-gray-900 dark:text-white">
+            <div className="text-xl font-bold tabular-nums text-gray-900 dark:text-white">
               {loading ? (
                 <div className="h-7 w-12 bg-gray-200 dark:bg-gray-700 rounded animate-pulse" />
               ) : (
@@ -279,9 +276,9 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {/* System Health */}
-        <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
           <div className="flex items-center gap-2 mb-4">
             <Zap className="w-4 h-4 text-yellow-500" />
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">System Health</h3>
@@ -314,25 +311,25 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
             <div className="grid grid-cols-2 gap-2">
               {canAccess("logs") && (<button
                 onClick={() => onNavigate("logs")}
-                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex h-10 items-center gap-1.5 whitespace-nowrap px-2.5 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Activity className="w-3.5 h-3.5" /> View Logs
               </button>)}
               {canAccess("backup") && (<button
                 onClick={() => onNavigate("backup")}
-                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex h-10 items-center gap-1.5 whitespace-nowrap px-2.5 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Database className="w-3.5 h-3.5" /> Backup
               </button>)}
               {canAccess("snippets") && (<button
                 onClick={() => onNavigate("snippets")}
-                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex h-10 items-center gap-1.5 whitespace-nowrap px-2.5 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <Code2 className="w-3.5 h-3.5" /> Snippets
               </button>)}
               {canAccess("settings") && (<button
                 onClick={() => onNavigate("settings")}
-                className="flex min-h-11 items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                className="flex h-10 items-center gap-1.5 whitespace-nowrap px-2.5 rounded-lg text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
               >
                 <BarChart3 className="w-3.5 h-3.5" /> Settings
               </button>)}
@@ -341,7 +338,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
         </div>
 
         {/* Content Distribution */}
-        <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+        <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
           <div className="flex items-center gap-2 mb-4">
             <BarChart3 className="w-4 h-4 text-cyan-500" />
             <h3 className="text-sm font-semibold text-gray-900 dark:text-white">Content Distribution</h3>
@@ -350,7 +347,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
         </div>
 
         {/* Recent Activity */}
-        <div className="lg:col-span-1 rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+        <div className="lg:col-span-1 rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-blue-500" />
@@ -398,7 +395,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
       </div>
 
       {/* Activity Chart + Content Overview */}
-      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-purple-500" />
@@ -428,7 +425,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
         </div>
       </div>
       {/* Activity Timeline */}
-      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Clock className="w-4 h-4 text-amber-500" />
@@ -514,7 +511,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
       </div>
 
       {/* Content by Tag */}
-      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-pink-500" />
@@ -526,7 +523,7 @@ export function AdminDashboard({ onNavigate, canAccess = () => true }: { onNavig
       </div>
 
       {/* Recently Updated Content */}
-      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-900">
+      <div className="rounded-xl border border-gray-200 dark:border-gray-700 p-3 bg-white dark:bg-gray-900">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-indigo-500" />

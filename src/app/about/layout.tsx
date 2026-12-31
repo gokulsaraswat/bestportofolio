@@ -1,11 +1,15 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { isSettingEnabled } from '@/lib/site-settings'
+import { getSiteSettings, isSettingEnabled } from '@/lib/site-settings'
+import { stringSetting } from '@/lib/settings-registry'
 
-export const metadata: Metadata = {
-  title: 'About',
-  description: 'Backend Engineer with 3 years of experience architecting high-availability microservices for enterprise banking at Oracle Financial Services.',
-  openGraph: { title: 'About | Gokul Saraswat', description: 'Backend Engineer at Oracle Financial Services Software, Bangalore.' },
+
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings()
+  const name = typeof settings.name === 'string' && settings.name ? settings.name : 'Gokul Saraswat'
+  const title = stringSetting(settings, 'aboutSeoTitle')
+  const description = stringSetting(settings, 'aboutSeoDescription')
+  return { title, description, openGraph: { title: `${title} | ${name}`, description } }
 }
 
 export default async function AboutLayout({ children }: { children: React.ReactNode }) {

@@ -18,7 +18,7 @@ const MAX_CONTENT = 4000
 
 export function CommentSection({ entityType, entityId }: { entityType: string; entityId: string }) {
   const { toast } = useToast()
-  const { enableComments, loading: settingsLoading } = useAppSettings()
+  const { enableComments, loading: settingsLoading, commentsEmptyText } = useAppSettings()
   const [comments, setComments] = useState<Comment[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -139,7 +139,7 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
             <button onClick={fetchComments} className="ml-2 inline-flex min-h-11 items-center font-medium text-primary hover:underline">Retry</button>
           </p>
         ) : comments.length === 0 ? (
-          <p className="py-2 text-sm text-muted-foreground">No comments — be the first{me ? '' : ' to like'}.</p>
+          <p className="py-2 text-sm text-muted-foreground">{typeof commentsEmptyText === 'string' && commentsEmptyText.trim() ? commentsEmptyText : 'No comments — be the first'}{me ? '' : ' to like'}.</p>
         ) : (
           <AnimatePresence mode="popLayout">
             {comments.map(comment => (
