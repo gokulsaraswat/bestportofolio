@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
-import { X } from 'lucide-react'
+import { Contrast, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
@@ -18,12 +18,14 @@ export interface VisitorPrefs {
   textSize: 'small' | 'medium' | 'large'
   reduceMotion: boolean
   hideMusic: boolean
+  hideChat: boolean
+  highContrast: boolean
 }
 
 export const PREFS_KEY = 'portfolio-visitor-prefs'
 export const PREFS_EVENT = 'visitor-prefs-changed'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, highContrast: false }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -37,6 +39,7 @@ function applyPrefs(prefs: VisitorPrefs) {
   const root = document.documentElement
   root.dataset.textSize = prefs.textSize
   root.dataset.reduceMotion = prefs.reduceMotion ? 'true' : 'false'
+  root.dataset.highContrast = prefs.highContrast ? 'true' : 'false'
 }
 
 export function VisitorSettings() {
@@ -111,7 +114,7 @@ export function VisitorSettings() {
         </div>
 
         <div className={row}>
-          <span className="text-sm font-medium">Text size</span>
+          <span className="flex items-center gap-2 text-sm font-medium"><Type className="h-4 w-4 text-primary" aria-hidden />Text size</span>
           <div className="flex gap-1.5" role="group" aria-label="Text size">
             {(['small', 'medium', 'large'] as const).map((value) => (
               <button
@@ -128,7 +131,7 @@ export function VisitorSettings() {
         </div>
 
         <div className={row}>
-          <span className="text-sm font-medium">Reduce motion</span>
+          <span className="flex items-center gap-2 text-sm font-medium"><Wind className="h-4 w-4 text-primary" aria-hidden />Reduce motion</span>
           <button
             type="button"
             role="switch"
@@ -141,7 +144,7 @@ export function VisitorSettings() {
         </div>
 
         <div className={row}>
-          <span className="text-sm font-medium">Music player</span>
+          <span className="flex items-center gap-2 text-sm font-medium"><Music className="h-4 w-4 text-primary" aria-hidden />Music player</span>
           <button
             type="button"
             role="switch"
@@ -150,6 +153,27 @@ export function VisitorSettings() {
             onClick={() => update({ ...prefs, hideMusic: !prefs.hideMusic })}
           >
             {prefs.hideMusic ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><MessageCircle className="h-4 w-4 text-primary" aria-hidden />Ask AI chat</span>
+          <button type="button" role="switch" aria-checked={!prefs.hideChat} className={chip(!prefs.hideChat)} onClick={() => update({ ...prefs, hideChat: !prefs.hideChat })}>
+            {prefs.hideChat ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Contrast className="h-4 w-4 text-primary" aria-hidden />High contrast</span>
+          <button type="button" role="switch" aria-checked={prefs.highContrast} className={chip(prefs.highContrast)} onClick={() => update({ ...prefs, highContrast: !prefs.highContrast })}>
+            {prefs.highContrast ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><RotateCcw className="h-4 w-4 text-primary" aria-hidden />Reset</span>
+          <button type="button" className={chip(false)} onClick={() => { update(DEFAULTS); setTheme('dark') }}>
+            Defaults
           </button>
         </div>
       </div>

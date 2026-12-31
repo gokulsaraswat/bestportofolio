@@ -344,3 +344,15 @@ p { text-wrap: pretty; }
     padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
+
+/* Visitor high-contrast (visitor-settings.tsx): pure-black dark surface,
+   stronger hairlines/text; light theme gets pure white + black text. */
+html[data-high-contrast='true'].dark {
+  --background: #000; --card: #0a0f0c; --popover: #0a0f0c;
+  --foreground: #fff; --muted-foreground: #c9ddd1;
+  --border: rgb(136 214 175 / 38%); --input: rgb(136 214 175 / 45%);
+}
+html[data-high-contrast='true']:not(.dark) {
+  --background: #fff; --foreground: #000; --muted-foreground: #24352b;
+  --border: rgb(0 0 0 / 35%);
+}

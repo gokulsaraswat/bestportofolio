@@ -2,10 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { ChatWidget } from '@/components/site/chat-widget'
+import { loadPrefs, PREFS_EVENT, type VisitorPrefs } from '@/components/site/visitor-settings'
 
 export function ChatBotWrapper() {
   const [visible, setVisible] = useState(false)
   const [checked, setChecked] = useState(false)
+  const [visitorHidden, setVisitorHidden] = useState(false)
+
+  useEffect(() => {
+    setVisitorHidden(loadPrefs().hideChat)
+    const onPrefs = (e: Event) => setVisitorHidden((e as CustomEvent<VisitorPrefs>).detail.hideChat)
+    window.addEventListener(PREFS_EVENT, onPrefs)
+    return () => window.removeEventListener(PREFS_EVENT, onPrefs)
+  }, [])
 
   useEffect(() => {
     fetch('/api/chat-status')
@@ -19,7 +28,7 @@ export function ChatBotWrapper() {
 
   // Don't render anything until we've checked
   if (!checked) return null
-  if (!visible) return null
+  if (!visible || visitorHidden) return null
 
   return <ChatWidget />
 }

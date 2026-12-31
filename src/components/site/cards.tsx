@@ -41,7 +41,7 @@ export function BlogCard({ blog }: { blog: Blog }) {
     <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       {blog.coverImage ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+          <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
         </div>
       ) : null}
       <CardContent className="p-5">
@@ -91,7 +91,7 @@ export function ProjectCard({ project }: { project: Project }) {
     <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
         {project.banner ? (
-          <img src={project.banner} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+          <img src={project.banner} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
         ) : project.videoUrl ? (
           <video
             src={project.videoUrl}
@@ -172,7 +172,7 @@ export function CourseCard({ course }: { course: Course }) {
     <Card className="h-full overflow-hidden border-border/60 shadow-none transition-colors group-hover:border-primary/40">
       {course.banner ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={course.banner} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" />
+          <img src={course.banner} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
         </div>
       ) : null}
       <CardContent className="p-5">

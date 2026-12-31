@@ -241,7 +241,7 @@ export default function BlogDetailPage() {
               transition={{ delay: 0.2 }}
               className="mb-8 aspect-video rounded-xl overflow-hidden bg-muted"
             >
-              <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover" />
+              <img src={blog.coverImage} alt={blog.title} className="h-full w-full object-cover" fetchPriority="high" decoding="async" />
             </motion.div>
           )}
 

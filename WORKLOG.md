@@ -153,3 +153,5 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Public GETs of blogs/snippets return only published items without an admin session; public pages must keep requesting `published=true` and the admin UI must send its session cookie.
 
 - 2026-11-26 Upgrade program: status of all 7 repos and how to resume is in platform/docs/UPGRADE-PROGRAM.md (read it first).
+
+- 2026-12-31 design/settings/perf iteration: visitor settings +hide-chat/high-contrast/reset icon rows, chat respects hide, avif/webp+image cache, optimizePackageImports, static media/manifest cache headers, img decoding/fetchPriority.
