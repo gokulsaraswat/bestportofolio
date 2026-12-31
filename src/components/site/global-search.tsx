@@ -145,11 +145,15 @@ export function GlobalSearch() {
 
         const q = query.trim().toLowerCase()
         const text = (v: unknown) => (typeof v === 'string' ? v : '')
+        const item = (v: unknown, descKey: string) => {
+          const o = v as Record<string, unknown>
+          return { title: text(o.title), slug: text(o.slug), description: text(o[descKey]) }
+        }
         const all: SearchResult[] = [
-          ...blogsRes.map((b: { title: string; slug: string; excerpt: string }) => ({ type: 'blog' as const, title: text(b.title), slug: b.slug, description: text(b.excerpt) })),
-          ...projectsRes.map((p: { title: string; slug: string; shortDesc: string }) => ({ type: 'project' as const, title: text(p.title), slug: p.slug, description: text(p.shortDesc) })),
-          ...coursesRes.map((c: { title: string; slug: string; description: string }) => ({ type: 'course' as const, title: text(c.title), slug: c.slug, description: text(c.description) })),
-          ...snippetsRes.map((s: { title: string; slug: string; description: string }) => ({ type: 'snippet' as const, title: text(s.title), slug: s.slug, description: text(s.description) })),
+          ...blogsRes.map((b) => ({ type: 'blog' as const, ...item(b, 'excerpt') })),
+          ...projectsRes.map((p) => ({ type: 'project' as const, ...item(p, 'shortDesc') })),
+          ...coursesRes.map((c) => ({ type: 'course' as const, ...item(c, 'description') })),
+          ...snippetsRes.map((s) => ({ type: 'snippet' as const, ...item(s, 'description') })),
         ].filter(item => typeof item.slug === 'string' && item.slug && (
           item.title.toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q)

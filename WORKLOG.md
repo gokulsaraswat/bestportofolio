@@ -12,6 +12,11 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2026-12-31 push + build fix + JSON Feed/health (main)
+- Snapshot push 2eb704d (110 files, local 65c3377) deployed ERROR: TS2345 global-search unknown[] maps + TS2339 settings-registry json def min/max/maxLength. Fixed by typed item() helper + SettingDef cast.
+- New features, both admin-toggleable in Settings > SEO: JSON Feed /feed.json (enableJsonFeed, layout alternate + llms.txt link) and public /api/health status+feature flags (enableHealthEndpoint, 404 when off, no private data).
+- Live audit before fix (old READY 5deaa4a): /, about, projects, blog, courses, snippets, contact, privacy, terms, admin, feed.xml, llms.txt, sitemap, robots, manifest, offline, chat-status, settings, profile, blogs/projects/courses/snippets APIs, auth all 200; backup/admin-users 401 unauthenticated.
+
 ## 2026-12-31 local audit round: prototype keys, JSON bodies, MDX fences, SW (main, local only, NOT pushed)
 - Prototype-key class: stored type/status/action/callout values like `constructor` resolved through Object.prototype and rendered functions as React children/components (crash) across snippets/blog/cards/courses/admin managers; `/icons/constructor` 500'd; `pickFields`/`coerceSetting`/settings profile-map accepted `constructor`/`__proto__` into Prisma/coercion. All hasOwn-guarded.
 - Every remaining admin route parsed JSON unguarded (malformed/null/array body = 500): admin-users, blog-ideas, courses+chapters, projects, todos, messages, profile, settings now 400. Object titles crashed slug generation; explicit slugs validated as one URL segment; regenerated empty slug no longer overwrites the live slug; Hindi titles slugify with vowel signs kept; messages ids/replyNote/retention bounded; todo history capped.

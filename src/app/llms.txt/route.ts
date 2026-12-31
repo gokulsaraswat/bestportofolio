@@ -25,6 +25,7 @@ export async function GET() {
   pages.push(`- [Contact](${SITE_URL}/contact): get in touch`)
   const feeds: string[] = []
   if (boolSetting(settings, 'enableRss') && boolSetting(settings, 'enableBlog')) feeds.push(`- [RSS](${SITE_URL}/feed.xml)`)
+  if (boolSetting(settings, 'enableJsonFeed') && boolSetting(settings, 'enableBlog')) feeds.push(`- [JSON Feed](${SITE_URL}/feed.json)`)
   feeds.push(`- [Sitemap](${SITE_URL}/sitemap.xml)`)
   const body = `# ${name} — ${title}
 

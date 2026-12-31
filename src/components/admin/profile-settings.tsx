@@ -609,6 +609,8 @@ export function ProfileSettings() {
             </div>
             <Toggle ctx={ctx} k="robotsIndex" label="Allow search indexing" desc="Off = noindex + robots disallow + empty sitemap" />
             <Toggle ctx={ctx} k="enableRss" label="RSS feed (/feed.xml)" />
+            <Toggle ctx={ctx} k="enableJsonFeed" label="JSON Feed (/feed.json)" desc="For feed readers that prefer JSON over XML" />
+            <Toggle ctx={ctx} k="enableHealthEndpoint" label="Health endpoint (/api/health)" desc="Public status + feature flags for uptime checks; no private data" />
             <Toggle ctx={ctx} k="enableLlmsTxt" label="llms.txt" />
           </div>
         )}

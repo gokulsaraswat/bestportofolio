@@ -108,6 +108,8 @@ export const SITE_SETTINGS = {
   twitterHandle: s('@gokulsaraswat'),
   robotsIndex: b(true),
   enableRss: b(true),
+  enableJsonFeed: b(true),
+  enableHealthEndpoint: b(true),
   enableLlmsTxt: b(true),
 
   // ── Sections / features (nav + page guard + API guard) ───────────
@@ -409,7 +411,7 @@ export function stringSetting(
   // Stored enum values bypass coerceSetting (legacy/direct DB writes):
   // an unknown chatModel/font/layout must read as the default, not be
   // handed to Gemini/CSS as-is.
-  const def = SITE_SETTINGS[key]
+  const def = SITE_SETTINGS[key] as SettingDef
   if (def.type === 'enum' && def.options && !def.options.includes(v)) {
     return def.default as string
   }
@@ -429,6 +431,6 @@ export function numberSetting(
   }
   // Clamp to the registry range: a stored chatMatchCount of 1e9 would
   // otherwise ask the vector RPC for a billion rows on every chat.
-  const def = SITE_SETTINGS[key]
+  const def = SITE_SETTINGS[key] as SettingDef
   return Math.min(def.max ?? v, Math.max(def.min ?? v, v))
 }

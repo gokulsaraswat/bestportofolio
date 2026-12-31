@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: "/",
       ...(boolSetting(settings, "enableRss")
-        ? { types: { "application/rss+xml": "/feed.xml" } }
+        ? { types: { "application/rss+xml": "/feed.xml", ...(boolSetting(settings, "enableJsonFeed") ? { "application/feed+json": "/feed.json" } : {}) } }
         : {}),
     },
     openGraph: {
