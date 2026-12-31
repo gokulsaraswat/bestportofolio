@@ -205,6 +205,12 @@ export const SITE_SETTINGS = {
   // Saved-list sort/filter chips on /saved (per-device preference).
   // Off hides only the chips; the list stays newest-first.
   enableSavedSort: b(true),
+  // Print / save-as-PDF on blog + project detail (share row button +
+  // @media print layer in globals.css that drops chrome/widgets and
+  // prints dark-on-white). Off hides only the button; browser print
+  // still works. Label is admin-editable.
+  enablePrintView: b(true),
+  printLabel: s('Print / PDF'),
   // Recently viewed ("Continue exploring"): per-device history of
   // opened posts/projects/courses, shown on /saved
   // (src/lib/recently-viewed.ts). Off stops recording and hides the

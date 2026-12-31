@@ -411,3 +411,34 @@ html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 
     padding-right: max(1rem, env(safe-area-inset-right));
   }
 }
+
+/* ── Print / save-as-PDF (enablePrintView) ─────────────────────────
+   Detail pages print as a clean document: no fixed nav, footer,
+   bottom thumb nav, chat/music/back-to-top/visitor widgets, toasts
+   or share row; dark-on-white even in dark theme; code/tables wrap
+   instead of clipping; headings keep with their first lines. */
+@media print {
+  /* .fixed = every floating widget (chat, music, back-to-top, PWA
+     prompt, bottom nav, reading progress, dialogs) in one rule. */
+  header, footer, .fixed,
+  [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+  html, body {
+    background: #fff !important;
+    color: #111 !important;
+  }
+  main { padding-top: 0 !important; padding-bottom: 0 !important; }
+  main, main * {
+    color: #111 !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+  main a { text-decoration: underline; }
+  main pre, main code { white-space: pre-wrap; word-break: break-word; }
+  main table { width: 100%; }
+  main img, main figure { max-width: 100% !important; break-inside: avoid; }
+  h1, h2, h3 { break-after: avoid; }
+  @page { margin: 1.6cm; }
+}

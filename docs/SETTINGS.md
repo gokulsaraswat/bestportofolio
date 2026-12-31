@@ -104,6 +104,10 @@ enableSavedExport + savedExportLabel: download/copy the reading list
 as Markdown from `/saved`; off hides only the export actions.
 enableSavedSort: newest/oldest/title + kind filter chips on `/saved`
 (per-device preference, junk-safe); off hides only the chips.
+enablePrintView + printLabel: Print / save-as-PDF button in the share
+row on blog + project detail; `@media print` layer in globals.css
+hides header/footer/floating widgets and forces dark-on-white.
+Off hides only the button (browser print still works).
 enableRecentlyViewed + recentlyViewedTitle + recentlyViewedMax:
 showListFilters: one-line search+dropdown filter rows on
 blog/projects/courses/snippets/saved. enablePagination +

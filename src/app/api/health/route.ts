@@ -45,6 +45,7 @@ export async function GET() {
       listFilters: boolSetting(settings, 'showListFilters'),
       pagination: boolSetting(settings, 'enablePagination'),
       sampleContent: boolSetting(settings, 'showSampleContent'),
+      printView: boolSetting(settings, 'enablePrintView'),
     },
     time: new Date().toISOString(),
   }

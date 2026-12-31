@@ -3,7 +3,7 @@
 import { useAppSettings } from '@/hooks/use-app-settings'
 
 import { useState, useCallback, useEffect, useRef } from 'react'
-import { Twitter, Linkedin, Facebook, Link2, Check, Share2 } from 'lucide-react'
+import { Twitter, Linkedin, Facebook, Link2, Check, Share2, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Tooltip,
@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 
-function ShareButtonsInner() {
+function ShareButtonsInner({ showShare, printLabel }: { showShare: boolean; printLabel: string | null }) {
   const [copied, setCopied] = useState(false)
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // navigator.share exists only on the client: reading it during render
@@ -110,9 +110,10 @@ function ShareButtonsInner() {
 
 
   return (
-    <div className="flex items-center gap-2 flex-wrap">
-      <span className="text-sm text-muted-foreground mr-1">Share:</span>
+    <div className="flex items-center gap-2 flex-wrap print:hidden">
+      {showShare && <span className="text-sm text-muted-foreground mr-1">Share:</span>}
       <span role="status" className="sr-only">{copied ? 'Link copied' : ''}</span>
+      {showShare && (<>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
@@ -190,13 +191,42 @@ function ShareButtonsInner() {
           <TooltipContent>Share via device</TooltipContent>
         </Tooltip>
       )}
+      </>)}
+      {printLabel && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-11 gap-1.5 sm:h-8"
+              onClick={() => window.print()}
+              aria-label={printLabel}
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span>{printLabel}</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{printLabel} — clean layout, no nav or widgets</TooltipContent>
+        </Tooltip>
+      )}
     </div>
   )
 }
 
-/** Admin toggle: Settings > Content (showShareButtons). */
+/**
+ * Admin toggles: Settings > Content (showShareButtons) and
+ * enablePrintView + printLabel. Each hides only itself — turning
+ * share off keeps Print / PDF, and vice versa.
+ */
 export function ShareButtons() {
   const settings = useAppSettings()
-  if (settings.showShareButtons === false) return null
-  return <ShareButtonsInner />
+  const showShare = settings.showShareButtons !== false
+  const printLabel =
+    settings.enablePrintView === false
+      ? null
+      : typeof settings.printLabel === 'string' && settings.printLabel.trim()
+        ? settings.printLabel.trim()
+        : 'Print / PDF'
+  if (!showShare && !printLabel) return null
+  return <ShareButtonsInner showShare={showShare} printLabel={printLabel} />
 }
