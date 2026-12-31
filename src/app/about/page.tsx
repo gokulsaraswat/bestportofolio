@@ -47,8 +47,8 @@ export default function AboutPage() {
   const avatarUrl = safeMediaSrc(str('avatarUrl', '')) ?? ''
   const showAvatar = !!avatarUrl
   const url = (key: string, fallback: string) => safeHref(str(key, fallback)) ?? fallback
-  const occupation = str('occupation', 'Backend Engineer')
-  const company = str('company', 'Oracle Financial Services Software')
+  const occupation = str('occupation', 'Developer')
+  const company = str('company', '')
   const bio = str('bio', '')
   const tagline = str('tagline', '')
   const certifications = (() => {
@@ -66,10 +66,10 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-4xl">
           {/* Header */}
-          <motion.div className="mb-12" initial="hidden" animate="visible" variants={fadeUp} custom={0}>
+          <motion.div className="mb-6" initial="hidden" animate="visible" variants={fadeUp} custom={0}>
             <div className="flex items-center gap-4">
               {showAvatar && (
                 // eslint-disable-next-line @next/next/no-img-element -- admin URL, unknown dimensions; hides itself if it fails to load
@@ -86,14 +86,14 @@ export default function AboutPage() {
               )}
               <div>
                 <h1 className="text-3xl font-bold sm:text-4xl">About {shortname || 'Me'}</h1>
-                <p className="mt-2 text-lg text-muted-foreground">{occupation} &middot; {company}</p>
+                <p className="mt-2 text-lg text-muted-foreground">{occupation}{company ? <> &middot; {company}</> : null}</p>
               </div>
             </div>
           </motion.div>
 
           {/* Animated stack strip (logos) — settings hide/edit */}
           {settings.enableStackMarquee !== false && settings.showStack !== false && (
-            <motion.section className="mb-12" initial="hidden" animate="visible" variants={fadeUp} custom={1} aria-label="Tech stack">
+            <motion.section className="mb-6" initial="hidden" animate="visible" variants={fadeUp} custom={1} aria-label="Tech stack">
               <h2 className="mb-3 text-xl font-bold">{str('stackHeading', 'Stack')}</h2>
               <StackMarquee
                 items={flattenSkills(parseSkillCategories(typeof settings.skills === 'string' ? settings.skills : undefined))}
@@ -105,25 +105,23 @@ export default function AboutPage() {
 
           {/* Summary */}
           {(bio || tagline) && (
-            <motion.section className="mb-12 space-y-4" initial="hidden" animate="visible" variants={stagger}>
+            <motion.section className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
               {tagline && <motion.p className="text-lg font-medium text-primary" variants={item}>{tagline}</motion.p>}
               {bio && <motion.p className="text-lg leading-relaxed text-foreground/90 whitespace-pre-wrap" variants={item}>{bio}</motion.p>}
             </motion.section>
           )}
-          <motion.section className="mb-12 space-y-4" initial="hidden" animate="visible" variants={stagger}>
+          <motion.section className="mb-6 space-y-4" initial="hidden" animate="visible" variants={stagger}>
             <motion.p className="text-lg leading-relaxed text-foreground/90" variants={item}>
-              Backend Engineer with three years of experience architecting high-availability microservices for enterprise banking.
-              Proficient in Java 8/17, Spring Boot, and SQL with expertise in Core Banking Systems (CBS), EOD/payment migrations.
+              {str('aboutSummary', 'Developer building APIs and services with Java and Spring Boot — systems designed for failure, explained clearly.')}
             </motion.p>
             <motion.p className="text-lg leading-relaxed text-muted-foreground" variants={item}>
-              Experienced in building reporting services and handling complex regulatory compliance integrations that helped
-              stakeholders improve smoother operations and real business impact. Owns the end-to-end SDLC from API design
-              to production deployments and RCA, delivering scalable solutions that drive data-driven decision-making.
+              {str('aboutSummary2', 'I own the end-to-end SDLC: API design, production deployments and root-cause analysis.')}
             </motion.p>
           </motion.section>
 
           {/* Experience */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          {settings.showAboutExperience !== false && (
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Experience</h2>
             <div className="space-y-8">
               <motion.div className="relative pl-8 border-l-2 border-primary/20" variants={item}>
@@ -170,8 +168,9 @@ export default function AboutPage() {
             </div>
           </motion.section>
 
+          )}
           {/* Education */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Education</h2>
             <motion.div className="border-t border-border pt-6 transition-colors" variants={item}>
               <h3 className="font-semibold">BE in Information Science and Engineering</h3>
@@ -179,9 +178,10 @@ export default function AboutPage() {
               <p className="text-sm text-muted-foreground">Bangalore, India</p>
             </motion.div>
           </motion.section>
+          )}
 
           {/* Certifications — clickable links */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Certifications</h2>
             <motion.div className="flex flex-wrap gap-3" variants={stagger}>
               {certifications.map((cert) => {
@@ -206,7 +206,7 @@ export default function AboutPage() {
           </motion.section>
 
           {/* Achievements — clickable links */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Achievements</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               {achievements.map((ach, i) => (
@@ -243,7 +243,7 @@ export default function AboutPage() {
               }
             } catch { images = [] }
             return images.length > 0 ? (
-              <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+              <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
                 <div className="flex gap-4 overflow-x-auto pb-2">
                   {images.map((src) => (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -256,7 +256,7 @@ export default function AboutPage() {
           })()}
 
           {/* Connect / Resume Download */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Connect</h2>
             <div className="flex flex-wrap gap-3">
               <a
@@ -308,7 +308,7 @@ export default function AboutPage() {
           </motion.section>
 
           {/* Engineering Philosophy */}
-          <motion.section className="mb-12" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
+          <motion.section className="mb-6" initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-50px' }} variants={fadeUp} custom={0}>
             <h2 className="text-xl font-bold mb-6">Engineering Philosophy</h2>
             <div className="grid gap-6 sm:grid-cols-2">
               <motion.div className="border-t border-border pt-6 transition-colors" variants={item} whileHover={{ y: -2 }}>

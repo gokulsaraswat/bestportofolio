@@ -124,6 +124,9 @@ export const SITE_SETTINGS = {
   gmobilizeVideoUrl: s(''),
   showStackCategories: b(false),
   footerRole: s('Developer'),
+  aboutSummary: s('Developer building APIs and services with Java and Spring Boot — systems designed for failure, explained clearly.'),
+  aboutSummary2: s('I own the end-to-end SDLC: API design, production deployments and root-cause analysis, with scalable solutions that drive real impact.'),
+  showAboutExperience: b(true),
   showAdminLogin: b(true),
   adminLoginLabel: s('✦'),
 
@@ -173,10 +176,10 @@ export const SITE_SETTINGS = {
   contactAvailability: s('Open to backend roles and interesting systems work.'),
   showContactAvailability: b(true),
   contactResponseTime: s('Usually replies within 2-3 days'),
-  showContactResponseTime: b(true),
+  showContactResponseTime: b(false),
   showContactForm: b(true),
   showContactSocials: b(true),
-  showContactResume: b(true),
+  showContactResume: b(false),
   showContactLocation: b(true),
 
   // ── Chrome / widgets ─────────────────────────────────────────────

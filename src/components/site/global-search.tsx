@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Search, FileText, FolderKanban, GraduationCap, Code2, ArrowRight,
-  X,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 
@@ -63,6 +62,14 @@ export function GlobalSearch() {
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [typed, setTyped] = useState('')
+  useEffect(() => {
+    if (!open || query) { setTyped(''); return }
+    const full = "What's in your mind…"
+    let i = 0
+    const id = setInterval(() => { i += 1; setTyped(full.slice(0, i)); if (i >= full.length) clearInterval(id) }, 55)
+    return () => clearInterval(id)
+  }, [open, query])
   const router = useRouter()
 
   useEffect(() => {
@@ -103,6 +110,8 @@ export function GlobalSearch() {
       } else if (e.key === 'ArrowUp') {
         e.preventDefault()
         setActiveIndex(prev => Math.max(prev - 1, 0))
+      } else if (e.key === ' ' && query.endsWith(' ')) {
+        e.preventDefault(); setOpen(false)
       } else if (e.key === 'Enter' && results[activeIndex]) {
         // Enter on the clear/close button must do that button's job, not
         // also open the highlighted result.
@@ -113,7 +122,7 @@ export function GlobalSearch() {
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [open, results, activeIndex, handleSelect])
+  }, [open, results, activeIndex, handleSelect, query])
 
   // Reset active index when results change
   useEffect(() => {
@@ -176,26 +185,23 @@ export function GlobalSearch() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Search"
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full text-muted-foreground hover:text-foreground transition-colors md:min-h-0 md:min-w-[180px] md:justify-start md:rounded-lg md:border md:px-3 md:py-1.5 md:text-sm md:hover:border-primary/50"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-muted/50 text-muted-foreground transition-all hover:scale-105 hover:text-foreground md:min-h-0 md:min-w-[180px] md:justify-start md:px-3 md:py-1.5 md:text-sm"
       >
         <Search className="h-3.5 w-3.5" />
-        <span className="hidden flex-1 text-left md:block">Search...</span>
-        <kbd className="pointer-events-none hidden h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-          <span className="text-xs">Ctrl</span>K
-        </kbd>
+        <span className="hidden flex-1 text-left md:block">Search</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg p-0 gap-0 overflow-hidden">
+        <DialogContent className="border-0 p-0 gap-0 overflow-hidden rounded-3xl shadow-2xl sm:max-w-lg">
           <DialogTitle className="sr-only">Search</DialogTitle>
 
           {/* Search Input */}
-          <div className="flex items-center border-b px-4">
+          <div className="flex items-center px-4 pr-12">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
             <input
               value={query}
               onChange={e => setQuery(e.target.value)}
-              placeholder="Search blogs, projects, courses, snippets..."
+              placeholder={typed || "What's in your mind…"}
               aria-label="Search blogs, projects, courses, snippets"
               role="combobox"
               aria-expanded={results.length > 0}
@@ -204,11 +210,6 @@ export function GlobalSearch() {
               className="flex-1 bg-transparent py-3 px-3 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
               autoFocus
             />
-            {query && (
-              <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-foreground">
-                <X className="h-4 w-4" />
-              </button>
-            )}
           </div>
 
           {/* Results */}
@@ -226,11 +227,6 @@ export function GlobalSearch() {
               </div>
             )}
 
-            {!loading && !query && (
-              <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-                Type to search across all content
-              </div>
-            )}
 
             <AnimatePresence mode="wait">
               <motion.div
@@ -252,10 +248,10 @@ export function GlobalSearch() {
                       tabIndex={-1}
                       onClick={() => handleSelect(result)}
                       onMouseEnter={() => setActiveIndex(idx)}
-                      className={`w-full flex items-center gap-3 px-4 py-3 transition-colors text-left border-b last:border-0 ${isActive ? 'bg-accent' : 'hover:bg-accent'}`}
+                      className={`flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors ${isActive ? 'bg-primary/10' : 'hover:bg-accent'}`}
                     >
-                      <div className={`rounded-md p-1.5 shrink-0 ${isActive ? 'bg-primary/15' : 'bg-muted'}`}>
-                        <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : 'text-muted-foreground'}`} />
+                      <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl text-white shadow-sm ${{ blog: 'bg-gradient-to-br from-rose-400 to-pink-600', project: 'bg-gradient-to-br from-emerald-400 to-teal-600', course: 'bg-gradient-to-br from-amber-400 to-orange-600', snippet: 'bg-gradient-to-br from-sky-400 to-indigo-600' }[result.type]}`}>
+                        <Icon className="h-5 w-5" />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium truncate"><HighlightMatch text={result.title} query={query} /></p>
@@ -274,12 +270,6 @@ export function GlobalSearch() {
             </AnimatePresence>
           </div>
 
-          {/* Footer */}
-          <div className="border-t px-4 py-2 flex items-center gap-4 text-[10px] text-muted-foreground flex-wrap">
-            <span className="flex items-center gap-1"><kbd className="rounded border bg-muted px-1">↑↓</kbd> to navigate</span>
-            <span className="flex items-center gap-1"><kbd className="rounded border bg-muted px-1">↵</kbd> to select</span>
-            <span className="flex items-center gap-1"><kbd className="rounded border bg-muted px-1">Esc</kbd> to close</span>
-          </div>
         </DialogContent>
       </Dialog>
     </>

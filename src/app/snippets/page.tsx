@@ -31,11 +31,11 @@ import dart from "react-syntax-highlighter/dist/esm/languages/hljs/dart";
 import scala from "react-syntax-highlighter/dist/esm/languages/hljs/scala";
 import r from "react-syntax-highlighter/dist/esm/languages/hljs/r";
 import lua from "react-syntax-highlighter/dist/esm/languages/hljs/lua";
-import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { atomOneDark as oneDark, atomOneLight as oneLight } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import {
-  Search, Copy, Check, Share2, X, GitCompare, ExternalLink, Terminal, Play,
+  Search, Copy, Check, Share2, GitCompare, ExternalLink, Terminal, Play,
   Code2, GitBranch, FileText, Database, Server, Sparkles, Filter,
-  ArrowLeft, ArrowRight,
+  ArrowRight,
 } from "lucide-react";
 import { EmbedList } from "@/components/embed-renderer";
 import { Navbar, Footer } from "@/components/site/navbar";
@@ -357,11 +357,24 @@ export default function SnippetsPage() {
 
   const shareSnippet = async (s: CodeSnippet) => {
     const url = `${window.location.origin}/snippets?view=${s.slug}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: s.title, url }); return; } catch { /* fall through to copy */ }
+    }
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch { /* clipboard denied: do not claim success */ }
+  };
+  const shareLinks = (s: CodeSnippet) => {
+    const url = encodeURIComponent(`${window.location.origin}/snippets?view=${s.slug}`);
+    const text = encodeURIComponent(s.title);
+    return [
+      { label: "X", href: `https://twitter.com/intent/tweet?url=${url}&text=${text}` },
+      { label: "LinkedIn", href: `https://www.linkedin.com/sharing/share-offsite/?url=${url}` },
+      { label: "WhatsApp", href: `https://wa.me/?text=${text}%20${url}` },
+      { label: "Telegram", href: `https://t.me/share/url?url=${url}&text=${text}` },
+    ];
   };
 
   const lineCount = (text: string) => (text || "").split("\n").length;
@@ -388,13 +401,11 @@ export default function SnippetsPage() {
       {/* FIXED LAYOUT BREAKING: 
         Added `pt-24` (or similar depending on navbar height) to the main element so it avoids overlapping under the fixed navbar.
       */}
-      <main id="main-content" className="flex-1 w-full mx-auto max-w-6xl px-4 pt-24 pb-8 sm:px-6 lg:px-8"> 
+      <main id="main-content" className="flex-1 w-full mx-auto max-w-6xl px-4 pt-20 pb-8 sm:px-6 lg:px-8"> 
         {/* Header */}
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Code Snippets</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Code, HLD, LLD, API designs &amp; more. Press <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">/</kbd> to search, <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">j</kbd>/<kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">k</kbd> to navigate, <kbd className="px-1.5 py-0.5 rounded bg-muted text-xs font-mono">Enter</kbd> to open.
-          </p>
+        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="mb-2 flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Snippets</h1>
+          <p className="text-sm text-muted-foreground">Code, HLD, LLD &amp; API designs</p>
         </motion.div>
 
         {settings.showListFilters !== false && (
@@ -403,7 +414,7 @@ export default function SnippetsPage() {
               inputRef={searchRef}
               value={search}
               onChange={(v) => { setSearch(v); setFocusedIdx(-1); resetPage(); }}
-              placeholder="Search snippets... (/)"
+              placeholder="Search"
               label="Search snippets"
             />
             <FilterSelect
@@ -462,7 +473,7 @@ export default function SnippetsPage() {
 
         {/* ─── Loading ─────────────────────────────────────── */}
         {loading && (
-          <div className="flex items-center justify-center py-20 text-muted-foreground">
+          <div className="flex items-center justify-center py-10 text-muted-foreground">
             <div className="w-6 h-6 border-2 border-border border-t-primary rounded-full animate-spin" />
             <span className="ml-3 text-sm">Loading snippets...</span>
           </div>
@@ -477,7 +488,7 @@ export default function SnippetsPage() {
         )}
 
         {!loading && !loadError && allSnippets.length === 0 && (
-          <div className="text-center py-20 text-muted-foreground">
+          <div className="text-center py-10 text-muted-foreground">
             <Code2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No snippets yet</p>
             <p className="text-sm mt-1">Check back later for code, designs, and more.</p>
@@ -486,7 +497,7 @@ export default function SnippetsPage() {
 
         {/* ─── No Results ─────────────────────────────────── */}
         {!loading && allSnippets.length > 0 && filtered.length === 0 && (
-          <div className="text-center py-20 text-muted-foreground">
+          <div className="text-center py-10 text-muted-foreground">
             <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No results match your filters</p>
             <button onClick={() => { setSearch(""); setTypeFilter("all");  setCategoryFilter(""); setTagFilters([]); }} className="mt-1 inline-flex min-h-11 items-center text-sm text-primary hover:underline">
@@ -637,22 +648,21 @@ export default function SnippetsPage() {
             ═══════════════════════════════════════════════════════ */}
         <AnimatePresence>
           {detailSnippet && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:px-6">
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-sm sm:px-6" onClick={() => { setDetailId(null); setDetailTab(0); }}>
               <motion.div
                 ref={detailRef}
-                initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: 20 }}
-                className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-2xl"
+                role="dialog" aria-modal="true" aria-label={detailSnippet.title}
+                onClick={e => e.stopPropagation()}
+                drag="x" dragConstraints={{ left: 0, right: 0 }} dragElastic={0.6}
+                onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 90) { setDetailId(null); setDetailTab(0); } }}
+                initial={{ opacity: 0, x: 60 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 80 }}
+                transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-card text-card-foreground shadow-2xl"
               >
                 {/* Header */}
-                <div className="border-b border-border px-4 sm:px-6 py-4 shrink-0 bg-background">
-                  <button
-                    onClick={() => { setDetailId(null); setDetailTab(0); }}
-                    className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-2 transition-colors"
-                  >
-                    <ArrowLeft className="w-4 h-4" /> Back to all snippets
-                  </button>
+                <div className="px-4 sm:px-6 py-3 shrink-0 bg-background">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
@@ -685,29 +695,29 @@ export default function SnippetsPage() {
                       >
                         <Share2 className="w-4 h-4" />
                       </button>
-                      <button
-                        onClick={() => { setDetailId(null); setDetailTab(0); }}
-                        className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
 
                   {/* Tags */}
-                  {detailSnippet.tags && (
-                    <div className="flex flex-wrap gap-1.5 mt-2">
-                      {detailSnippet.tags.split(",").filter(Boolean).map((t) => (
-                        <button
-                          key={t}
-                          onClick={() => { setDetailId(null); addTagFilter(t.trim()); }}
-                          className="px-2 py-0.5 rounded-full text-xs bg-muted text-muted-foreground hover:bg-accent transition-colors"
-                        >
-                          #{t.trim()}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                  <div className="filter-row mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                    {(detailSnippet.tags || "").split(",").filter(Boolean).map((t) => (
+                      <button key={t} onClick={() => { setDetailId(null); addTagFilter(t.trim()); }}
+                        className="min-h-11 shrink-0 rounded-full bg-gradient-to-r from-primary/20 to-primary/5 px-3 text-xs font-semibold text-primary transition-transform hover:scale-105 active:scale-95 sm:min-h-8">
+                        #{t.trim()}
+                      </button>
+                    ))}
+                    <span className="mx-1 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+                    {shareLinks(detailSnippet).map(l => (
+                      <a key={l.label} href={l.href} target="_blank" rel="noreferrer"
+                        className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-muted/70 px-3 text-xs font-medium transition-transform hover:scale-105 sm:min-h-8">
+                        {l.label}
+                      </a>
+                    ))}
+                    <button onClick={() => shareSnippet(detailSnippet)}
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-muted/70 px-3 text-xs font-medium transition-transform hover:scale-105 sm:min-h-8">
+                      <Share2 className="h-3.5 w-3.5" /> Copy link
+                    </button>
+                  </div>
 
                   {/* Tabs */}
                   {(() => {

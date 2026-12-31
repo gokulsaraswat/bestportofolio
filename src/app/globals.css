@@ -473,3 +473,9 @@ html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 
   .gs-loading { animation: gs-pulse 1s ease-in-out infinite alternate; }
   @keyframes gs-pulse { from { opacity: 0.45; } to { opacity: 1; } }
 }
+
+/* Visitor colour modes (display settings) */
+html[data-colour-mode='blue'] { --primary: #3b82f6; --ring: #3b82f6; }
+html[data-colour-mode='purple'] { --primary: #a855f7; --ring: #a855f7; }
+html[data-colour-mode='rose'] { --primary: #f43f5e; --ring: #f43f5e; }
+html[data-colour-mode='amber'] { --primary: #f59e0b; --ring: #f59e0b; }

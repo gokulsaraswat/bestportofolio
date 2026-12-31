@@ -2,11 +2,10 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Send, Github, Linkedin, Twitter, Mail, MapPin, Phone, FileDown, Clock, CircleCheck, Globe, Youtube, Code2 } from 'lucide-react'
+import { Send, Github, Linkedin, Twitter, Mail, MapPin, Phone, Globe, Youtube, Code2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { useToast } from '@/hooks/use-toast'
 import { useAppSettings } from '@/hooks/use-app-settings'
@@ -27,11 +26,19 @@ export default function ContactPage() {
   const emailHref = safeMailto(displayEmail) ?? 'mailto:gokulsaraswat07@gmail.com'
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
   const [sending, setSending] = useState(false)
+  const [step, setStep] = useState<1 | 2>(1)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Progressive (Ft): message first, send beside it; tapping send
+    // asks name/email (subject optional), then really sends.
+    if (step === 1) {
+      if (!form.message.trim()) { toast({ title: 'Write your message first', variant: 'destructive' }); return }
+      setStep(2)
+      return
+    }
     if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
-      toast({ title: 'Please fill in required fields', variant: 'destructive' })
+      toast({ title: 'Name and email so I can reply', variant: 'destructive' })
       return
     }
     setSending(true)
@@ -39,7 +46,7 @@ export default function ContactPage() {
       const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(form) })
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error)
       toast({ title: 'Message sent!', description: 'Thank you for reaching out. I\'ll get back to you soon.' })
-      setForm({ name: '', email: '', subject: '', message: '' })
+      setForm({ name: '', email: '', subject: '', message: '' }); setStep(1)
     } catch (err) {
       toast({ title: 'Failed to send', description: (err instanceof Error && err.message) || 'Please try again later.', variant: 'destructive' })
     } finally {
@@ -50,15 +57,18 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-4xl">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-4">
             <h1 className="text-3xl font-bold sm:text-4xl">{str('contactHeading', 'Get in Touch')}</h1>
             <p className="mt-2 text-muted-foreground">{str('contactIntro', 'Have a question or want to work together? Drop me a message.')}</p>
             {settings.showContactAvailability !== false && str('contactAvailability', '') && (
-              <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
-                <CircleCheck className="h-4 w-4" aria-hidden="true" />
-                {str('contactAvailability', 'Open to backend roles and interesting systems work.')}
+              <p className="mt-2 inline-flex max-w-full items-center gap-2 truncate rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
+                </span>
+                <span className="truncate">{str('contactAvailability', 'Open to interesting systems work — say hi')}</span>
               </p>
             )}
           </motion.div>
@@ -74,21 +84,6 @@ export default function ContactPage() {
               <div className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div><p className="text-sm font-medium">Location</p><p className="text-sm text-muted-foreground">{str('location', 'Bangalore, Karnataka, India')}</p></div>
-              </div>
-              )}
-              {settings.showContactResponseTime !== false && str('contactResponseTime', '') && (
-              <div className="flex items-start gap-3">
-                <Clock className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Response time</p><p className="text-sm text-muted-foreground">{str('contactResponseTime', 'Usually replies within 2-3 days')}</p></div>
-              </div>
-              )}
-              {settings.showContactResume !== false && safeHref(str('resumeUrl', '')) && (
-              <div className="flex items-start gap-3">
-                <FileDown className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-sm font-medium">Resume</p>
-                  <a href={safeHref(str('resumeUrl', ''))!} download className="text-sm text-muted-foreground hover:text-foreground">Download PDF</a>
-                </div>
               </div>
               )}
               {settings.showPhone !== false && typeof settings.phone === 'string' && settings.phone && (
@@ -130,28 +125,37 @@ export default function ContactPage() {
             {/* Form */}
             {settings.showContactForm !== false && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="lg:col-span-3">
-              <form onSubmit={handleSubmit} className="border-t border-border pt-6 space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Name *</Label>
-                    <Input id="name" autoComplete="name" maxLength={80} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email *</Label>
-                    <Input id="email" type="email" autoComplete="email" maxLength={160} value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com" />
-                  </div>
+              <form onSubmit={handleSubmit} className="space-y-3">
+                <div className="flex items-end gap-2">
+                  <Textarea id="message" aria-label="Message" rows={3} maxLength={4000} value={form.message}
+                    onChange={e => setForm(f => ({ ...f, message: e.target.value }))}
+                    placeholder="What's on your mind?"
+                    className="min-w-0 flex-1 resize-none rounded-3xl bg-muted/50 px-4 py-3" />
+                  <button type="submit" disabled={sending || (step === 1 && !form.message.trim())}
+                    aria-label={step === 1 ? 'Continue' : 'Send message'}
+                    className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/25 transition-all enabled:hover:scale-105 enabled:active:scale-90 disabled:opacity-40">
+                    <Send className="h-5 w-5" />
+                  </button>
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="subject">Subject</Label>
-                  <Input id="subject" maxLength={200} value={form.subject} onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="What's this about?" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="message">Message *</Label>
-                  <Textarea id="message" rows={5} maxLength={4000} value={form.message} onChange={e => setForm(f => ({ ...f, message: e.target.value }))} placeholder="Tell me about your project or idea..." />
-                </div>
-                <Button type="submit" disabled={sending} className="w-full gap-2">
-                  {sending ? 'Sending...' : <><Send className="h-4 w-4" /> Send Message</>}
-                </Button>
+                {step === 2 && (
+                  <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }} className="space-y-3">
+                    <p className="text-sm font-medium">Almost there — who&apos;s this from?</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <Input id="name" aria-label="Name" autoComplete="name" autoFocus maxLength={80} value={form.name}
+                        onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Your name"
+                        className="h-12 rounded-full bg-muted/50 px-4" />
+                      <Input id="email" aria-label="Email" type="email" autoComplete="email" maxLength={160} value={form.email}
+                        onChange={e => setForm(f => ({ ...f, email: e.target.value }))} placeholder="you@example.com"
+                        className="h-12 rounded-full bg-muted/50 px-4" />
+                    </div>
+                    <Input id="subject" aria-label="Subject (optional)" maxLength={200} value={form.subject}
+                      onChange={e => setForm(f => ({ ...f, subject: e.target.value }))} placeholder="Subject (optional)"
+                      className="h-12 rounded-full bg-muted/50 px-4" />
+                    <Button type="submit" disabled={sending} className="h-12 w-full gap-2 rounded-full">
+                      {sending ? 'Sending…' : <><Send className="h-4 w-4" /> Send</>}
+                    </Button>
+                  </motion.div>
+                )}
               </form>
             </motion.div>
             )}

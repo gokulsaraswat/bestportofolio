@@ -390,6 +390,9 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="tagline" label="Tagline (About)" />
               <Text ctx={ctx} k="description" label="Hero / SEO Description" wide rows={3} />
               <Text ctx={ctx} k="bio" label="Bio (About)" wide rows={4} />
+              <Text ctx={ctx} k="aboutSummary" label="About Summary Line 1" wide rows={2} />
+              <Text ctx={ctx} k="aboutSummary2" label="About Summary Line 2" wide rows={2} />
+              <Toggle ctx={ctx} k="showAboutExperience" label="About experience timeline" />
               <Text ctx={ctx} k="email" label="Email" type="email" />
               <Text ctx={ctx} k="phone" label="Phone" />
               <Text ctx={ctx} k="location" label="Location" />

@@ -24,6 +24,9 @@ export interface VisitorPrefs {
   hideListen: boolean
   hideRecent: boolean
   highContrast: boolean
+  /** 0.8 tiny … 1.6 huge (slider). */
+  textScale: number
+  colourMode: 'green' | 'blue' | 'purple' | 'rose' | 'amber'
   /** 0 = site default (admin musicExpandSeconds). */
   musicExpandSeconds: 0 | 10 | 15 | 20
 }
@@ -33,7 +36,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0 }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green' }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -51,6 +54,8 @@ export function loadPrefs(): VisitorPrefs {
       hideRecent: raw.hideRecent === true,
       highContrast: raw.highContrast === true,
       musicExpandSeconds: raw.musicExpandSeconds === 10 || raw.musicExpandSeconds === 15 || raw.musicExpandSeconds === 20 ? raw.musicExpandSeconds : 0,
+      textScale: typeof raw.textScale === 'number' && Number.isFinite(raw.textScale) ? Math.min(1.6, Math.max(0.8, raw.textScale)) : 1,
+      colourMode: (['blue', 'purple', 'rose', 'amber'] as const).includes(raw.colourMode as never) ? raw.colourMode as VisitorPrefs['colourMode'] : 'green',
     }
   } catch {
     return DEFAULTS
@@ -62,6 +67,8 @@ function applyPrefs(prefs: VisitorPrefs) {
   root.dataset.textSize = prefs.textSize
   root.dataset.reduceMotion = prefs.reduceMotion ? 'true' : 'false'
   root.dataset.highContrast = prefs.highContrast ? 'true' : 'false'
+  root.style.fontSize = `${Math.round(prefs.textScale * 100)}%`
+  root.dataset.colourMode = prefs.colourMode
 }
 
 export function VisitorSettings() {
@@ -142,10 +149,10 @@ export function VisitorSettings() {
 
   if (!open) return null
 
-  const row = 'flex items-center justify-between gap-4 py-3 border-b last:border-0'
+  const row = 'flex items-center justify-between gap-4 py-2.5'
   const chip = (active: boolean) =>
-    `min-h-11 sm:min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-      active ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/50'
+    `min-h-11 sm:min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
+      active ? 'bg-primary text-primary-foreground' : 'bg-muted/60 hover:bg-primary/15'
     }`
 
   return (
@@ -158,7 +165,7 @@ export function VisitorSettings() {
     >
       <div
         ref={dialogRef}
-        className="glass max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-2xl border p-5 shadow-2xl"
+        className="glass max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
@@ -182,20 +189,32 @@ export function VisitorSettings() {
         </div>
         )}
 
+        <div className="py-3">
+          <div className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-2 text-sm font-medium"><Type className="h-4 w-4 text-primary" aria-hidden />Text size</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{Math.round(prefs.textScale * 100)}%</span>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <span className="text-[10px]" aria-hidden="true">A</span>
+            <input type="range" min={0.8} max={1.6} step={0.05} value={prefs.textScale}
+              aria-label="Text size, tiny to huge"
+              onChange={e => update({ ...prefs, textScale: Number(e.target.value) })}
+              className="h-11 min-w-0 flex-1 accent-[var(--primary)]" />
+            <span className="text-xl font-bold" aria-hidden="true">A</span>
+          </div>
+          <p className="truncate text-muted-foreground" style={{ fontSize: `${prefs.textScale}rem` }} aria-hidden="true">
+            Live preview — systems that hold up.
+          </p>
+        </div>
+
         <div className={row}>
-          <span className="flex items-center gap-2 text-sm font-medium"><Type className="h-4 w-4 text-primary" aria-hidden />Text size</span>
-          <div className="flex gap-1.5" role="group" aria-label="Text size">
-            {(['small', 'medium', 'large'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={prefs.textSize === value}
-                aria-label={`Text size ${value}`}
-                className={chip(prefs.textSize === value)}
-                onClick={() => update({ ...prefs, textSize: value })}
-              >
-                {value === 'small' ? 'S' : value === 'medium' ? 'M' : 'L'}
-              </button>
+          <span className="text-sm font-medium">Colour</span>
+          <div className="flex gap-1.5" role="group" aria-label="Colour mode">
+            {([['green', '#4caf7d'], ['blue', '#3b82f6'], ['purple', '#a855f7'], ['rose', '#f43f5e'], ['amber', '#f59e0b']] as const).map(([value, hex]) => (
+              <button key={value} type="button" aria-label={`${value} colour mode`} aria-pressed={prefs.colourMode === value}
+                onClick={() => update({ ...prefs, colourMode: value })}
+                className={`h-11 w-11 rounded-full transition-transform hover:scale-110 active:scale-90 sm:h-9 sm:w-9 ${prefs.colourMode === value ? 'ring-2 ring-offset-2 ring-offset-background' : ''}`}
+                style={{ background: hex, ['--tw-ring-color' as string]: hex }} />
             ))}
           </div>
         </div>
