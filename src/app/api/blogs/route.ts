@@ -4,6 +4,7 @@ import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
+import { HIDDEN_PUBLIC_SLUGS, isHiddenPublicSlug } from '@/lib/public-content'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
     // Feature #17: single-blog lookup by slug (used by course chapter linking)
     if (slug) {
       const blog = await db.blogPost.findUnique({ where: { slug } })
-      if (!blog || (!isLive(blog, now) && !isAdmin)) {
+      if (!blog || ((!isLive(blog, now) || isHiddenPublicSlug('blogs', slug)) && !isAdmin)) {
         return NextResponse.json({ error: 'Blog not found' }, { status: 404 })
       }
       return NextResponse.json(blog, { headers: publicCacheHeaders(request) })
@@ -71,6 +72,7 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = {}
 
     if (!isAdmin) {
+      where.slug = { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] }
       where.AND = [{ OR: [{ published: true }, { scheduledAt: { lte: now } }] }]
     } else if (published !== null) {
       where.published = published === 'true'

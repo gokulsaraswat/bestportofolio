@@ -4,6 +4,7 @@ import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
+import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,6 +12,10 @@ export async function GET(request: NextRequest) {
     const featured = searchParams.get('featured')
 
     const where: Record<string, unknown> = {}
+
+    // Test/sample rows stay visible in admin (to delete), hidden publicly.
+    const isAdmin = !(await requirePermission(request, 'projects'))
+    if (!isAdmin) where.slug = { notIn: [...HIDDEN_PUBLIC_SLUGS.projects] }
 
     if (featured !== null) {
       where.featured = featured === 'true'

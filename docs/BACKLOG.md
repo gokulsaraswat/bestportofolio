@@ -18,6 +18,8 @@ Status: open, doing, blocked, done, dropped. Cross-repo: `needs:` waits on, `blo
 | PRT-B-018 | Dashboard numbers wrong/fake: published counts are fabricated percentages, health/uptime hardcoded, snippet count capped at 1 and logs at 20 by limit params other routes ignore (blogs/projects/courses/messages/todos return all rows for a count) | P2 | open | | admin-dashboard.tsx, backup-manager.tsx fetchStats |
 | PRT-B-019 | Validation/error quality remaining: wrong-typed fields surface as generic 500; operation-log actor is client-supplied `body.actor`; no operation logs for courses, profile/settings, admin-users, backup, ingest, contact create (slug duplicate=409 + empty-slug=400 done 2026-12-31 for blogs/projects/courses/snippets create+update) | P2 | open | | src/app/api/*/route.ts |
 
+| PRT-B-022 | Public sample/test content + placeholder legal: junk rows hidden publicly 2026-12-31 via src/lib/public-content.ts denylist (project asdfasf, blog vite-is-too-fast, snippet test-ing-snipped w/ Gemini 503 stack + localhost link; admin still sees them — delete in admin, then drop slugs). Remaining Ft/admin: replace sample seed (Learn Go/System Design courses, 4 short blogs, Banking project w/ arch.icepanel.app/sample.svg diagrams, seeklogo snacks avatar, gokulsaraswat.com websiteUrl non-resolving, course 'Deisgn Big Apps' typo); /terms renders 'Placeholder: pending review' from @gokulsaraswat/ui — needs real text in platform package | P1 | open | | Live evidence 2026-12-31: /api/projects, /api/blogs, /api/snippets, /sitemap.xml, /feed.xml, /terms |
+
 ## Improvements
 | ID | Title | Pri | Status | Needs/Blocks | Notes |
 |---|---|---|---|---|---|

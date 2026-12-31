@@ -1,5 +1,6 @@
 import { db } from '@/lib/db'
 import { SITE_URL } from '@/lib/site-url'
+import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export async function GET() {
   const now = new Date()
   const blogs = await db.blogPost
     .findMany({
-      where: { OR: [{ published: true }, { scheduledAt: { lte: now } }] },
+      where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] }, OR: [{ published: true }, { scheduledAt: { lte: now } }] },
       orderBy: { createdAt: 'desc' },
       take: 50,
       select: { title: true, slug: true, excerpt: true, createdAt: true },

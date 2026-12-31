@@ -2,15 +2,16 @@ import { db } from '@/lib/db'
 import type { MetadataRoute } from 'next'
 
 import { SITE_URL as BASE_URL } from '@/lib/site-url'
+import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
 
 export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [blogs, projects, courses, snippets] = await Promise.all([
-    db.blogPost.findMany({ where: { published: true }, select: { slug: true, updatedAt: true } }),
-    db.project.findMany({ select: { slug: true, updatedAt: true } }),
+    db.blogPost.findMany({ where: { published: true, slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.blogs] } }, select: { slug: true, updatedAt: true } }),
+    db.project.findMany({ where: { slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.projects] } }, select: { slug: true, updatedAt: true } }),
     db.course.findMany({ select: { slug: true, updatedAt: true } }),
-    db.codeSnippet.findMany({ where: { published: true }, select: { slug: true, updatedAt: true } }),
+    db.codeSnippet.findMany({ where: { published: true, slug: { notIn: [...HIDDEN_PUBLIC_SLUGS.snippets] } }, select: { slug: true, updatedAt: true } }),
   ])
 
   // Use the most recent content update as the last-modified date for listing pages

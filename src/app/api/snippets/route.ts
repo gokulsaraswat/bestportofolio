@@ -4,6 +4,7 @@ import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
+import { HIDDEN_PUBLIC_SLUGS, isHiddenPublicSlug } from '@/lib/public-content'
 
 function isLive(item: { published: boolean; scheduledAt: Date | null }, now: Date) {
   return item.published || (item.scheduledAt !== null && item.scheduledAt <= now)
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     // Feature #17: single-snippet lookup by slug (used by course chapter linking)
     if (slug) {
       const snippet = await db.codeSnippet.findUnique({ where: { slug } })
-      if (!snippet || (!isLive(snippet, now) && !isAdmin)) {
+      if (!snippet || ((!isLive(snippet, now) || isHiddenPublicSlug('snippets', slug)) && !isAdmin)) {
         return NextResponse.json({ error: 'Snippet not found' }, { status: 404 })
       }
       return NextResponse.json(snippet, { headers: publicCacheHeaders(request) })
@@ -45,6 +46,7 @@ export async function GET(request: NextRequest) {
     const where: Record<string, unknown> = {}
 
     if (!isAdmin) {
+      where.slug = { notIn: [...HIDDEN_PUBLIC_SLUGS.snippets] }
       where.AND = [{ OR: [{ published: true }, { scheduledAt: { lte: now } }] }]
     } else if (published !== null) {
       where.published = published === 'true'
