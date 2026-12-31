@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logOperation } from '@/lib/log-operation'
-import { requirePermission, sectionGate } from '@/lib/require-admin'
+import { requirePermission, sectionGate, getAdminSession } from '@/lib/require-admin'
 import { parseListLimit } from '@/lib/list-params'
 import { getFeatureToggles } from '@/lib/site-settings'
 import { isHiddenPublicSlug } from '@/lib/public-content'
@@ -125,6 +125,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    // Ft: non-logged visitors cannot comment (like is open to anyone).
+    const session = await getAdminSession(request)
+    if (!session) return NextResponse.json({ error: 'Log in to comment' }, { status: 401 })
     const toggles = await getFeatureToggles()
     if (toggles && !toggles.commentsEnabled) {
       return NextResponse.json({ error: 'Comments are disabled' }, { status: 403 })
@@ -140,7 +143,7 @@ export async function POST(request: NextRequest) {
     // Non-string JSON (number/object) must be a 400, not a 500 from
     // calling .trim() on it or handing it to Prisma.
     if (
-      typeof name !== 'string' || !name.trim() ||
+      (name != null && typeof name !== 'string') ||
       typeof content !== 'string' || !content.trim() ||
       typeof entityType !== 'string' || !entityType ||
       typeof entityId !== 'string' || !entityId || entityId.length > 200 ||
@@ -157,7 +160,7 @@ export async function POST(request: NextRequest) {
     // them for the same reason).
     const singleLine = (v: string) =>
       v.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()
-    const cleanName = cap(singleLine(name), MAX_NAME)
+    const cleanName = cap(singleLine(typeof name === 'string' && name.trim() ? name : session.username), MAX_NAME)
     const cleanEmail = cap(singleLine(typeof email === 'string' ? email : ''), MAX_EMAIL)
     const cleanContent = content.trim()
 

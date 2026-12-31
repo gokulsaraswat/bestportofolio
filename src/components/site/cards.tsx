@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
@@ -28,6 +28,33 @@ interface Project {
 
 interface Course {
   id: string; title: string; slug: string; description: string; banner: string; _count?: { chapters: number }; isSample?: boolean
+}
+
+/** Card media: video/GIF autoplays only while on screen (scroll),
+    pauses off-screen; photos get a slow ken-burns drift. Reduced
+    motion: static. Admin uploads land here via cover/banner fields. */
+export function AutoMedia({ src, alt, video }: { src: string; alt: string; video?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  const isVideo = video || /\.(mp4|webm|mov)(\?|$)/i.test(src)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) el.play().catch(() => {}); else el.pause()
+    }, { threshold: 0.35 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  if (isVideo) return (
+    <video ref={ref} src={src} muted loop playsInline preload="metadata" aria-label={alt}
+      className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
+  )
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- admin cover/GIF, error hides
+    <img src={src} alt={alt} loading="lazy" decoding="async"
+      onError={(e) => { e.currentTarget.style.display = 'none' }}
+      className="ken-burns h-full w-full object-cover" />
+  )
 }
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -58,11 +85,11 @@ export function BlogCard({ blog }: { blog: Blog }) {
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(blog.coverImage) ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={safeMediaSrc(blog.coverImage)!} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+          <AutoMedia src={safeMediaSrc(blog.coverImage)!} alt={blog.title} />
         </div>
       ) : null}
-      <CardContent className="px-0 py-5">
-        <div className="flex items-center gap-2 mb-2">
+      <CardContent className="px-0 py-3">
+        <div className="flex items-center gap-2 mb-1.5">
           <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-primary">
             <TypeIcon type={blog.type} />
             {blog.type}
@@ -75,18 +102,21 @@ export function BlogCard({ blog }: { blog: Blog }) {
         <h3 className="font-semibold leading-tight mb-1.5 line-clamp-2 group-hover:text-primary transition-colors">
           {blog.title}
         </h3>
-        <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{blog.excerpt}</p>
+        {blog.excerpt && blog.excerpt.trim().toLowerCase() !== blog.title.trim().toLowerCase() && (
+          <p className="text-sm text-muted-foreground line-clamp-2 mb-2">{blog.excerpt}</p>
+        )}
         {blog.tags && (
-          <div className="flex flex-wrap gap-1 mb-2">
-            {[...new Set(blog.tags.split(',').map((t) => t.trim()).filter(Boolean))].slice(0, 3).map((tag) => (
-              <Badge key={tag} variant="secondary" className="text-[10px] px-1.5 py-0">{tag}</Badge>
+          <div className="filter-row mb-2 flex gap-1 overflow-x-auto pb-0.5" aria-label="Tags">
+            {[...new Set(blog.tags.split(',').map((t) => t.trim()).filter(Boolean))].map((tag) => (
+              <span key={tag} className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">#{tag}</span>
             ))}
           </div>
         )}
         {(blog.writtenBy || blog.acceptedBy) && (
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground pt-1 border-t">
-            {blog.writtenBy && <span>By <span className="font-medium text-foreground/80">{blog.writtenBy}</span></span>}
-            {blog.acceptedBy && <span>· Accepted by <span className="font-medium text-foreground/80">{blog.acceptedBy}</span></span>}
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary" aria-hidden="true">{[...(blog.writtenBy || 'G').trim()][0]?.toUpperCase()}</span>
+            {blog.writtenBy && <span className="font-medium text-foreground/85">{blog.writtenBy}</span>}
+            {blog.acceptedBy && <span>· accepted by {blog.acceptedBy}</span>}
           </div>
         )}
       </CardContent>
@@ -117,17 +147,10 @@ export function ProjectCard({ project }: { project: Project }) {
     <SaveButton kind="project" slug={project.slug} title={project.title} note={project.shortDesc} />
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
-        {safeMediaSrc(project.banner) ? (
-          <img src={safeMediaSrc(project.banner)!} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-        ) : safeMediaSrc(project.videoUrl) ? (
-          <video
-            src={safeMediaSrc(project.videoUrl)!}
-            muted
-            playsInline
-            preload="none"
-            className="h-full w-full object-cover"
-            aria-label={`${project.title} preview video`}
-          />
+        {safeMediaSrc(project.videoUrl) ? (
+          <AutoMedia src={safeMediaSrc(project.videoUrl)!} alt={`${project.title} preview`} video />
+        ) : safeMediaSrc(project.banner) ? (
+          <AutoMedia src={safeMediaSrc(project.banner)!} alt={project.title} />
         ) : (
           <div className="flex h-full w-full items-end bg-gradient-to-br from-primary/15 via-transparent to-transparent p-5">
             <span className="font-mono text-xs uppercase tracking-widest text-primary/70">System</span>
@@ -136,15 +159,8 @@ export function ProjectCard({ project }: { project: Project }) {
         {project.featured && (
           <Badge className="absolute top-3 right-3">Featured</Badge>
         )}
-        {safeMediaSrc(project.videoUrl) && !safeMediaSrc(project.banner) && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="h-12 w-12 rounded-full bg-black/40 flex items-center justify-center">
-              <Play className="h-5 w-5 text-white ml-0.5" />
-            </div>
-          </div>
-        )}
       </div>
-      <CardContent className="px-0 py-5">
+      <CardContent className="px-0 py-3">
         {/* Real link: the card click alone left keyboard/screen-reader
             users with no way to open the project at all. */}
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">
@@ -212,10 +228,10 @@ export function CourseCard({ course }: { course: Course }) {
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(course.banner) ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={safeMediaSrc(course.banner)!} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+          <AutoMedia src={safeMediaSrc(course.banner)!} alt={course.title} />
         </div>
       ) : null}
-      <CardContent className="px-0 py-5">
+      <CardContent className="px-0 py-3">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{course.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{course.description}</p>
         <div className="flex items-center justify-between">
@@ -231,7 +247,11 @@ export function CourseCard({ course }: { course: Course }) {
 
 export function LoadingCards({ count = 3 }: { count?: number }) {
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div>
+      <div className="gs-loader" role="status" aria-label="Loading">
+        <span>G</span><span>S</span>
+      </div>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i} className="rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none"><CardContent className="px-0 py-5 space-y-3">
           <Skeleton className="h-32 w-full rounded" />
@@ -240,6 +260,7 @@ export function LoadingCards({ count = 3 }: { count?: number }) {
           <Skeleton className="h-4 w-2/3" />
         </CardContent></Card>
       ))}
+    </div>
     </div>
   )
 }

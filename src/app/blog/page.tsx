@@ -84,11 +84,11 @@ export default function BlogPage() {
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main id="main-content" className="flex-1 py-20 px-4">
+      <main id="main-content" className="flex-1 px-4 pb-10 pt-20">
         <div className="mx-auto max-w-6xl">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-5">
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-2 flex flex-wrap items-baseline gap-x-3">
             <h1 className="text-3xl font-bold sm:text-4xl">Blog</h1>
-            <p className="mt-1 text-muted-foreground">Articles, videos, playlists, and thoughts</p>
+            <p className="text-sm text-muted-foreground">Articles, videos, playlists, and thoughts</p>
           </motion.div>
 
           {settings.showListFilters !== false && (
@@ -132,7 +132,7 @@ export default function BlogPage() {
             </div>
           ) : paged.items.length > 0 ? (
             <>
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {paged.items.map((blog, i) => (
                   <motion.div key={blog.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>
                     <BlogCard blog={blog} />

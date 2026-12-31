@@ -457,3 +457,19 @@ html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 
   .app-logo-tile.is-playing { animation-duration: 1.2s; }
   @keyframes app-tile-flow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 }
+
+/* Ft round: ken-burns card photos, crazy GS loader */
+@media (prefers-reduced-motion: no-preference) {
+  .ken-burns { animation: ken-burns 14s ease-in-out infinite alternate; }
+  @keyframes ken-burns { from { transform: scale(1) translateY(0); } to { transform: scale(1.12) translateY(-2%); } }
+  .gs-loader { display: flex; justify-content: center; gap: 0.15em; padding: 1.2rem 0; font-size: 2.6rem; font-weight: 900; letter-spacing: -0.04em; }
+  .gs-loader span { display: inline-block; animation: gs-bounce 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+  .gs-loader span:last-child { color: var(--primary); animation-delay: 0.14s; }
+  @keyframes gs-bounce {
+    0%, 100% { transform: translateY(0) rotate(0deg) scale(1); }
+    35% { transform: translateY(-0.55em) rotate(-10deg) scale(1.18); }
+    60% { transform: translateY(0.08em) rotate(6deg) scale(0.94); }
+  }
+  .gs-loading { animation: gs-pulse 1s ease-in-out infinite alternate; }
+  @keyframes gs-pulse { from { opacity: 0.45; } to { opacity: 1; } }
+}
