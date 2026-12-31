@@ -175,7 +175,7 @@ export default function ContactPage() {
                   <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 24 }} className="space-y-3">
                     <p className="text-sm font-medium">{str('contactStep2Heading', "Almost there — who's this from?")}</p>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Input id="name" aria-label="Name" autoComplete="name" autoFocus maxLength={80} value={form.name}
+                      <Input id="name" aria-label="Name" autoComplete="name" maxLength={80} value={form.name}
                         onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={str('contactNamePlaceholder', 'Your name')}
                         className="h-12 rounded-full bg-muted/50 px-4" />
                       <Input id="email" aria-label="Email" type="email" autoComplete="email" maxLength={160} value={form.email}

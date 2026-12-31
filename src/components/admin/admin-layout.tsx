@@ -300,6 +300,13 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
     }
   }
 
+  React.useEffect(() => {
+    if (!previewOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previewOpen])
+
   const sectionTitle = filteredNavItems.find((item) => item.id === activeSection)?.label ?? 'Dashboard'
   const bottomItems = BOTTOM_NAV
     .map((id) => filteredNavItems.find((i) => i.id === id))

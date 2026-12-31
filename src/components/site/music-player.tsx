@@ -423,6 +423,14 @@ export function MusicPlayer() {
     if (playing) pause(); else play()
   }, [playing, pause, play, showPlayer])
 
+  // Orb click (Ft 3-state): while playing it only animates out the
+  // horizontal mini player — pausing here punished the expand tap.
+  // While paused/blocked the orb is the Play button: start + expand.
+  const orbClick = useCallback(() => {
+    if (playing) { showPlayer(); return }
+    togglePlay()
+  }, [playing, showPlayer, togglePlay])
+
   // Arrival on ANY public route (landing on /projects must not mean
   // silent): attempt play once (default ON) but stay orb-only — the
   // full player appears only when the visitor clicks play/pause.
@@ -594,6 +602,7 @@ export function MusicPlayer() {
       transition={{ duration: 0.45, ease: 'easeOut' }}
       onPointerDownCapture={() => { if (expanded) scheduleCollapse() }}
       onKeyDownCapture={() => { if (expanded) scheduleCollapse() }}
+      onChangeCapture={() => { if (expanded) scheduleCollapse() }}
       className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 md:bottom-6 md:left-6"
     >
       <AnimatePresence>
@@ -742,9 +751,9 @@ export function MusicPlayer() {
 
       <AnimatePresence initial={false} mode="wait">
       {view === 'orb' ? (
-        <motion.button key="orb" type="button" ref={orbRef} onClick={togglePlay}
-          aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
-          aria-pressed={playing}
+        <motion.button key="orb" type="button" ref={orbRef} onClick={orbClick}
+          aria-label={playing ? `Open music player — ${track.title} playing` : `Play ${track.title}`}
+          aria-expanded={false}
           initial={reduceMotion ? false : { scale: 0.6, opacity: 0 }}
           animate={reduceMotion || playing ? { scale: 1, opacity: 1 } : { scale: [1, 1.06, 1], opacity: 1 }}
           exit={reduceMotion ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
