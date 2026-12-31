@@ -204,3 +204,6 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - NEW saved-list export: download/copy reading list as Markdown from /saved (escaped labels, same-site hrefs + origin only). Registry +2 keys (enableSavedExport/savedExportLabel) with consumer + admin control; off hides only export actions. /api/health flags add readingList/listen/savedExport/recentlyViewed.
 - /admin: all 14 sections verified nav ids == render cases; sidebar star pins (device-local, pinned-first in pin order, filter kept, nothing removed). Settings header: unsaved-change count + Copy JSON (phone/contact email/chat prompt excluded).
 - Tests: bun unit 18/18 (recent dedupe/cap/junk/href-rebuild, markdown escape/origin, settings clamp/strict), bun transpile 12/12 changed TS/TSX, 14-section parity + new-key consumer/control audit PASS. No Next build locally (NODE_AUTH_TOKEN absent) — Vercel build after push is proof.
+
+## 2026-12-31 feature slice: saved sort/filter
+- NEW /saved sort (newest/oldest/title) + kind filter chips (All/Posts/Projects/Courses), 44px icon-first hairline row, per-device preference (`portfolio-saved-view`, junk-safe pure parse), empty-group note, count shows visible/total. Registry +1 key enableSavedSort with consumer + /admin Settings>Features toggle + /api/health savedSort flag; off hides only chips. Nothing removed.

@@ -5,13 +5,13 @@
  * De-boxed hairline rows, icon-first actions, phone-first.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Bookmark, ClipboardCopy, Code2, Download, FileText, FolderKanban, GraduationCap, Trash2, X } from 'lucide-react'
+import { ArrowUpDown, ArrowRight, Bookmark, ClipboardCopy, Code2, Download, FileText, FolderKanban, GraduationCap, Trash2, X } from 'lucide-react'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { useReadingList } from '@/components/site/save-button'
-import { readingListMarkdown, READING_LIST_EVENT, READING_LIST_KEY, type SavedKind } from '@/lib/reading-list'
+import { parseSavedView, readingListMarkdown, viewSavedItems, READING_LIST_EVENT, READING_LIST_KEY, SAVED_VIEW_KEY, type SavedFilter, type SavedKind, type SavedSort } from '@/lib/reading-list'
 import { RecentlyViewedList } from '@/components/site/recently-viewed'
 
 const KIND_META: Record<SavedKind, { label: string; icon: typeof FileText }> = {
@@ -29,6 +29,23 @@ export default function SavedPage() {
   const items = useReadingList(max)
   const [confirmingClear, setConfirmingClear] = useState(false)
   const [exportStatus, setExportStatus] = useState('')
+  const [view, setView] = useState<{ sort: SavedSort; filter: SavedFilter }>({ sort: 'newest', filter: 'all' })
+  useEffect(() => {
+    try {
+      setView(parseSavedView(localStorage.getItem(SAVED_VIEW_KEY)))
+    } catch {
+      /* storage blocked */
+    }
+  }, [])
+  const updateView = (next: { sort: SavedSort; filter: SavedFilter }) => {
+    setView(next)
+    try {
+      localStorage.setItem(SAVED_VIEW_KEY, JSON.stringify(next))
+    } catch {
+      /* storage blocked */
+    }
+  }
+  const visibleItems = viewSavedItems(items, view.sort, view.filter)
 
   const title =
     typeof settings.readingListTitle === 'string' && settings.readingListTitle.trim()
@@ -142,7 +159,7 @@ export default function SavedPage() {
             <>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <p className="text-sm text-muted-foreground">
-                  {items.length} saved · newest first · up to {max} kept on this device
+                  {visibleItems.length} of {items.length} saved · up to {max} kept on this device
                 </p>
                 {settings.enableSavedExport !== false && (
                   <span className="flex items-center gap-1">
@@ -167,8 +184,54 @@ export default function SavedPage() {
               {exportStatus && (
                 <p role="status" className="mt-1 text-xs text-muted-foreground">{exportStatus}</p>
               )}
+              {settings.enableSavedSort !== false && (
+                <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sort and filter saved items">
+                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  {(
+                    [
+                      { id: 'newest', label: 'Newest' },
+                      { id: 'oldest', label: 'Oldest' },
+                      { id: 'title', label: 'Title' },
+                    ] as { id: SavedSort; label: string }[]
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={view.sort === option.id}
+                      onClick={() => updateView({ ...view, sort: option.id })}
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors ${view.sort === option.id ? 'border-primary/60 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                  <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'blog', label: 'Posts' },
+                      { id: 'project', label: 'Projects' },
+                      { id: 'course', label: 'Courses' },
+                    ] as { id: SavedFilter; label: string }[]
+                  ).map((option) => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={view.filter === option.id}
+                      onClick={() => updateView({ ...view, filter: option.id })}
+                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors ${view.filter === option.id ? 'border-primary/60 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {visibleItems.length === 0 ? (
+                <p role="status" className="mt-6 border-y border-dashed border-border py-8 text-center text-sm text-muted-foreground">
+                  Nothing saved in this group yet.
+                </p>
+              ) : (
               <ul className="mt-6 divide-y divide-border border-y border-border">
-                {items.map((item) => {
+                {visibleItems.map((item) => {
                   const meta = KIND_META[item.kind]
                   return (
                     <li key={`${item.kind}:${item.slug}`} className="flex items-center gap-3 py-2">
@@ -201,6 +264,7 @@ export default function SavedPage() {
                   )
                 })}
               </ul>
+              )}
             </>
           )}
           <RecentlyViewedList />

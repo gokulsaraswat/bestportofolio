@@ -38,6 +38,7 @@ export async function GET() {
       readingList: boolSetting(settings, 'enableReadingList'),
       listen: boolSetting(settings, 'enableListen'),
       savedExport: boolSetting(settings, 'enableSavedExport'),
+      savedSort: boolSetting(settings, 'enableSavedSort'),
       recentlyViewed: boolSetting(settings, 'enableRecentlyViewed'),
     },
     time: new Date().toISOString(),

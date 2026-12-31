@@ -165,6 +165,9 @@ export const SITE_SETTINGS = {
   // from /saved. Off hides only the export actions; the list stays.
   enableSavedExport: b(true),
   savedExportLabel: s('Export list'),
+  // Saved-list sort/filter chips on /saved (per-device preference).
+  // Off hides only the chips; the list stays newest-first.
+  enableSavedSort: b(true),
   // Recently viewed ("Continue exploring"): per-device history of
   // opened posts/projects/courses, shown on /saved
   // (src/lib/recently-viewed.ts). Off stops recording and hides the

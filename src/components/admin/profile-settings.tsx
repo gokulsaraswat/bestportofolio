@@ -604,6 +604,7 @@ export function ProfileSettings() {
             <Heading>Saved export &amp; continue exploring</Heading>
             <Toggle ctx={ctx} k="enableSavedExport" label="Export saved list" desc="Download / copy the reading list as Markdown from /saved" />
             <Text ctx={ctx} k="savedExportLabel" label="Export Button Label" />
+            <Toggle ctx={ctx} k="enableSavedSort" label="Sort & filter saved list" desc="Newest/oldest/title + kind chips on /saved; choice stays on the visitor's device" />
             <Toggle ctx={ctx} k="enableRecentlyViewed" label="Continue exploring" desc="Per-device recently opened posts/projects/courses on /saved; off stops recording" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Text ctx={ctx} k="recentlyViewedTitle" label="Continue Exploring Title" />

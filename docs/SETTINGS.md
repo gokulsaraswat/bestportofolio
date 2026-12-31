@@ -90,6 +90,8 @@ text-to-speech on blog posts (`src/lib/listen-text.ts`, speed chips
 per-device in display settings (`hideSaved`/`hideListen`).
 enableSavedExport + savedExportLabel: download/copy the reading list
 as Markdown from `/saved`; off hides only the export actions.
+enableSavedSort: newest/oldest/title + kind filter chips on `/saved`
+(per-device preference, junk-safe); off hides only the chips.
 enableRecentlyViewed + recentlyViewedTitle + recentlyViewedMax:
 per-device "Continue exploring" history of opened
 posts/projects/courses on `/saved` (`src/lib/recently-viewed.ts`);

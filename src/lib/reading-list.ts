@@ -136,3 +136,36 @@ export function readingListMarkdown(
   if (items.length === 0) lines.push('_Nothing saved yet._')
   return `${lines.join('\n')}\n`
 }
+
+export type SavedSort = 'newest' | 'oldest' | 'title'
+export type SavedFilter = 'all' | SavedKind
+export const SAVED_VIEW_KEY = 'portfolio-saved-view'
+
+/** Junk-safe parse of the per-device /saved sort+filter preference. */
+export function parseSavedView(raw: string | null): { sort: SavedSort; filter: SavedFilter } {
+  const fallback = { sort: 'newest' as SavedSort, filter: 'all' as SavedFilter }
+  if (!raw) return fallback
+  try {
+    const v = JSON.parse(raw) as Record<string, unknown>
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return fallback
+    return {
+      sort: v.sort === 'oldest' || v.sort === 'title' ? v.sort : 'newest',
+      filter: v.filter === 'blog' || v.filter === 'project' || v.filter === 'course' ? v.filter : 'all',
+    }
+  } catch {
+    return fallback
+  }
+}
+
+/** Filter by kind, then sort. Never mutates the stored order. */
+export function viewSavedItems(
+  items: readonly SavedItem[],
+  sort: SavedSort,
+  filter: SavedFilter,
+): SavedItem[] {
+  const rows = items.filter((item) => filter === 'all' || item.kind === filter)
+  if (sort === 'oldest') return rows.sort((a, b) => a.savedAt - b.savedAt)
+  if (sort === 'title')
+    return rows.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }))
+  return rows.sort((a, b) => b.savedAt - a.savedAt)
+}
