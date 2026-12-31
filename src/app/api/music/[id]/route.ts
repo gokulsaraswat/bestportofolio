@@ -29,7 +29,7 @@ export async function GET(
       return NextResponse.json({ error: 'Track not found' }, { status: 404 })
     }
 
-    const match = /^data:(audio\/[a-z0-9.+-]+);base64,(.+)$/is.exec(track.url)
+    const match = /^data:(audio\/[a-z0-9.+-]+);base64,([\s\S]+)$/i.exec(track.url)
     if (!match) {
       return NextResponse.json({ error: 'Track not found' }, { status: 404 })
     }

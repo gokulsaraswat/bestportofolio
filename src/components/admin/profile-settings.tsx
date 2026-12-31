@@ -27,10 +27,11 @@ import { SITE_SETTINGS } from "@/lib/settings-registry";
 import { MDX_COMPONENT_NAMES } from "@/lib/mdx";
 
 type Value = string | boolean | number;
-type Settings = Record<string, Value> & {
+interface Settings {
+  [key: string]: Value | MusicTrack[];
   musicPlaylist: MusicTrack[];
   musicDefaultVolume: number;
-};
+}
 
 const PROFILE_DEFAULTS: Record<string, Value> = {
   name: "Gokul Saraswat", shortname: "", occupation: "", company: "",
