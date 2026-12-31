@@ -64,6 +64,18 @@ export function loadPrefs(): VisitorPrefs {
   }
 }
 
+/** Readable text on a chosen primary: near-black on light colours
+ *  (amber/lime/custom pastels), white on dark ones. Relative
+ *  luminance per WCAG; junk input falls back to white. */
+export function primaryForeground(hex: string): '#101613' | '#ffffff' {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim())
+  if (!m) return '#ffffff'
+  const n = parseInt(m[1], 16)
+  const lin = (v: number) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }
+  const lum = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
+  return lum > 0.32 ? '#101613' : '#ffffff'
+}
+
 function applyPrefs(prefs: VisitorPrefs) {
   const root = document.documentElement
   root.dataset.textSize = prefs.textSize
@@ -71,8 +83,18 @@ function applyPrefs(prefs: VisitorPrefs) {
   root.dataset.highContrast = prefs.highContrast ? 'true' : 'false'
   root.style.fontSize = `${Math.round(prefs.textScale * 100)}%`
   root.dataset.colourMode = prefs.colourMode
-  if (prefs.colourMode === 'custom') { root.style.setProperty('--primary', prefs.customColour); root.style.setProperty('--ring', prefs.customColour) }
-  else if (prefs.colourMode !== 'green') { root.style.removeProperty('--primary'); root.style.removeProperty('--ring') }
+  if (prefs.colourMode === 'custom') {
+    root.style.setProperty('--primary', prefs.customColour)
+    root.style.setProperty('--ring', prefs.customColour)
+    root.style.setProperty('--primary-foreground', primaryForeground(prefs.customColour))
+  } else {
+    // Green included: a previous custom colour left inline --primary
+    // behind, so switching back to green never took effect. Clearing
+    // lets the CSS colour-mode / admin default underneath show.
+    root.style.removeProperty('--primary')
+    root.style.removeProperty('--ring')
+    root.style.removeProperty('--primary-foreground')
+  }
 }
 
 export function VisitorSettings() {
@@ -153,7 +175,7 @@ export function VisitorSettings() {
 
   if (!open) return null
 
-  const row = 'flex items-center justify-between gap-4 py-2.5'
+  const row = 'flex items-center justify-between gap-3 py-2'
   const chip = (active: boolean) =>
     `min-h-11 sm:min-h-9 rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 ${
       active ? 'bg-primary text-primary-foreground' : 'bg-muted/60 hover:bg-primary/15'
@@ -161,7 +183,7 @@ export function VisitorSettings() {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-background/60 p-4 sm:items-center"
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-background/50 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Display settings"
@@ -169,7 +191,7 @@ export function VisitorSettings() {
     >
       <div
         ref={dialogRef}
-        className="glass max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-3xl p-5 shadow-2xl"
+        className="glass-mirror settings-sheet max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-2 flex items-center justify-between">
@@ -178,7 +200,6 @@ export function VisitorSettings() {
             <X className="h-4 w-4" />
           </Button>
         </div>
-        <p className="mb-2 text-xs text-muted-foreground">Saved on this device only.</p>
 
         {appSettings.allowThemeToggle !== false && (
         <div className={row}>
@@ -213,7 +234,7 @@ export function VisitorSettings() {
 
         <div className={row}>
           <span className="text-sm font-medium">Colour</span>
-          <div className="flex max-w-[65%] flex-wrap justify-end gap-1.5" role="group" aria-label="Colour mode">
+          <div className="filter-row flex max-w-[72%] gap-1.5 py-1" role="group" aria-label="Colour mode">
             {([['green', '#4caf7d'], ['teal', '#14b8a6'], ['cyan', '#06b6d4'], ['blue', '#3b82f6'], ['indigo', '#6366f1'], ['purple', '#a855f7'], ['pink', '#ec4899'], ['rose', '#f43f5e'], ['orange', '#f97316'], ['amber', '#f59e0b'], ['lime', '#84cc16']] as const).map(([value, hex]) => (
               <button key={value} type="button" aria-label={`${value} colour mode`} aria-pressed={prefs.colourMode === value}
                 onClick={() => update({ ...prefs, colourMode: value })}
@@ -346,6 +367,15 @@ export function SiteSettingsApplier() {
   const settings = useAppSettings()
   const { theme, setTheme } = useTheme()
   const pathname = usePathname() ?? ''
+  // Re-run the colour precedence when the visitor changes colour:
+  // switching back to green must restore the admin default at once,
+  // not on next reload.
+  const [prefsTick, setPrefsTick] = useState(0)
+  useEffect(() => {
+    const onPrefs = () => setPrefsTick(t => t + 1)
+    window.addEventListener(PREFS_EVENT, onPrefs)
+    return () => window.removeEventListener(PREFS_EVENT, onPrefs)
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement
@@ -354,12 +384,27 @@ export function SiteSettingsApplier() {
     root.dataset.layout = settings.layoutStyle === 'compact' || settings.layoutStyle === 'wide' ? settings.layoutStyle : 'modern'
     // Clearing a setting in admin must clear it here too: only ever
     // setting left the old colour/font stuck for the whole SPA session.
-    if (typeof settings.primaryColor === 'string' && HEX.test(settings.primaryColor)) {
+    // Visitor's own colour pick beats the admin default: only the
+    // green (site-default) mode lets primaryColor through, and a
+    // custom pick re-applies itself here so a settings reload can
+    // never silently overwrite it.
+    const visitor = loadPrefs()
+    if (visitor.colourMode === 'custom') {
+      root.style.setProperty('--primary', visitor.customColour)
+      root.style.setProperty('--ring', visitor.customColour)
+      root.style.setProperty('--primary-foreground', primaryForeground(visitor.customColour))
+    } else if (visitor.colourMode !== 'green') {
+      root.style.removeProperty('--primary')
+      root.style.removeProperty('--ring')
+      root.style.removeProperty('--primary-foreground')
+    } else if (typeof settings.primaryColor === 'string' && HEX.test(settings.primaryColor)) {
       root.style.setProperty('--primary', settings.primaryColor)
       root.style.setProperty('--ring', settings.primaryColor)
+      root.style.removeProperty('--primary-foreground')
     } else {
       root.style.removeProperty('--primary')
       root.style.removeProperty('--ring')
+      root.style.removeProperty('--primary-foreground')
     }
     if (typeof settings.accentColor === 'string' && HEX.test(settings.accentColor)) {
       root.style.setProperty('--accent', settings.accentColor)
@@ -370,7 +415,7 @@ export function SiteSettingsApplier() {
     const stack = Object.hasOwn(FONT_STACKS, fontKey) ? FONT_STACKS[fontKey] : undefined
     if (stack) root.style.setProperty('--site-font', stack)
     else root.style.removeProperty('--site-font')
-  }, [settings.enableAnimations, settings.roundedCorners, settings.layoutStyle, settings.primaryColor, settings.accentColor, settings.fontFamily])
+  }, [settings.enableAnimations, settings.roundedCorners, settings.layoutStyle, settings.primaryColor, settings.accentColor, settings.fontFamily, prefsTick])
 
   // Admin default theme applies only while the visitor has never
   // chosen a theme themselves (next-themes stores their pick).

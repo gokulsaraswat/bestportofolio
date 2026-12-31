@@ -549,11 +549,11 @@ export function ChatWidget() {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-primary-foreground shadow-lg transition-shadow hover:shadow-xl md:bottom-6 md:right-6"
+            className="glass-mirror fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 items-center gap-2 rounded-full px-4 text-foreground md:bottom-6 md:right-6"
             title="Chat with AI"
             aria-label="Open chat — ask about Gokul's work"
           >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            <MessageCircle className="h-5 w-5 text-primary" aria-hidden="true" />
             <span className="text-sm font-medium">Ask AI</span>
           </motion.button>
         )}

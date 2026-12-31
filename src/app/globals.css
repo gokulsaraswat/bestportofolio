@@ -505,3 +505,27 @@ html[data-colour-mode='lime'] { --primary: #84cc16; --ring: #84cc16; }
 html[data-colour-mode='orange'] { --primary: #f97316; --ring: #f97316; }
 html[data-colour-mode='pink'] { --primary: #ec4899; --ring: #ec4899; }
 html[data-colour-mode='indigo'] { --primary: #6366f1; --ring: #6366f1; }
+
+/* Colour modes carry readable foregrounds + chart/sidebar accents,
+   so amber/lime/cyan never put white text on a light primary. */
+html[data-colour-mode='amber'], html[data-colour-mode='lime'] { --primary-foreground: #101613; }
+html[data-colour-mode='blue'] { --chart-1: #3b82f6; --sidebar-primary: #3b82f6; }
+html[data-colour-mode='purple'] { --chart-1: #a855f7; --sidebar-primary: #a855f7; }
+html[data-colour-mode='rose'] { --chart-1: #f43f5e; --sidebar-primary: #f43f5e; }
+html[data-colour-mode='amber'] { --chart-1: #f59e0b; --sidebar-primary: #f59e0b; }
+html[data-colour-mode='teal'] { --chart-1: #14b8a6; --sidebar-primary: #14b8a6; }
+html[data-colour-mode='cyan'] { --chart-1: #06b6d4; --sidebar-primary: #06b6d4; }
+html[data-colour-mode='lime'] { --chart-1: #84cc16; --sidebar-primary: #84cc16; }
+html[data-colour-mode='orange'] { --chart-1: #f97316; --sidebar-primary: #f97316; }
+html[data-colour-mode='pink'] { --chart-1: #ec4899; --sidebar-primary: #ec4899; }
+html[data-colour-mode='indigo'] { --chart-1: #6366f1; --sidebar-primary: #6366f1; }
+
+/* Display-settings sheet: springy rise on phone, soft pop centred.
+   Global reduced-motion rules above collapse both to instant. */
+@media (prefers-reduced-motion: no-preference) {
+  .settings-sheet { animation: settings-sheet-in 0.38s cubic-bezier(0.34, 1.4, 0.64, 1); }
+  @keyframes settings-sheet-in {
+    from { opacity: 0; transform: translateY(28px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+}

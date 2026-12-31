@@ -711,7 +711,7 @@ export function MusicPlayer() {
           aria-pressed={playing}
           animate={reduceMotion ? undefined : { scale: [1, 1.06, 1] }}
           transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-          className="relative grid h-12 w-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          className="glass-mirror relative grid h-12 w-12 place-items-center rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           {playing && !reduceMotion && (
             <span className="eq-bars" aria-hidden="true"><i /><i /><i /></span>

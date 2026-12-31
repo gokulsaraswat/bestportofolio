@@ -227,3 +227,9 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Contact: heading/intro/availability/response-time/resume/location/socials/form, all settings-editable + hide toggles.
 - Creativity: home horizontal showcase rails (projects, writing+courses, new snippets rail; showcaseLayout rails/grid), navbar name animates full -> jumping "GS" initials off-home/after scroll (navNameStyle), Ask hint = plain pulsing bold/unbold text, NO bubble; music compact "Background Music" bar, click expands player above, auto-collapse musicExpandSeconds, interaction resets timer.
 - Admin login: env-gated bootstrap in POST /api/auth (ADMIN_BOOTSTRAP_USERNAME/PASSWORD; no hardcoded creds/hash) — set env, sign in once, remove env. Username is DB-only, not in code/seed.
+
+## 2027-01-01 colour/settings/glass round (Vercel daily deploy limit still blocked)
+- Deploy retry: Vercel create_deployment production from GitHub main -> 402 api-deployments-free-per-day (>100, retryAfter 86400); live still 311d07d READY, /api/health ok db up (older slice).
+- Fix: visitor custom colour -> green never cleared inline --primary (stuck custom); admin primaryColor could overwrite visitor pick on settings reload. Now visitor explicit colour wins, green restores admin default immediately (PREFS_EVENT re-run), custom/amber/lime get contrast-aware --primary-foreground (WCAG luminance), colour modes also drive chart/sidebar accents.
+- UI: display-settings sheet glass-mirror + springy rise (reduced-motion instant), phone bottom-sheet safe-area, tighter rows, redundant hint line removed, colour swatches ONE-line scroll row (never wrap). Ask AI launcher + music orb now glass-mirror in collapsed state too (panels already were), primary icon keeps them findable.
+- Tests: bun transpile 3/3 changed TSX, primaryForeground unit 8/8, git diff --check clean. No Next build (NODE_AUTH_TOKEN absent, no node_modules) — Vercel build after limit reset is proof.
