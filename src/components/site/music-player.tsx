@@ -183,13 +183,13 @@ export function MusicPlayer() {
   }
 
   return (
-    <div className="glass fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-1 rounded-full border py-1 pl-1 pr-2 shadow-lg sm:left-6">
+    <div className="glass fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-1 rounded-full border py-1 pl-1 pr-2 shadow-lg md:bottom-6 md:left-6">
       <button
         type="button"
         onClick={playing ? pause : play}
         aria-label={playing ? 'Pause background music' : 'Play background music'}
         aria-pressed={playing}
-        className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105"
+        className="flex h-11 w-11 items-center justify-center rounded-full bg-primary md:h-10 md:w-10 text-primary-foreground transition-transform hover:scale-105"
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
       </button>
@@ -215,7 +215,7 @@ export function MusicPlayer() {
         onClick={toggleMute}
         aria-label={muted ? 'Unmute music' : 'Mute music'}
         aria-pressed={muted}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground md:h-9 md:w-9 transition-colors hover:text-foreground"
       >
         {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
       </button>

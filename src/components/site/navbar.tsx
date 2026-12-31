@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight, Settings } from 'lucide-react'
+import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight, Settings, Home, FolderKanban, Newspaper, GraduationCap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from '@/components/site/global-search'
 import { NotificationBell } from '@/components/site/notification-bell'
@@ -31,6 +31,16 @@ const navLinks = [
   { href: '/contact', label: 'Contact', desc: 'Get in touch' },
 ]
 
+// Phone thumb nav: the four primary destinations + More (full menu).
+// Section toggles still apply; More is always present so every page
+// stays reachable even if an admin hides a section.
+const bottomLinks = [
+  { href: '/', label: 'Home', icon: Home },
+  { href: '/projects', label: 'Projects', icon: FolderKanban },
+  { href: '/blog', label: 'Blog', icon: Newspaper },
+  { href: '/courses', label: 'Courses', icon: GraduationCap },
+]
+
 const socialLinks = [
   { href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github, hover: 'hover:text-foreground' },
   { href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin, hover: 'hover:text-[#0A66C2]' },
@@ -52,6 +62,10 @@ export function Navbar() {
   // Admin section toggles (profile-settings) hide nav entries when
   // explicitly off; unset keeps today's behaviour.
   const visibleLinks = navLinks.filter((link) => {
+    const key = SECTION_SETTING[link.href]
+    return !key || appSettings[key] !== false
+  })
+  const visibleBottomLinks = bottomLinks.filter((link) => {
     const key = SECTION_SETTING[link.href]
     return !key || appSettings[key] !== false
   })
@@ -99,7 +113,7 @@ export function Navbar() {
     <>
       <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="inline-flex items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
+          <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
             <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
             Gokul Saraswat
           </Link>
@@ -121,7 +135,7 @@ export function Navbar() {
             <GlobalSearch />
             <NotificationBell />
             {mounted && (
-              <Button variant="ghost" size="icon" className="h-9 w-9" data-theme-toggle onClick={toggleTheme} aria-label="Toggle theme">
+              <Button variant="ghost" size="icon" className="h-11 w-11 md:h-9 md:w-9" data-theme-toggle onClick={toggleTheme} aria-label="Toggle theme">
                 {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               </Button>
             )}
@@ -137,7 +151,7 @@ export function Navbar() {
             <Button
               variant="ghost"
               size="icon"
-              className="h-9 w-9"
+              className="h-11 w-11 md:h-9 md:w-9"
               aria-label="Display settings"
               onClick={() => window.dispatchEvent(new CustomEvent('open-visitor-settings'))}
             >
@@ -145,7 +159,7 @@ export function Navbar() {
             </Button>
 
             {/* Mobile menu trigger */}
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
+            <Button variant="ghost" size="icon" className="h-11 w-11 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
               <Menu className="h-5 w-5" />
             </Button>
           </div>
@@ -176,7 +190,7 @@ export function Navbar() {
               {/* Top bar */}
               <div className="flex items-center justify-between px-5 h-16 border-b">
                 <span className="text-lg font-bold tracking-tight">Menu</span>
-                <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+                <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => setMobileOpen(false)} aria-label="Close menu">
                   <X className="h-5 w-5" />
                 </Button>
               </div>
@@ -236,6 +250,51 @@ export function Navbar() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Phone-first thumb navigation: fixed bottom bar, safe-area aware.
+          Chat/music/back-to-top float above it (see their bottom offsets);
+          footer clearance is in globals.css. Hidden from md up, where the
+          top bar carries every link, and while the full menu is open. */}
+      {!mobileOpen && (
+        <nav
+          aria-label="Primary"
+          className="glass fixed inset-x-0 bottom-0 z-40 border-t pb-[env(safe-area-inset-bottom)] md:hidden"
+        >
+          <div className="mx-auto flex max-w-md items-stretch">
+            {visibleBottomLinks.map((link) => {
+              const active = isActive(link.href)
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+                    active ? 'text-primary' : 'text-muted-foreground active:text-foreground'
+                  }`}
+                >
+                  <link.icon className="h-5 w-5" aria-hidden="true" />
+                  {link.label}
+                  <span
+                    aria-hidden="true"
+                    className={`h-1 w-1 rounded-full ${active ? 'bg-primary' : 'bg-transparent'}`}
+                  />
+                </Link>
+              )
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open full menu"
+              aria-expanded={mobileOpen}
+              className="flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-muted-foreground transition-colors active:text-foreground"
+            >
+              <Menu className="h-5 w-5" aria-hidden="true" />
+              More
+              <span aria-hidden="true" className="h-1 w-1 rounded-full bg-transparent" />
+            </button>
+          </div>
+        </nav>
+      )}
     </>
   )
 }

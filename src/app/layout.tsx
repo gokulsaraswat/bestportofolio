@@ -55,11 +55,15 @@ export const metadata: Metadata = {
     creator: "@gokulsaraswat",
   },
   robots: { index: true, follow: true },
-  icons: { icon: "/logo.svg", apple: "/logo.svg" },
+  icons: { icon: "/logo.svg", apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Gokul Saraswat", statusBarStyle: "black-translucent" },
   manifest: "/manifest.webmanifest",
 };
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#101613" },

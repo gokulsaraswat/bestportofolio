@@ -75,7 +75,7 @@ export function VisitorSettings() {
 
   const row = 'flex items-center justify-between gap-4 py-3 border-b last:border-0'
   const chip = (active: boolean) =>
-    `min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+    `min-h-11 sm:min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
       active ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/50'
     }`
 
@@ -93,7 +93,7 @@ export function VisitorSettings() {
       >
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-base font-semibold">Display settings</h2>
-          <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Close settings" onClick={() => setOpen(false)}>
+          <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-9 sm:w-9" aria-label="Close settings" onClick={() => setOpen(false)}>
             <X className="h-4 w-4" />
           </Button>
         </div>

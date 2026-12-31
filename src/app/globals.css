@@ -316,3 +316,31 @@ body { letter-spacing: -0.01em; }
 .dark { --border: oklch(1 0 0 / 8%); }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
+
+/* ── Phone-first touch layer ─────────────────────────────────────
+   44px minimum targets on coarse pointers (Apple HIG / WCAG 2.5.8),
+   without inflating switches/checkboxes/radios/sliders whose track
+   geometry is the control. Desktop (fine pointer) density unchanged. */
+@media (pointer: coarse) {
+  button:not([role='switch']):not([role='checkbox']):not([role='radio']):not([role='slider']),
+  [role='button'],
+  select {
+    min-height: 2.75rem;
+  }
+  a, button, [role='button'] {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+/* iOS Safari zooms the page when a focused field is under 16px.
+   Force 16px fields on phones only; tablet/desktop keep their sizes. */
+@media (max-width: 767px) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+  /* Clear the fixed bottom thumb nav + floating chat/music row so
+     footer links are never covered at page end. */
+  footer {
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+  }
+}

@@ -31,6 +31,10 @@ const SiteSettingsApplier = dynamic(
   () => import('@/components/site/visitor-settings').then(m => m.SiteSettingsApplier),
   { ssr: false },
 )
+const Pwa = dynamic(
+  () => import('@/components/site/pwa').then(m => m.Pwa),
+  { ssr: false },
+)
 const BackToTop = dynamic(
   () => import('@/components/site/back-to-top').then(m => m.BackToTop),
   { ssr: false },
@@ -43,6 +47,7 @@ export function LazyWidgets() {
       <MusicPlayer />
       <KeyboardShortcutsOverlay />
       <BackToTop />
+      <Pwa />
       <VisitorSettings />
       <SiteSettingsApplier />
     </>

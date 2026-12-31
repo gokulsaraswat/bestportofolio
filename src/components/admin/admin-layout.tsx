@@ -261,7 +261,7 @@ export function AdminLayout({ onLogout, role = 'admin' }: { onLogout: () => void
   const sectionTitle = filteredNavItems.find((item) => item.id === activeSection)?.label ?? 'Dashboard'
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-dvh overflow-hidden bg-background">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-r lg:block">
         <SidebarContent
@@ -278,7 +278,7 @@ export function AdminLayout({ onLogout, role = 'admin' }: { onLogout: () => void
           <Button
             variant="ghost"
             size="icon"
-            className="fixed left-4 top-4 z-40 lg:hidden"
+            className="fixed left-3 top-3 z-40 h-11 w-11 lg:hidden"
           >
             <Menu className="h-5 w-5" />
             <span className="sr-only">Toggle menu</span>
@@ -298,7 +298,7 @@ export function AdminLayout({ onLogout, role = 'admin' }: { onLogout: () => void
       {/* Main Content */}
       <main className="flex-1 overflow-hidden">
         <div className="h-full overflow-y-auto">
-          <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl px-4 pb-32 pt-6 sm:px-6 lg:px-8 lg:pb-10">
             {/* Header */}
             <motion.div
               initial={{ opacity: 0, y: -8 }}
@@ -306,7 +306,7 @@ export function AdminLayout({ onLogout, role = 'admin' }: { onLogout: () => void
               transition={{ duration: 0.3 }}
               className="mb-6 flex items-center gap-3"
             >
-              <div className="lg:hidden w-8" />
+              <div className="lg:hidden w-11 shrink-0" />
               <div className="flex items-center gap-2">
                 <div>
                   <div className="flex items-center gap-2">
