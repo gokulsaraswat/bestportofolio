@@ -146,7 +146,7 @@ export function MusicPlayer() {
   const containerRef = useRef<HTMLDivElement>(null)
   const autoplayStartRef = useRef(0)
 
-  playlistRef.current = playlist
+  useEffect(() => { playlistRef.current = playlist })
   const track: MusicTrack | undefined = playlist[Math.min(index, playlist.length - 1)]
   useEffect(() => {
     if (indexRef.current > playlist.length - 1) {
@@ -180,7 +180,7 @@ export function MusicPlayer() {
     : 10
   const expandSeconds = visitorExpandSeconds || adminExpandSeconds
   const expandSecondsRef = useRef(expandSeconds)
-  expandSecondsRef.current = expandSeconds
+  useEffect(() => { expandSecondsRef.current = expandSeconds })
   const scheduleCollapse = useCallback((seconds?: number) => {
     if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
     collapseTimerRef.current = setTimeout(() => {
@@ -371,7 +371,7 @@ export function MusicPlayer() {
     },
     [persist, pickNextIndex],
   )
-  loadAndPlayRef.current = loadAndPlay
+  useEffect(() => { loadAndPlayRef.current = loadAndPlay })
 
   const play = useCallback(() => {
     const audio = audioRef.current
@@ -511,7 +511,7 @@ export function MusicPlayer() {
   }, [persist])
 
   const timeRef = useRef({ currentTime: 0, duration: 0 })
-  timeRef.current = { currentTime, duration }
+  useEffect(() => { timeRef.current = { currentTime, duration } })
 
   // Media Session: lock-screen / headset controls + per-track metadata.
   const playerVisible = enabled && !visitorHidden && !pathname?.startsWith('/admin')
@@ -759,7 +759,8 @@ export function MusicPlayer() {
           exit={reduceMotion ? { opacity: 0 } : { scale: 0.6, opacity: 0 }}
           transition={{ duration: 2.2, repeat: playing || reduceMotion ? 0 : Infinity, ease: 'easeInOut' }}
           className="glass-mirror relative grid h-12 w-12 place-items-center rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-          {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
+          {/* Expand-only while playing: Music icon, never a fake Pause. */}
+          {playing ? <Music className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           {playing && !reduceMotion && (
             <span className="eq-bars" aria-hidden="true"><i /><i /><i /></span>
           )}

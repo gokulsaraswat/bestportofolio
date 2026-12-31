@@ -180,7 +180,7 @@ function SidebarContent({
           <label className="relative block">
             <span className="sr-only">Filter admin sections</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
+            <input type="search" autoFocus value={filter} onChange={(e) => setFilter(e.target.value)}
               placeholder="Find a section"
               className="h-10 w-full rounded-full border border-border bg-background/60 pl-9 pr-10 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/60" />
             {filter && (

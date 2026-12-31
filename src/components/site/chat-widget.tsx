@@ -133,16 +133,6 @@ export function ChatWidget() {
   const [speakReplies, setSpeakReplies] = useState(false)
   const spokenRef = useRef(0)
   useEffect(() => { try { setSpeakReplies(localStorage.getItem('chat-speak-replies') === '1') } catch { /* noop */ } }, [])
-  // Voice out (Ft): speak each finished reply when toggled on.
-  useEffect(() => {
-    if (!speakReplies || loading || !('speechSynthesis' in window)) return
-    const last = messages[messages.length - 1]
-    if (!last || last.role !== 'assistant' || !last.content || spokenRef.current === messages.length) return
-    spokenRef.current = messages.length
-    const plain = last.content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#]/g, '').slice(0, 600)
-    window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(plain))
-  }, [messages, loading, speakReplies])
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: chatWelcome },
   ])
@@ -155,6 +145,16 @@ export function ChatWidget() {
   }, [chatWelcome])
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
+  // Voice out (Ft): speak each finished reply when toggled on.
+  useEffect(() => {
+    if (!speakReplies || loading || !('speechSynthesis' in window)) return
+    const last = messages[messages.length - 1]
+    if (!last || last.role !== 'assistant' || !last.content || spokenRef.current === messages.length) return
+    spokenRef.current = messages.length
+    const plain = last.content.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[*_`#]/g, '').slice(0, 600)
+    window.speechSynthesis.cancel()
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance(plain))
+  }, [messages, loading, speakReplies])
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -408,7 +408,7 @@ export function ChatWidget() {
 
   // ---------------------- Voice input handlers ----------------------
   const openRef = useRef(false)
-  openRef.current = open
+  useEffect(() => { openRef.current = open })
   const startListening = useCallback(() => {
     if (!recognitionCtor) return
     // listening only flips on onstart; a fast double-tap created two
@@ -549,7 +549,7 @@ export function ChatWidget() {
               }}
               transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             >
-              {typeof appSettings.chatHintLabel === 'string' && appSettings.chatHintLabel.trim() ? appSettings.chatHintLabel : 'Ask about my work'}
+              {typeof appSettings.chatHintLabel === 'string' && appSettings.chatHintLabel.trim() ? appSettings.chatHintLabel.trim().slice(0, 40) : 'Ask about my work'}
             </motion.span>
           </motion.button>
         )}
@@ -571,7 +571,7 @@ export function ChatWidget() {
             aria-label="Open chat — ask about Gokul's work"
           >
             <MessageCircle className="h-5 w-5 text-primary" aria-hidden="true" />
-            <span className="text-sm font-medium">{typeof appSettings.chatLauncherLabel === 'string' && appSettings.chatLauncherLabel.trim() ? appSettings.chatLauncherLabel : 'Ask AI'}</span>
+            <span className="text-sm font-medium">{typeof appSettings.chatLauncherLabel === 'string' && appSettings.chatLauncherLabel.trim() ? appSettings.chatLauncherLabel.trim().slice(0, 24) : 'Ask AI'}</span>
           </motion.button>
         )}
       </AnimatePresence>
@@ -584,7 +584,7 @@ export function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="glass-mirror fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-9.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl md:bottom-6 md:right-6 md:h-[min(560px,calc(100dvh-6rem))]"
+            className="glass-mirror fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-9.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl max-sm:landscape:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:landscape:h-[calc(100dvh-4.75rem)] md:bottom-6 md:right-6 md:h-[min(560px,calc(100dvh-6rem))]"
             role="dialog"
             aria-label="Chat — ask about Gokul's work"
           >
@@ -653,7 +653,7 @@ export function ChatWidget() {
                           : 'bg-muted rounded-bl-md'
                       }`}
                     >
-                      <span className="whitespace-pre-wrap">
+                      <span className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         {msg.content ? (msg.role === 'assistant' ? renderChatText(msg.content) : msg.content) : (
                           <span className="flex items-center gap-1.5">
                             <Loader2 className="h-3 w-3 animate-spin" />

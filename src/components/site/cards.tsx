@@ -264,8 +264,7 @@ export function ProjectCard({ project }: { project: Project }) {
           {safeHref(project.downloadLink) && (
             <a
               href={safeHref(project.downloadLink)!}
-              target="_blank"
-              rel="noreferrer"
+              {...(project.downloadLink.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })}
               onClick={e => e.stopPropagation()}
               className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 min-h-11 px-4 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             >

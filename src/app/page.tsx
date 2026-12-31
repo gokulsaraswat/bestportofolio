@@ -540,7 +540,7 @@ export default function Home() {
                           // eslint-disable-next-line @next/next/no-img-element -- admin app logo
                           <img src={app.logo} alt="" loading="lazy" className="h-24 w-24 object-contain drop-shadow-lg transition-transform duration-500 group-hover:scale-110" />
                         ) : (
-                          <span className="text-6xl font-black text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
+                          <span className="px-2 text-center text-5xl font-black sm:text-6xl text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
                         )}
                         <span className="absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
                           {playingApp === app.id ? '❚❚' : '▶'}
@@ -548,10 +548,10 @@ export default function Home() {
                       </span>
                     )}
                   </button>
-                  <a href={app.href} {...(app.href.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })} className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold hover:text-primary">
+                  <a href={app.href} {...(app.href.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })} className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold [overflow-wrap:anywhere] hover:text-primary">
                     {app.name} <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   </a>
-                  <p className="text-sm text-muted-foreground">{app.sub}</p>
+                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{app.sub}</p>
                 </div>
               ))}
             </ShowcaseRail>

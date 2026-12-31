@@ -453,7 +453,7 @@ export default function ProjectDetailPage() {
                 <Button size="sm" asChild><a href={safeHref(project.website)!} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Live</a></Button>
               )}
               {safeHref(project.downloadLink) && (
-                <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} target="_blank" rel="noreferrer" className="gap-1.5"><Download className="h-3.5 w-3.5" />{project.downloadLink.startsWith('/') ? 'Demo' : 'Download'}</a></Button>
+                <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} {...(project.downloadLink.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })} className="gap-1.5"><Download className="h-3.5 w-3.5" />{project.downloadLink.startsWith('/') ? 'Demo' : 'Download'}</a></Button>
               )}
               {safeHref(project.repository) && (
                 <Button size="sm" variant="outline" asChild><a href={safeHref(project.repository)!} target="_blank" rel="noreferrer" className="gap-1.5"><Github className="h-3.5 w-3.5" />Source</a></Button>

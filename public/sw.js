@@ -6,7 +6,7 @@
  * - NEVER cache /api/, /admin, or non-GET: admin/auth/chat/music data must
  *   always be live, and a stale admin shell must never be served offline.
  * Bump VERSION to invalidate every cache on deploy. */
-const VERSION = 'v3-2027-01-01'
+const VERSION = 'v4-2027-01-01'
 const STATIC_CACHE = `static-${VERSION}`
 const PAGE_CACHE = `pages-${VERSION}`
 const IMAGE_CACHE = `images-${VERSION}`
@@ -15,6 +15,7 @@ const PRECACHE = [
   '/blog',
   '/courses',
   '/projects',
+  '/projects/gate-2027-cs-da',
   '/snippets',
   '/saved',
   '/about',

@@ -657,7 +657,7 @@ export function ProjectManager() {
 
       {/* Create/Edit Dialog — improved 2-column layout on PC */}
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="max-w-3xl lg:max-w-5xl xl:max-w-6xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-1.5rem)] max-w-3xl lg:max-w-5xl xl:max-w-6xl max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingProject ? 'Edit Project' : 'Create Project'}</DialogTitle>
             <DialogDescription>

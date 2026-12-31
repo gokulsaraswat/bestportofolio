@@ -109,9 +109,10 @@ export async function POST(request: NextRequest) {
       details: `${email} signed in via ${String(user?.app_metadata?.provider || 'email')} as ${row.role}`,
       actor: email,
     })
-    const identities = Array.isArray(user?.identities)
-      ? [...new Set(user.identities.map((i: { provider?: string }) => String(i?.provider || '')).filter(Boolean))].slice(0, 8)
+    const providerList: string[] = Array.isArray(user?.identities)
+      ? user.identities.map((i: { provider?: string }): string => String(i?.provider || '')).filter((s: string) => s.length > 0)
       : [String(user?.app_metadata?.provider || 'email')]
+    const identities: string[] = [...new Set<string>(providerList)].slice(0, 8)
     const session = await createSessionToken({
       sub: row.id, username: row.username, role: row.role || 'customer', mustChangePassword: false, identities,
     })

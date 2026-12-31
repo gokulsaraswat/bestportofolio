@@ -71,23 +71,23 @@ export function SitePreview({
         <div className="flex shrink-0 rounded-full bg-muted p-0.5" role="group" aria-label="Preview device">
           {devices.map((d) => (
             <button key={d.id} type="button" aria-pressed={device === d.id} onClick={() => setDevice(d.id)}
-              className={`inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${device === d.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-              <d.icon className="h-3.5 w-3.5" aria-hidden />{d.label}
+              className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${device === d.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              <d.icon className="h-3.5 w-3.5" aria-hidden /><span className="max-sm:sr-only">{d.label}</span>
             </button>
           ))}
         </div>
         <select aria-label="Preview page" value={path} onChange={(e) => setPath(e.target.value)}
-          className="h-8 shrink-0 rounded-full border border-border bg-background px-2 text-xs">
+          className="h-9 min-w-0 max-w-[6.5rem] shrink rounded-full border border-border bg-background px-2 text-xs sm:max-w-none">
           {PATHS.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}
         </select>
-        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{w}px{settings ? ' · live edits' : ''}</span>
+        <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground max-sm:hidden">{w}px{settings ? ' · live edits' : ''}</span>
         <button type="button" aria-label="Reload preview" onClick={() => setNonce((n) => n + 1)}
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
           <RotateCw className="h-3.5 w-3.5" aria-hidden />
         </button>
         {onClose && (
           <button type="button" aria-label="Close preview" onClick={onClose}
-            className="ml-auto grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
+            className="ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground">
             <X className="h-4 w-4" aria-hidden />
           </button>
         )}

@@ -12,6 +12,14 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2027-01-01 human-eye Ask/music/admin/GATE fix round (main, Ft)
+- Breaking TS fixed: chat speak-replies effect used messages/loading before declaration; OAuth identities unknown[] type. Latest-ref writes moved to effects (eslint react-hooks/refs 5 errors -> 0).
+- Ask: hint/launcher admin labels capped (nowrap overflow on phone), long-word messages wrap anywhere, landscape-phone panel uses full height above thumb nav. Hint stays plain small bold/unbold 2s pulse, no background, click opens.
+- Music: orb while playing shows Music+EQ (expand-only, no fake Pause icon); default ON, orb->horizontal mini->full above, 10/15/20 auto-collapse unchanged.
+- Admin: section search focuses only on explicit icon tap (never auto-open); preview toolbar fits phone (icon-only device labels, close always visible); project editor dialog 90dvh + phone width guard.
+- GATE: internal Demo link same-tab (card+detail, was new tab to itself), public copy drops admin instructions/duplicated writer-tags line, PWA shortcut + SW precache (v4) for /projects/gate-2027-cs-da. Home app tile mark/name/sub wrap-safe.
+- Verified: tsc clean except Prisma client ungenerated locally (engine download fails); eslint changed files 0 errors (11 pre-existing warnings); node --check sw.js; 8/8 logic assertions. Live site still previous deploy (Vercel cap to 05:30 IST).
+
 ## 2027-01-01 GATE 2027 CS + DA as portfolio project (main, Ft)
 - Built-in real project `src/lib/gate-project.ts` (slug gate-2027-cs-da, Personal, writer Gokul Saraswat, one-line tags, stack, features, banner/screenshots, demo link): public /api/projects merges it only when no DB row uses the slug (list/featured/detail/count), admin list stays DB-only. DB row wins once created — admin Projects → "Import GATE 2027" (create-only, hides after) or `npm run db:seed` create-only upsert (`--clean` never deletes it). No DB/Supabase/Space data touched; no live Space URL invented (admin Website / Settings gateUrl).
 - Home "Also building" + footer GATE app card like InkForge: showGate/gateUrl/gateName/gateDesc/gateLogoUrl/gateVideoUrl settings + appsOrder, admin controls + Site copy fields, preview video on logo click. Card/detail: writer line, one-line tags row, Personal badge, media rail (photo/GIF/video admin-editable), Live/Demo links. Sitemap + llms.txt include GATE.
