@@ -37,7 +37,7 @@ export type MdxSegment =
   | { kind: 'component'; name: string; props: MdxProps; children: string }
 
 /**
- * Unified with the platform registry (@gokulsaraswat/mdx, 17 names):
+ * Unified with the platform registry (@gokulsaraswat/mdx, 18 names):
  * every registry name renders here, with BOTH prop shapes accepted —
  * registry string props (data="Java:80", options="a|b", answer="a",
  * line children) and this site's original JSON props. Code/Video/DataTable
@@ -65,6 +65,7 @@ export const MDX_COMPONENT_NAMES = [
   'Badge',
   'Progress',
   'Timeline',
+  'Tabs',
   // Legacy aliases (existing DB content)
   'Code',
   'Video',
@@ -183,6 +184,11 @@ export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: str
     name: 'Badge',
     label: 'Badge',
     snippet: '<Badge label="Intermediate" tone="tip" />',
+  },
+  {
+    name: 'Tabs',
+    label: 'Tabs',
+    snippet: '<Tabs title="Install">\nmacOS :: brew install java\nLinux :: sudo apt install default-jdk\n</Tabs>',
   },
   {
     name: 'Progress',

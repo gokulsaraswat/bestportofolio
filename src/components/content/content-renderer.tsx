@@ -729,6 +729,32 @@ function Steps({ props, rawChildren }: { props: MdxProps; rawChildren: string })
   )
 }
 
+function MdxTabs({ props, rawChildren }: { props: MdxProps; rawChildren: string }) {
+  const tabs = rawChildren.split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 12).map((line, i) => {
+    const at = line.indexOf('::')
+    return at >= 0
+      ? { label: line.slice(0, at).trim() || `Tab ${i + 1}`, body: line.slice(at + 2).trim() }
+      : { label: `Tab ${i + 1}`, body: line }
+  })
+  const [active, setActive] = useState(0)
+  if (tabs.length === 0) return null
+  const current = tabs[Math.min(active, tabs.length - 1)]
+  return (
+    <section className="not-prose my-5 overflow-hidden rounded-xl border bg-card" aria-label={str(props, 'title') || 'Tabs'}>
+      {str(props, 'title') && <p className="border-b px-4 py-2.5 text-sm font-semibold">{str(props, 'title')}</p>}
+      <div role="tablist" className="flex flex-wrap gap-1 border-b bg-muted/40 px-2 pt-2">
+        {tabs.map((tab, i) => (
+          <button key={i} type="button" role="tab" aria-selected={i === active} onClick={() => setActive(i)}
+            className={`min-h-11 rounded-t-lg px-3.5 text-sm font-medium transition-colors ${i === active ? 'bg-card text-foreground shadow-[inset_0_2px_0_var(--primary)]' : 'text-muted-foreground hover:text-foreground'}`}>
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="px-4 py-3.5 text-sm leading-relaxed text-muted-foreground">{current.body}</div>
+    </section>
+  )
+}
+
 function MdxBadge({ props }: { props: MdxProps }) {
   const label = str(props, 'label')
   if (!label) return null
@@ -881,6 +907,7 @@ export const MDX_COMPONENTS: Record<
   Steps: ({ props, rawChildren }) => <Steps props={props} rawChildren={rawChildren} />,
   Badge: ({ props }) => <MdxBadge props={props} />,
   Progress: ({ props }) => <MdxProgress props={props} />,
+  Tabs: ({ props, rawChildren }) => <MdxTabs props={props} rawChildren={rawChildren} />,
 }
 
 export function ContentRenderer({ content, depth = 0 }: { content: string; depth?: number }) {
