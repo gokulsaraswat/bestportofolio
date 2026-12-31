@@ -735,7 +735,7 @@ export function ProfileSettings() {
 
         {activeTab === "music" && (
           <MusicSettings
-            enableMusic={settings.enableMusic === true}
+            enableMusic={settings.enableMusic !== false}
             onEnableMusicChange={(v) => us("enableMusic", v)}
             playlist={settings.musicPlaylist}
             onPlaylistChange={(musicPlaylist) =>

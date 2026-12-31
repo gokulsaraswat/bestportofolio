@@ -380,6 +380,21 @@ export function MusicPlayer() {
     persist()
   }, [persist])
 
+  // Ft: music default ON; browsers block autoplay with sound, so if
+  // the arrival attempt was blocked, the visitor's first interaction
+  // anywhere starts it (honest fallback: note + Play button remain).
+  useEffect(() => {
+    if (!autoplayBlocked || playing || !enabled || visitorHidden) return
+    const start = () => { setAutoplayBlocked(false); play() }
+    window.addEventListener('pointerdown', start, { once: true })
+    window.addEventListener('keydown', start, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', start)
+      window.removeEventListener('keydown', start)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoplayBlocked, playing, enabled, visitorHidden])
+
   const togglePlay = useCallback(() => {
     setAutoplayBlocked(false)
     showExpanded()
@@ -643,7 +658,7 @@ export function MusicPlayer() {
           </div>
 
           {autoplayBlocked && !playing && !buffering && (
-            <p className="text-xs text-muted-foreground" role="status">Browser blocked autoplay — tap Play to start the music.</p>
+            <p className="text-xs text-muted-foreground" role="status">Browser blocked autoplay — tap anywhere or press Play to start the music.</p>
           )}
           {buffering && <p className="text-xs text-muted-foreground" role="status">Loading track…</p>}
           {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
