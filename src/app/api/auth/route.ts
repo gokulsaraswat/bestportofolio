@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
     const verified = verifyPassword(password, stored)
     const ok = !!user && isHashed(user.password) && verified
 
-    if (!ok) {
+    if (!ok || !user) {
       await logOperation({
         action: 'login_failed',
         entityType: 'auth',
