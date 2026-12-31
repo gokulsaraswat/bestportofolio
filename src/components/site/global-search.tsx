@@ -7,6 +7,7 @@ import {
   Search, FileText, FolderKanban, GraduationCap, Code2, ArrowRight,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { SAMPLE_BLOGS, SAMPLE_PROJECTS, SAMPLE_COURSES, SAMPLE_SNIPPETS } from '@/lib/sample-content'
 
 interface SearchResult {
   type: 'blog' | 'project' | 'course' | 'snippet'
@@ -158,12 +159,17 @@ export function GlobalSearch() {
           const o = v as Record<string, unknown>
           return { title: text(o.title), slug: text(o.slug), description: text(o[descKey]) }
         }
+        const seen = new Set<string>()
         const all: SearchResult[] = [
           ...blogsRes.map((b) => ({ type: 'blog' as const, ...item(b, 'excerpt') })),
+          ...SAMPLE_BLOGS.map((b) => ({ type: 'blog' as const, title: b.title, slug: b.slug, description: b.excerpt })),
           ...projectsRes.map((p) => ({ type: 'project' as const, ...item(p, 'shortDesc') })),
+          ...SAMPLE_PROJECTS.map((p) => ({ type: 'project' as const, title: p.title, slug: p.slug, description: p.shortDesc })),
           ...coursesRes.map((c) => ({ type: 'course' as const, ...item(c, 'description') })),
+          ...SAMPLE_COURSES.map((c) => ({ type: 'course' as const, title: c.title, slug: c.slug, description: c.description })),
           ...snippetsRes.map((s) => ({ type: 'snippet' as const, ...item(s, 'description') })),
-        ].filter(item => typeof item.slug === 'string' && item.slug && (
+          ...SAMPLE_SNIPPETS.map((s) => ({ type: 'snippet' as const, title: s.title, slug: s.slug, description: s.description })),
+        ].filter((r) => { const k = `${r.type}:${r.slug}`; if (seen.has(k)) return false; seen.add(k); return true }).filter(item => typeof item.slug === 'string' && item.slug && (
           item.title.toLowerCase().includes(q) ||
           item.description.toLowerCase().includes(q)
         )).slice(0, 10)

@@ -26,7 +26,8 @@ export interface VisitorPrefs {
   highContrast: boolean
   /** 0.8 tiny … 1.6 huge (slider). */
   textScale: number
-  colourMode: 'green' | 'blue' | 'purple' | 'rose' | 'amber'
+  colourMode: 'green' | 'blue' | 'purple' | 'rose' | 'amber' | 'teal' | 'cyan' | 'lime' | 'orange' | 'pink' | 'indigo' | 'custom'
+  customColour: string
   /** 0 = site default (admin musicExpandSeconds). */
   musicExpandSeconds: 0 | 10 | 15 | 20
 }
@@ -36,7 +37,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green' }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green', customColour: '#4caf7d' }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -55,7 +56,8 @@ export function loadPrefs(): VisitorPrefs {
       highContrast: raw.highContrast === true,
       musicExpandSeconds: raw.musicExpandSeconds === 10 || raw.musicExpandSeconds === 15 || raw.musicExpandSeconds === 20 ? raw.musicExpandSeconds : 0,
       textScale: typeof raw.textScale === 'number' && Number.isFinite(raw.textScale) ? Math.min(1.6, Math.max(0.8, raw.textScale)) : 1,
-      colourMode: (['blue', 'purple', 'rose', 'amber'] as const).includes(raw.colourMode as never) ? raw.colourMode as VisitorPrefs['colourMode'] : 'green',
+      colourMode: (['blue', 'purple', 'rose', 'amber', 'teal', 'cyan', 'lime', 'orange', 'pink', 'indigo', 'custom'] as const).includes(raw.colourMode as never) ? raw.colourMode as VisitorPrefs['colourMode'] : 'green',
+      customColour: typeof raw.customColour === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.customColour) ? raw.customColour : '#4caf7d',
     }
   } catch {
     return DEFAULTS
@@ -69,6 +71,8 @@ function applyPrefs(prefs: VisitorPrefs) {
   root.dataset.highContrast = prefs.highContrast ? 'true' : 'false'
   root.style.fontSize = `${Math.round(prefs.textScale * 100)}%`
   root.dataset.colourMode = prefs.colourMode
+  if (prefs.colourMode === 'custom') { root.style.setProperty('--primary', prefs.customColour); root.style.setProperty('--ring', prefs.customColour) }
+  else if (prefs.colourMode !== 'green') { root.style.removeProperty('--primary'); root.style.removeProperty('--ring') }
 }
 
 export function VisitorSettings() {
@@ -209,13 +213,21 @@ export function VisitorSettings() {
 
         <div className={row}>
           <span className="text-sm font-medium">Colour</span>
-          <div className="flex gap-1.5" role="group" aria-label="Colour mode">
-            {([['green', '#4caf7d'], ['blue', '#3b82f6'], ['purple', '#a855f7'], ['rose', '#f43f5e'], ['amber', '#f59e0b']] as const).map(([value, hex]) => (
+          <div className="flex max-w-[65%] flex-wrap justify-end gap-1.5" role="group" aria-label="Colour mode">
+            {([['green', '#4caf7d'], ['teal', '#14b8a6'], ['cyan', '#06b6d4'], ['blue', '#3b82f6'], ['indigo', '#6366f1'], ['purple', '#a855f7'], ['pink', '#ec4899'], ['rose', '#f43f5e'], ['orange', '#f97316'], ['amber', '#f59e0b'], ['lime', '#84cc16']] as const).map(([value, hex]) => (
               <button key={value} type="button" aria-label={`${value} colour mode`} aria-pressed={prefs.colourMode === value}
                 onClick={() => update({ ...prefs, colourMode: value })}
                 className={`h-11 w-11 rounded-full transition-transform hover:scale-110 active:scale-90 sm:h-9 sm:w-9 ${prefs.colourMode === value ? 'ring-2 ring-offset-2 ring-offset-background' : ''}`}
                 style={{ background: hex, ['--tw-ring-color' as string]: hex }} />
             ))}
+            <label className={`relative grid h-11 w-11 cursor-pointer place-items-center overflow-hidden rounded-full text-xs font-bold text-white transition-transform hover:scale-110 sm:h-9 sm:w-9 ${prefs.colourMode === 'custom' ? 'ring-2 ring-offset-2 ring-offset-background' : ''}`}
+              style={{ background: `conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#ec4899,#f43f5e)` }}
+              aria-label="Custom colour">
+              +
+              <input type="color" value={prefs.customColour} aria-label="Pick any colour"
+                onChange={e => update({ ...prefs, colourMode: 'custom', customColour: e.target.value })}
+                className="absolute inset-0 cursor-pointer opacity-0" />
+            </label>
           </div>
         </div>
 

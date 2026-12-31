@@ -567,12 +567,12 @@ export function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="glass fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-9.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl md:bottom-6 md:right-6 md:h-[min(560px,calc(100dvh-6rem))]"
+            className="glass-mirror fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-9.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl md:bottom-6 md:right-6 md:h-[min(560px,calc(100dvh-6rem))]"
             role="dialog"
             aria-label="Chat — ask about Gokul's work"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 py-3 border-b bg-primary/5 shrink-0">
+            <div className="flex items-center justify-between px-4 py-3 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
                   <Sparkles className="h-4 w-4 text-primary-foreground" />
@@ -682,7 +682,7 @@ export function ChatWidget() {
             </div>
 
             {/* Input - always visible, fixed at bottom */}
-            <div className="border-t px-3 py-3 shrink-0 bg-background">
+            <div className="px-3 py-3 shrink-0">
               <div className="flex items-center gap-2">
                 <Input
                   ref={inputRef}

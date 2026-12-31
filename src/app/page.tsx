@@ -24,6 +24,7 @@ import { safeHref, safeMailto, safeMediaSrc, safeVideoSrc } from '@/lib/safe-url
 import { StackMarquee } from '@/components/site/stack-marquee'
 import { mergeSample, SAMPLE_BLOGS, SAMPLE_COURSES, SAMPLE_PROJECTS, SAMPLE_SNIPPETS } from '@/lib/sample-content'
 import { flattenSkills } from '@/components/site/skills-matrix'
+import { sortProjects } from '@/lib/project-type'
 import {
   SkillsMatrix,
   parseSkillCategories,
@@ -133,7 +134,7 @@ export default function Home() {
     ]).then(([proj, blogs, crs, snips]) => {
       if (!Array.isArray(proj) && !Array.isArray(blogs) && !Array.isArray(crs)) setLoadError(true)
       const showSample = appSettings.showSampleContent !== false
-      setFeaturedProjects(mergeSample(Array.isArray(proj) ? proj : [], SAMPLE_PROJECTS.filter(s => s.featured), showSample) as Project[])
+      setFeaturedProjects(sortProjects(mergeSample(Array.isArray(proj) ? proj : [], SAMPLE_PROJECTS.filter(s => s.featured), showSample) as Project[], appSettings.projectOrder))
       setBlogCount((Array.isArray(blogs) ? blogs.length : 0) + (showSample ? SAMPLE_BLOGS.length : 0))
       setRecentBlogs(mergeSample(Array.isArray(blogs) ? blogs : [], SAMPLE_BLOGS, showSample) as Blog[])
       setCourses(mergeSample(Array.isArray(crs) ? crs : [], SAMPLE_COURSES, showSample) as Course[])
@@ -228,6 +229,11 @@ export default function Home() {
         {/* HERO — one idea: backend SDE, Java / Spring Boot */}
         {appSettings.showHero !== false && (
         <section className={`relative overflow-hidden px-4 ${hasHeroBg ? 'flex min-h-[78svh] items-end pb-10 pt-28 sm:items-center sm:pb-14' : 'pb-8 pt-24 sm:pb-12 sm:pt-32'}`}>
+          {appSettings.heroReveal !== false && hasHeroBg && !reduceMotion && (
+            <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-background"
+              initial={{ clipPath: 'inset(0 0 0 0)' }} animate={{ clipPath: 'inset(0 0 0 100%)' }}
+              transition={{ duration: 1.1, delay: 0.55, ease: [0.76, 0, 0.24, 1] }} />
+          )}
           {showHeroPhoto && (
             // eslint-disable-next-line @next/next/no-img-element -- admin photo/upload, full-bleed background
             <img

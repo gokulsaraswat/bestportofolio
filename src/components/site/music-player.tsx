@@ -578,7 +578,7 @@ export function MusicPlayer() {
           animate={{ opacity: 1, x: 0, width: 'min(20rem, calc(100vw - 2rem))' }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16, width: '10rem' }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
-          className="glass max-h-[calc(100dvh-10rem)] overflow-y-auto overflow-x-hidden rounded-3xl p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
+          className="glass-mirror max-h-[calc(100dvh-10rem)] overflow-y-auto overflow-x-hidden rounded-3xl p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
           role="region"
           aria-label="Music player"
         >
@@ -718,7 +718,7 @@ export function MusicPlayer() {
           )}
         </motion.button>
       ) : (
-      <div className="glass flex max-w-[calc(100vw-11rem)] items-center gap-0.5 rounded-full py-1 pl-1 pr-1 shadow-lg sm:max-w-xs">
+      <div className="glass-mirror flex max-w-[calc(100vw-11rem)] items-center gap-0.5 rounded-full py-1 pl-1 pr-1 shadow-lg sm:max-w-xs">
         <button
           type="button"
           onClick={togglePlay}

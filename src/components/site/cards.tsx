@@ -40,14 +40,17 @@ export function AutoMedia({ src, alt, video }: { src: string; alt: string; video
   useEffect(() => {
     const el = ref.current
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Touch: autoplay only near screen centre. Laptop: hover plays.
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting) el.play().catch(() => {}); else el.pause()
-    }, { threshold: 0.35 })
+    }, { threshold: 0.6, rootMargin: '-18% 0px -18% 0px' })
     io.observe(el)
     return () => io.disconnect()
   }, [])
   if (isVideo) return (
     <video ref={ref} src={src} muted loop playsInline preload="metadata" aria-label={alt}
+      onMouseEnter={(e) => { if (window.matchMedia('(hover: hover)').matches) e.currentTarget.play().catch(() => {}) }}
+      onMouseLeave={(e) => { if (window.matchMedia('(hover: hover)').matches) e.currentTarget.pause() }}
       className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105" />
   )
   return (

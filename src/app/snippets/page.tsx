@@ -31,7 +31,27 @@ import dart from "react-syntax-highlighter/dist/esm/languages/hljs/dart";
 import scala from "react-syntax-highlighter/dist/esm/languages/hljs/scala";
 import r from "react-syntax-highlighter/dist/esm/languages/hljs/r";
 import lua from "react-syntax-highlighter/dist/esm/languages/hljs/lua";
-import { atomOneDark as oneDark, atomOneLight as oneLight } from "react-syntax-highlighter/dist/esm/styles/hljs";
+import {
+  atomOneDark, atomOneLight, dracula, monokaiSublime, nightOwl, nord,
+  solarizedDark, solarizedLight, github, vs2015, shadesOfPurple, tomorrowNight,
+} from "react-syntax-highlighter/dist/esm/styles/hljs";
+
+// Code themes (Ft: many, user picks; basic default follows site theme).
+const CODE_THEMES = [
+  { id: "auto", label: "Auto", style: null },
+  { id: "atom-dark", label: "Atom Dark", style: atomOneDark },
+  { id: "dracula", label: "Dracula", style: dracula },
+  { id: "monokai", label: "Monokai", style: monokaiSublime },
+  { id: "night-owl", label: "Night Owl", style: nightOwl },
+  { id: "nord", label: "Nord", style: nord },
+  { id: "solarized-dark", label: "Solarized Dark", style: solarizedDark },
+  { id: "shades-purple", label: "Shades of Purple", style: shadesOfPurple },
+  { id: "tomorrow-night", label: "Tomorrow Night", style: tomorrowNight },
+  { id: "vs2015", label: "VS 2015", style: vs2015 },
+  { id: "github", label: "GitHub Light", style: github },
+  { id: "atom-light", label: "Atom Light", style: atomOneLight },
+  { id: "solarized-light", label: "Solarized Light", style: solarizedLight },
+] as const;
 import {
   Search, Copy, Check, Share2, GitCompare, ExternalLink, Terminal, Play,
   Code2, GitBranch, FileText, Database, Server, Sparkles, Filter,
@@ -199,6 +219,15 @@ export default function SnippetsPage() {
   const [detailTab, setDetailTab] = useState(0);
   const [copied, setCopied] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
+  const [codeTheme, setCodeTheme] = useState<string>(() => {
+    try { return localStorage.getItem("snippet-code-theme") || "auto"; } catch { return "auto"; }
+  });
+  const pickCodeTheme = (id: string) => {
+    setCodeTheme(id);
+    try { localStorage.setItem("snippet-code-theme", id); } catch { /* private mode */ }
+  };
+  const codeStyle = CODE_THEMES.find((th) => th.id === codeTheme)?.style
+    ?? (resolvedTheme === "dark" ? atomOneDark : atomOneLight);
 
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -624,7 +653,7 @@ export default function SnippetsPage() {
                     <div className="max-h-[min(500px,70dvh)] overflow-auto overscroll-contain">
                       <SyntaxHighlighter
                         language={getHljsLang(s.language)}
-                        style={resolvedTheme === "dark" ? oneDark : oneLight}
+                        style={codeStyle}
                         customStyle={{
                           margin: 0,
                           padding: "1rem",
@@ -717,6 +746,16 @@ export default function SnippetsPage() {
                       className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-muted/70 px-3 text-xs font-medium transition-transform hover:scale-105 sm:min-h-8">
                       <Share2 className="h-3.5 w-3.5" /> Copy link
                     </button>
+                  </div>
+
+                  <div className="filter-row mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5" role="group" aria-label="Code theme">
+                    <span className="shrink-0 text-[11px] font-medium text-muted-foreground">Theme</span>
+                    {CODE_THEMES.map((th) => (
+                      <button key={th.id} type="button" aria-pressed={codeTheme === th.id} onClick={() => pickCodeTheme(th.id)}
+                        className={`min-h-11 shrink-0 rounded-full px-3 text-[11px] font-medium transition-all hover:scale-105 active:scale-95 sm:min-h-8 ${codeTheme === th.id ? "bg-primary text-primary-foreground" : "bg-muted/70"}`}>
+                        {th.label}
+                      </button>
+                    ))}
                   </div>
 
                   {/* Tabs */}
@@ -816,7 +855,7 @@ export default function SnippetsPage() {
                         <div className="overflow-auto max-h-[60vh]">
                           <SyntaxHighlighter
                             language={getHljsLang(activeTab.language)}
-                            style={resolvedTheme === "dark" ? oneDark : oneLight}
+                            style={codeStyle}
                             customStyle={{
                               margin: 0,
                               padding: "1rem",

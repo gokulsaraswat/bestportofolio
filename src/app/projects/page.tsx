@@ -8,7 +8,7 @@ import { FilterBar, FilterSearch, FilterSelect, MultiFilter, FilterMeta, Paginat
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { paginate } from '@/lib/pagination'
 import { mergeSample, SAMPLE_PROJECTS } from '@/lib/sample-content'
-import { projectType } from '@/lib/project-type'
+import { projectType, sortProjects } from '@/lib/project-type'
 
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
@@ -57,7 +57,7 @@ export default function ProjectsPage() {
     })
   }
 
-  const filtered = allProjects.filter(p => {
+  const filtered = sortProjects(allProjects, settings.projectOrder).filter(p => {
     const matchSearch = !search || p.title.toLowerCase().includes(search.toLowerCase()) || p.shortDesc.toLowerCase().includes(search.toLowerCase())
     const matchFeatured = featuredOnly !== 'featured' || p.featured
     const matchKind = !kind || projectType(p.role) === kind

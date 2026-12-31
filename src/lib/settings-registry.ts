@@ -125,6 +125,10 @@ export const SITE_SETTINGS = {
   inkforgeVideoUrl: s(''),
   gmobilizeVideoUrl: s(''),
   showStackCategories: b(false),
+  // Ft: office projects first, then personal (admin reorderable order).
+  projectOrder: e('office-first', ['office-first', 'personal-first', 'featured', 'newest']),
+  // Landing media slides/hides revealing name + work.
+  heroReveal: b(true),
   footerRole: s('Developer'),
   aboutSummary: s('Developer building APIs and services with Java and Spring Boot — systems designed for failure, explained clearly.'),
   aboutSummary2: s('I own the end-to-end SDLC: API design, production deployments and root-cause analysis, with scalable solutions that drive real impact.'),
@@ -137,7 +141,7 @@ export const SITE_SETTINGS = {
   accentColor: s('#7fc8a9'),
   fontFamily: e('geist', ['geist', 'inter', 'system', 'serif', 'mono']),
   layoutStyle: e('modern', ['modern', 'compact', 'wide']),
-  defaultTheme: e('dark', ['dark', 'light', 'system']),
+  defaultTheme: e('system', ['dark', 'light', 'system']),
   allowThemeToggle: b(true),
   enableAnimations: b(true),
   enableParticles: b(false),

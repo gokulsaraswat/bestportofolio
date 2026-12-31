@@ -603,7 +603,9 @@ export function ProfileSettings() {
               </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Select ctx={ctx} k="defaultTheme" label="Default Theme (new visitors)" options={["dark", "light", "system"]} />
+              <Select ctx={ctx} k="defaultTheme" label="Default Theme (new visitors, system mostly)" options={["system", "dark", "light"]} />
+              <Select ctx={ctx} k="projectOrder" label="Project Order" options={["office-first", "personal-first", "featured", "newest"]} />
+              <Toggle ctx={ctx} k="heroReveal" label="Landing reveal animation" desc="Photo/video/GIF slides away revealing name + work" />
               <Select ctx={ctx} k="fontFamily" label="Font Family" options={["geist", "inter", "system", "serif", "mono"]} />
               <Select ctx={ctx} k="layoutStyle" label="Layout Width" options={["modern", "compact", "wide"]} />
               <div>

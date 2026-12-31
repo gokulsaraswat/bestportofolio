@@ -485,3 +485,23 @@ html[data-colour-mode='amber'] { --primary: #f59e0b; --ring: #f59e0b; }
 .eq-bars i { width: 3px; border-radius: 2px; background: var(--primary); animation: eq-bounce 0.7s ease-in-out infinite alternate; }
 .eq-bars i:nth-child(2) { animation-delay: 0.18s; } .eq-bars i:nth-child(3) { animation-delay: 0.36s; }
 @keyframes eq-bounce { from { height: 4px; } to { height: 12px; } }
+
+/* Apple-style glassy mirror (Ask AI, music, overlays): half-transparent,
+   saturated blur, specular top edge. Reduced-transparency = solid. */
+.glass-mirror {
+  background: color-mix(in oklch, var(--background) 52%, transparent);
+  backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+  -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), inset 0 -1px 0 rgb(255 255 255 / 8%), 0 18px 50px rgb(0 0 0 / 28%);
+}
+@supports not (backdrop-filter: blur(1px)) { .glass-mirror { background: var(--background); } }
+@media (prefers-reduced-transparency: reduce) {
+  .glass-mirror { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+/* More visitor colour modes */
+html[data-colour-mode='teal'] { --primary: #14b8a6; --ring: #14b8a6; }
+html[data-colour-mode='cyan'] { --primary: #06b6d4; --ring: #06b6d4; }
+html[data-colour-mode='lime'] { --primary: #84cc16; --ring: #84cc16; }
+html[data-colour-mode='orange'] { --primary: #f97316; --ring: #f97316; }
+html[data-colour-mode='pink'] { --primary: #ec4899; --ring: #ec4899; }
+html[data-colour-mode='indigo'] { --primary: #6366f1; --ring: #6366f1; }
