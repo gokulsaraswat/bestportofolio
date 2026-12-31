@@ -4,10 +4,14 @@
  * Persistent opt-in music player (root layout, every public page;
  * hidden in /admin where the playlist manager has its own preview).
  *
- * - Never autoplays, never starts on unrelated clicks, never resumes
- *   by itself after reload: audio is created/loaded only after the
- *   visitor presses Play (preload="none" until then), satisfying
- *   autoplay-with-sound policies on every browser.
+ * - Landing arrival (Ft, 2026-12-31): the widget animates in, expands
+ *   sideways to the full player, attempts to play, stays expanded for
+ *   musicExpandSeconds (admin 10/15/20, visitor-overridable), then
+ *   collapses animated to the compact bar. Browsers usually block
+ *   autoplay-with-sound: then it honestly shows Play (never a fake
+ *   "Playing"). Play/pause interaction re-expands + re-times collapse.
+ *   Data-saver skips the autoplay attempt; reduced motion skips the
+ *   animation, not the timing.
  * - Playlist comes from admin settings (musicPlaylist, legacy musicUrl,
  *   else the built-in tracks in public/); hidden when the admin set
  *   enableMusic=false, the playlist is explicitly empty/all-disabled,
@@ -29,6 +33,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   ChevronDown,
   ListMusic,
@@ -115,6 +120,10 @@ export function MusicPlayer() {
   const [shuffle, setShuffle] = useState(false)
   const [repeat, setRepeat] = useState<RepeatMode>('all')
   const [error, setError] = useState<string | null>(null)
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false)
+  const [visitorExpandSeconds, setVisitorExpandSeconds] = useState(0)
+  const collapseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const arrivalDoneRef = useRef(false)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const indexRef = useRef(0)
@@ -141,6 +150,7 @@ export function MusicPlayer() {
   useEffect(() => {
     const prefs = loadPrefs()
     setVisitorHidden(prefs.hideMusic)
+    setVisitorExpandSeconds(prefs.musicExpandSeconds)
     setReduceMotion(
       prefs.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     )
@@ -148,6 +158,7 @@ export function MusicPlayer() {
     const onPrefs = (e: Event) => {
       const next = (e as CustomEvent<VisitorPrefs>).detail
       setVisitorHidden(next.hideMusic)
+      setVisitorExpandSeconds(next.musicExpandSeconds)
       setReduceMotion(
         next.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       )
@@ -160,11 +171,28 @@ export function MusicPlayer() {
   useEffect(() => {
     if (!expanded) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setExpanded(false); expandToggleRef.current?.focus() }
+      if (e.key === 'Escape') { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current); setExpanded(false); expandToggleRef.current?.focus() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [expanded])
+
+  const adminExpandSeconds = [10, 15, 20].includes(Number(settings.musicExpandSeconds))
+    ? Number(settings.musicExpandSeconds)
+    : 10
+  const expandSeconds = visitorExpandSeconds || adminExpandSeconds
+  const expandSecondsRef = useRef(expandSeconds)
+  expandSecondsRef.current = expandSeconds
+  const scheduleCollapse = useCallback(() => {
+    if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
+    collapseTimerRef.current = setTimeout(() => setExpanded(false), expandSecondsRef.current * 1000)
+  }, [])
+  const showExpanded = useCallback(() => { setExpanded(true); scheduleCollapse() }, [scheduleCollapse])
+  const collapse = useCallback(() => {
+    if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current)
+    setExpanded(false)
+  }, [])
+  useEffect(() => () => { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current) }, [])
 
   const persist = useCallback(() => {
     // Before settings load, refs hold defaults: persisting then (e.g.
@@ -269,7 +297,7 @@ export function MusicPlayer() {
           setDuration(Number.isFinite(audio!.duration) ? audio!.duration : 0),
         )
         audio.addEventListener('play', () => { setPlaying(true); setBuffering(false) })
-        audio.addEventListener('playing', () => { setPlaying(true); setBuffering(false); errorSkipsRef.current = 0 })
+        audio.addEventListener('playing', () => { setPlaying(true); setBuffering(false); setAutoplayBlocked(false); errorSkipsRef.current = 0 })
         audio.addEventListener('pause', () => setPlaying(false))
         audio.addEventListener('waiting', () => setBuffering(true))
         audio.addEventListener('ended', () => {
@@ -313,7 +341,7 @@ export function MusicPlayer() {
       // attempt may clear the playing/buffering state.
       const seq = ++playSeqRef.current
       void audio.play().catch(() => {
-        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false) }
+        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false); setAutoplayBlocked(true) }
       })
       persist()
     },
@@ -334,7 +362,7 @@ export function MusicPlayer() {
       setBuffering(true)
       const seq = ++playSeqRef.current
       void audio.play().catch(() => {
-        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false) }
+        if (playSeqRef.current === seq) { setPlaying(false); setBuffering(false); setAutoplayBlocked(true) }
       })
       return
     }
@@ -348,6 +376,23 @@ export function MusicPlayer() {
     setBuffering(false)
     persist()
   }, [persist])
+
+  const togglePlay = useCallback(() => {
+    setAutoplayBlocked(false)
+    showExpanded()
+    if (playing) pause(); else play()
+  }, [playing, pause, play, showExpanded])
+
+  // Landing arrival: animate in expanded, attempt play once, collapse
+  // after the configured seconds. Other routes start compact/paused.
+  useEffect(() => {
+    if (arrivalDoneRef.current || settings.loading || !enabled || visitorHidden || !track) return
+    if (pathname !== '/') return
+    arrivalDoneRef.current = true
+    showExpanded()
+    if (!dataSaver) play()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.loading, enabled, visitorHidden, track, pathname, dataSaver])
 
   const next = useCallback(() => {
     errorSkipsRef.current = 0
@@ -499,10 +544,22 @@ export function MusicPlayer() {
     }`
 
   return (
-    <div className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 md:bottom-6 md:left-6">
+    <motion.div
+      initial={reduceMotion ? false : { opacity: 0, x: -32 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.45, ease: 'easeOut' }}
+      onPointerDownCapture={() => { if (expanded) scheduleCollapse() }}
+      onKeyDownCapture={() => { if (expanded) scheduleCollapse() }}
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-4 z-40 flex flex-col items-start gap-2 md:bottom-6 md:left-6"
+    >
+      <AnimatePresence>
       {expanded && (
-        <div
-          className="glass max-h-[calc(100dvh-10rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, x: -16, width: '10rem' }}
+          animate={{ opacity: 1, x: 0, width: 'min(20rem, calc(100vw - 2rem))' }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -16, width: '10rem' }}
+          transition={{ duration: 0.4, ease: 'easeOut' }}
+          className="glass max-h-[calc(100dvh-10rem)] overflow-y-auto overflow-x-hidden rounded-2xl border p-3 shadow-2xl md:max-h-[calc(100dvh-8rem)]"
           role="region"
           aria-label="Music player"
         >
@@ -513,7 +570,7 @@ export function MusicPlayer() {
                 <p className="truncate text-xs text-muted-foreground">{track.artist}</p>
               )}
             </div>
-            <button type="button" className={iconBtn} aria-label="Collapse music player" onClick={() => setExpanded(false)}>
+            <button type="button" className={iconBtn} aria-label="Collapse music player" onClick={collapse}>
               <ChevronDown className="h-4 w-4" />
             </button>
           </div>
@@ -543,7 +600,7 @@ export function MusicPlayer() {
             </button>
             <button
               type="button"
-              onClick={playing ? pause : play}
+              onClick={togglePlay}
               aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
               aria-pressed={playing}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -581,6 +638,9 @@ export function MusicPlayer() {
             <span className="w-9 text-[11px] tabular-nums text-muted-foreground">{Math.round((muted ? 0 : volume) * 100)}%</span>
           </div>
 
+          {autoplayBlocked && !playing && !buffering && (
+            <p className="text-xs text-muted-foreground" role="status">Browser blocked autoplay — tap Play to start the music.</p>
+          )}
           {buffering && <p className="text-xs text-muted-foreground" role="status">Loading track…</p>}
           {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
           {dataSaver && !playing && (
@@ -622,13 +682,14 @@ export function MusicPlayer() {
               ))}
             </ul>
           )}
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <div className="glass flex max-w-[calc(100vw-11rem)] items-center gap-0.5 rounded-full border py-1 pl-1 pr-1 shadow-lg sm:max-w-xs">
         <button
           type="button"
-          onClick={playing ? pause : play}
+          onClick={togglePlay}
           aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
           aria-pressed={playing}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-10 md:w-10"
@@ -638,7 +699,7 @@ export function MusicPlayer() {
         <button
           type="button"
           ref={expandToggleRef}
-          onClick={() => setExpanded((v) => !v)}
+          onClick={() => (expanded ? collapse() : showExpanded())}
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} music player: ${track.title}`}
           className="flex h-11 min-w-0 items-center gap-1.5 rounded-full px-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-10"
@@ -661,11 +722,11 @@ export function MusicPlayer() {
           className={iconBtn}
           aria-label={expanded ? 'Collapse music player' : 'Open playlist and controls'}
           aria-expanded={expanded}
-          onClick={() => setExpanded((v) => !v)}
+          onClick={() => (expanded ? collapse() : showExpanded())}
         >
           <ListMusic className="h-4 w-4" />
         </button>
       </div>
-    </div>
+    </motion.div>
   )
 }

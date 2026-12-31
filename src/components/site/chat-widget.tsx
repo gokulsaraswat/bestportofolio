@@ -22,7 +22,7 @@ import {
 } from '@/components/ui/tooltip'
 import { useToast } from '@/hooks/use-toast'
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { safeHref } from '@/lib/safe-url'
 
 interface ChatSource {
@@ -107,6 +107,27 @@ export function ChatWidget() {
       ? [...new Set(appSettings.chatSuggestions.split('\n').map((q) => q.trim().slice(0, 200)).filter(Boolean))].slice(0, 8)
       : SUGGESTED_QUESTIONS
   const [open, setOpen] = useState(false)
+  // Floating hint bubble above the launcher (replaces the old static
+  // hero "Ask about my work" button): shows 2s, repeats every ~12s,
+  // pauses while chat is open / tab hidden / reduced motion, and the
+  // visitor can dismiss it for the session.
+  const reduceMotion = useReducedMotion()
+  const [bubble, setBubble] = useState(false)
+  const [bubbleDismissed, setBubbleDismissed] = useState(false)
+  useEffect(() => {
+    if (open || bubbleDismissed || reduceMotion) { setBubble(false); return }
+    let hide: ReturnType<typeof setTimeout> | undefined
+    const show = () => {
+      if (document.visibilityState !== 'visible') return
+      setBubble(true)
+      hide = setTimeout(() => setBubble(false), 2000)
+    }
+    const first = setTimeout(show, 1200)
+    const cycle = setInterval(show, 12000)
+    const onVis = () => { if (document.visibilityState !== 'visible') setBubble(false) }
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearTimeout(first); clearInterval(cycle); if (hide) clearTimeout(hide); document.removeEventListener('visibilitychange', onVis) }
+  }, [open, bubbleDismissed, reduceMotion])
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: chatWelcome },
   ])
@@ -168,7 +189,7 @@ export function ChatWidget() {
   }, [open, listening])
 
 
-  // Inline entry points (hero "Ask about my work") open the same panel.
+  // Inline entry points ('open-chat' event) open the same panel.
   useEffect(() => {
     const openChat = () => setOpen(true)
     window.addEventListener('open-chat', openChat)
@@ -490,6 +511,35 @@ export function ChatWidget() {
 
   return (
     <>
+      {/* Floating hint bubble */}
+      <AnimatePresence>
+        {bubble && !open && (
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            className="glass fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex items-center gap-1 rounded-2xl rounded-br-md border py-1 pl-3 pr-1 shadow-lg md:bottom-[5.25rem] md:right-6"
+          >
+            <button
+              type="button"
+              onClick={() => { setBubble(false); setOpen(true) }}
+              className="min-h-11 text-sm font-medium md:min-h-9"
+            >
+              Ask about my work
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss hint"
+              onClick={() => { setBubble(false); setBubbleDismissed(true) }}
+              className="flex h-11 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground md:h-9"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Floating Button */}
       <AnimatePresence>
         {!open && (

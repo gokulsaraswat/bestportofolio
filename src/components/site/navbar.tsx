@@ -169,13 +169,6 @@ export function Navbar() {
               </Button>
             )}
 
-            <div className="hidden md:flex items-center gap-1">
-              {resolvedSocials.map((s) => (
-                <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary ${s.hover}`} aria-label={s.label}>
-                  <s.icon className="h-4 w-4" />
-                </a>
-              ))}
-            </div>
 
             {appSettings.showVisitorSettingsButton !== false && (
             <Button

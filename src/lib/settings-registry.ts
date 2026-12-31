@@ -55,15 +55,17 @@ export const SITE_SETTINGS = {
   // ── Identity / hero copy (home hero + metadata) ──────────────────
   title: s('Backend SDE — Java / Spring Boot'),
   description: s(
-    "I build APIs and services that stay up when traffic doesn't stay down — microservices, data and messaging, designed for failure."
+    'APIs and microservices designed for failure — the systems, writing and courses below are the proof.'
   ),
   heroGreeting: s("Hi, I'm"),
+  // Deprecated (2026-12-31 hero de-dupe): kept so stored values stay valid; not rendered.
   heroBadge: s('Java · Spring Boot · Distributed systems'),
   heroCtaText: s('Get in Touch'),
   heroCtaUrl: s('/contact'),
   heroSecondaryCtaText: s('View systems'),
   heroSecondaryCtaUrl: s('/projects'),
   showHero: b(true),
+  // Deprecated (hero social pills removed; footer is the one social set).
   showHeroSocials: b(true),
   showResumeButton: b(true),
 
@@ -199,6 +201,10 @@ export const SITE_SETTINGS = {
   // on-device afterwards (music-player localStorage).
   musicDefaultShuffle: b(false),
   musicDefaultRepeat: e('all', ['off', 'all', 'one']),
+  // Seconds the full player stays expanded on landing arrival / after
+  // play-pause before collapsing to the compact bar. Visitors can
+  // override per-device in Display settings.
+  musicExpandSeconds: e('10', ['10', '15', '20']),
 
   // ── PWA ──────────────────────────────────────────────────────────
   enablePwa: b(true),
@@ -339,7 +345,12 @@ export function coerceSetting(key: string, value: unknown): boolean | string | n
  */
 export const STALE_SAMPLE_VALUES: Record<string, readonly string[]> = {
   title: ['Full Stack Developer'],
-  description: ['Hi, Amigos My Boyes'],
+  description: [
+    'Hi, Amigos My Boyes',
+    // Pre-merge hero line: superseded by the one sharp line above
+    // unless the admin deliberately re-saves it (confirmed marker).
+    "I build APIs and services that stay up when traffic doesn't stay down — microservices, data and messaging, designed for failure.",
+  ],
   primaryColor: ['#f73b3b'],
   accentColor: ['#ededed'],
   fontFamily: ['Inter'],

@@ -13,7 +13,7 @@ import { useState, useEffect } from "react";
 import {
   Save, RotateCcw, Loader2, User, Palette, Layout, Type, Zap, Globe,
   MousePointer2, Music, Smartphone, Share2, Blocks, Database, RefreshCw,
-  Plus, Trash2, AlertCircle, CheckCircle2, Monitor, Moon, Sun, ClipboardCopy,
+  AlertCircle, CheckCircle2, Monitor, Moon, Sun, ClipboardCopy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -424,46 +424,13 @@ export function ProfileSettings() {
           <div className="space-y-4">
             <Heading>Hero section</Heading>
             <Toggle ctx={ctx} k="showHero" label="Show hero" />
-            <Toggle ctx={ctx} k="showHeroSocials" label="Show hero socials" />
             <Toggle ctx={ctx} k="showResumeButton" label="Show resume button" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Text ctx={ctx} k="heroGreeting" label="Greeting" />
-              <Text ctx={ctx} k="heroBadge" label="Badge" />
-              <Text ctx={ctx} k="heroCtaText" label="Primary CTA Text" />
-              <Text ctx={ctx} k="heroCtaUrl" label="Primary CTA URL" />
-              <Text ctx={ctx} k="heroSecondaryCtaText" label="Secondary CTA Text" />
-              <Text ctx={ctx} k="heroSecondaryCtaUrl" label="Secondary CTA URL" />
-            </div>
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <Label>Role lines (shown under hero copy)</Label>
-                <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
-                  onClick={() => setTypingLines([...typingLines, ""])}>
-                  <Plus className="mr-1 h-3 w-3" />Add
-                </Button>
-              </div>
-              <div className="space-y-2">
-                {typingLines.map((line, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="w-6 shrink-0 text-right text-xs text-gray-400">{i + 1}.</span>
-                    <Input
-                      value={line} className="flex-1" aria-label={`Role line ${i + 1}`}
-                      onChange={(e) => {
-                        const next = [...typingLines];
-                        next[i] = e.target.value;
-                        setTypingLines(next);
-                      }}
-                    />
-                    <Button type="button" variant="ghost" size="icon"
-                      className="h-8 w-8 shrink-0 text-gray-400 hover:text-red-500"
-                      aria-label={`Remove role line ${i + 1}`}
-                      onClick={() => typingLines.length > 1 &&
-                        setTypingLines(typingLines.filter((_, idx) => idx !== i))}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                ))}
-              </div>
+              <Text ctx={ctx} k="heroCtaText" label="Contact CTA Text (home close)" />
+              <Text ctx={ctx} k="heroCtaUrl" label="Contact CTA URL" />
+              <Text ctx={ctx} k="heroSecondaryCtaText" label="Hero CTA Text (View systems)" />
+              <Text ctx={ctx} k="heroSecondaryCtaUrl" label="Hero CTA URL" />
             </div>
           </div>
         )}
@@ -638,6 +605,8 @@ export function ProfileSettings() {
             onDefaultShuffleChange={(v) => us("musicDefaultShuffle", v)}
             defaultRepeat={typeof settings.musicDefaultRepeat === "string" ? settings.musicDefaultRepeat : "all"}
             onDefaultRepeatChange={(v) => us("musicDefaultRepeat", v)}
+            expandSeconds={settings.musicExpandSeconds === "15" || settings.musicExpandSeconds === "20" ? settings.musicExpandSeconds : "10"}
+            onExpandSecondsChange={(v) => us("musicExpandSeconds", v)}
           />
         )}
 

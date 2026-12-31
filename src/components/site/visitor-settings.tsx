@@ -24,6 +24,8 @@ export interface VisitorPrefs {
   hideListen: boolean
   hideRecent: boolean
   highContrast: boolean
+  /** 0 = site default (admin musicExpandSeconds). */
+  musicExpandSeconds: 0 | 10 | 15 | 20
 }
 
 export const PREFS_KEY = 'portfolio-visitor-prefs'
@@ -31,7 +33,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0 }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -48,6 +50,7 @@ export function loadPrefs(): VisitorPrefs {
       hideListen: raw.hideListen === true,
       hideRecent: raw.hideRecent === true,
       highContrast: raw.highContrast === true,
+      musicExpandSeconds: raw.musicExpandSeconds === 10 || raw.musicExpandSeconds === 15 || raw.musicExpandSeconds === 20 ? raw.musicExpandSeconds : 0,
     }
   } catch {
     return DEFAULTS
@@ -224,6 +227,19 @@ export function VisitorSettings() {
             {prefs.hideMusic ? 'Hidden' : 'Shown'}
           </button>
         </div>
+
+        {appSettings.enableMusic !== false && !prefs.hideMusic && (
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Music className="h-4 w-4 text-primary" aria-hidden />Player stays open</span>
+          <div className="flex gap-1.5" role="group" aria-label="Music player expanded seconds">
+            {([0, 10, 15, 20] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={prefs.musicExpandSeconds === value} className={chip(prefs.musicExpandSeconds === value)} onClick={() => update({ ...prefs, musicExpandSeconds: value })}>
+                {value === 0 ? 'Default' : `${value}s`}
+              </button>
+            ))}
+          </div>
+        </div>
+        )}
 
         <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><MessageCircle className="h-4 w-4 text-primary" aria-hidden />Ask AI chat</span>

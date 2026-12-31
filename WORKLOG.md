@@ -207,3 +207,9 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 
 ## 2026-12-31 feature slice: saved sort/filter
 - NEW /saved sort (newest/oldest/title) + kind filter chips (All/Posts/Projects/Courses), 44px icon-first hairline row, per-device preference (`portfolio-saved-view`, junk-safe pure parse), empty-group note, count shows visible/total. Registry +1 key enableSavedSort with consumer + /admin Settings>Features toggle + /api/health savedSort flag; off hides only chips. Nothing removed.
+
+## 2026-12-31 landing de-dupe + Ask bubble + music arrival (Ft screenshots)
+- Hero: badge/whoami/social pills/Get-in-Touch/Ask buttons removed (explicit Ft de-dupe); one column — greeting, name, role, ONE sharp line (description default merged with proof line; old default is a stale-sample so it resolves to the new line), View systems + Resume only. Navbar desktop social row removed; footer is the one social set (mobile menu keeps icons). heroCta now drives the home contact close; heroBadge/showHeroSocials/role-lines admin controls removed, keys kept deprecated.
+- Chat: "Ask about my work" is a floating bubble above Ask AI — 2s show, ~12s repeat, pauses open/hidden/reduced-motion, dismissible, click opens chat.
+- Music: landing arrival animates in, expands sideways to full player, attempts play (blocked = honest Play + note; data-saver skips attempt), collapses after musicExpandSeconds (registry enum 10/15/20 default 10 + admin select + visitor override). Play/pause re-expands and re-times; interaction inside reschedules collapse; reduced-motion = no animation.
+- Tests: bun transpile changed files + registry coerce/stale unit checks PASS. Screenshot phone/tablet/laptop unverified (no live browser in subagent).

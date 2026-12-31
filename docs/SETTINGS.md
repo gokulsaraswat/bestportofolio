@@ -45,8 +45,10 @@ socials/resume), Contact
 (email/location/phone/socials), metadata/JSON-LD name.
 
 ## Hero & home sections
-title, description (hero copy + metadata), heroGreeting, heroBadge,
-heroCtaText/Url, heroSecondaryCtaText/Url, showHero, showHeroSocials,
+title, description (one sharp hero line + metadata), heroGreeting,
+heroCtaText/Url (home contact close), heroSecondaryCtaText/Url (hero
+View systems), showHero, (heroBadge/showHeroSocials deprecated
+2026-12-31 hero de-dupe — stored values kept, not rendered),
 showResumeButton, showProof, showStack, showWriting, showApps,
 showHomeContact, projectsHeading/Subheading, stackHeading,
 writingHeading, appsHeading, homeContactHeading/Text,
@@ -130,7 +132,9 @@ hidden from editor insert bar.
 
 ## Music
 enableMusic, musicUrl (legacy), musicPlaylist, musicDefaultVolume,
-musicDefaultShuffle, musicDefaultRepeat (off/all/one) — admin defaults
+musicDefaultShuffle, musicDefaultRepeat (off/all/one), musicExpandSeconds
+(10/15/20, default 10 — landing arrival expands + attempts play, then
+collapses; visitor per-device override in Display settings) — admin defaults
 for a visitor's first play; the visitor's own volume/mute/shuffle/
 repeat/track/position then persist on their device. Player never
 autoplays. Admin: Settings → Music (playlist add/link/upload/reorder,

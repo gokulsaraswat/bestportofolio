@@ -33,6 +33,8 @@ interface Props {
   onDefaultShuffleChange: (value: boolean) => void;
   defaultRepeat: string;
   onDefaultRepeatChange: (value: string) => void;
+  expandSeconds: string;
+  onExpandSecondsChange: (value: string) => void;
 }
 
 function newTrack(partial: Partial<MusicTrack> = {}): MusicTrack {
@@ -50,6 +52,7 @@ export function MusicSettings({
   enableMusic, onEnableMusicChange, playlist, onPlaylistChange,
   defaultVolume, onDefaultVolumeChange,
   defaultShuffle, onDefaultShuffleChange, defaultRepeat, onDefaultRepeatChange,
+  expandSeconds, onExpandSecondsChange,
 }: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -140,7 +143,7 @@ export function MusicSettings({
           <div>
             <div className="text-sm font-semibold text-gray-900 dark:text-white">Background Music</div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Playlist player on every public page. Never autoplays — visitors press Play.
+              Playlist player on every public page. On the landing page it expands and tries to play (browsers may block autoplay — then it honestly shows Play), then collapses to the compact bar.
             </p>
           </div>
         </div>
@@ -178,6 +181,19 @@ export function MusicSettings({
             aria-label="Shuffle by default for new visitors"
           />
           Shuffle by default
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
+          Player stays expanded
+          <select
+            value={expandSeconds}
+            onChange={(e) => onExpandSecondsChange(e.target.value)}
+            aria-label="Seconds the music player stays expanded"
+            className="h-11 rounded-md border bg-transparent px-2 text-base sm:h-9 sm:text-sm"
+          >
+            <option value="10">10 seconds</option>
+            <option value="15">15 seconds</option>
+            <option value="20">20 seconds</option>
+          </select>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-9">
           Repeat by default

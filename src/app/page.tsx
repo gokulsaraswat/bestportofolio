@@ -5,12 +5,9 @@ import Link from 'next/link'
 import { motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowRight,
-  Github,
-  Linkedin,
   Mail,
   ChevronRight,
   X,
-  MessageCircle,
   FileDown,
   ArrowUpRight,
   Layers,
@@ -58,12 +55,6 @@ export default function Home() {
   // javascript:/protocol-relative href on the public home page.
   const url = (key: string, fallback: string) => safeHref(str(key, fallback)) ?? fallback
   const siteName = str('name', 'Gokul Saraswat')
-  const typingLines = (() => {
-    try {
-      const parsed = JSON.parse(str('heroTypingLines', '[]'))
-      return Array.isArray(parsed) ? parsed.filter((l) => typeof l === 'string' && l.trim()) : []
-    } catch { return [] }
-  })()
   const latestVideos = (() => {
     if (appSettings.showLatestVideos !== true || typeof appSettings.latestVideosCache !== 'string') return []
     try {
@@ -166,89 +157,26 @@ export default function Home() {
         {/* HERO — one idea: backend SDE, Java / Spring Boot */}
         {appSettings.showHero !== false && (
         <section className="px-4 pt-28 pb-14 sm:pt-36 sm:pb-20">
-          <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-            <div>
-              <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
-                <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
-                {str('heroBadge', 'Java · Spring Boot · Distributed systems')}
-              </p>
-              <p className="mt-5 text-sm font-medium text-muted-foreground">{str('heroGreeting', "Hi, I'm")}</p>
-              <h1 className="mt-1 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-                {siteName}
-              </h1>
-              <p className="mt-3 text-xl font-medium text-primary sm:text-2xl">
-                {str('title', 'Backend SDE — Java / Spring Boot')}
-              </p>
-              <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
-                {str('description', "I build APIs and services that stay up when traffic doesn't stay down — microservices, data and messaging, designed for failure.")}
-              </p>
-              {typingLines.length > 0 && (
-                <p className="mt-2 font-mono text-sm text-primary" aria-label="Roles">
-                  {typingLines.join(' · ')}
-                </p>
-              )}
-
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Button size="lg" className="gap-2" asChild>
-                  <Link href={url('heroSecondaryCtaUrl', '/projects')}>{str('heroSecondaryCtaText', 'View systems')} <ArrowRight className="h-4 w-4" /></Link>
-                </Button>
+          <div className="mx-auto max-w-3xl">
+            <p className="text-sm font-medium text-muted-foreground">{str('heroGreeting', "Hi, I'm")}</p>
+            <h1 className="mt-1 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
+              {siteName}
+            </h1>
+            <p className="mt-3 text-xl font-medium text-primary sm:text-2xl">
+              {str('title', 'Backend SDE — Java / Spring Boot')}
+            </p>
+            <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
+              {str('description', 'APIs and microservices designed for failure — the systems, writing and courses below are the proof.')}
+            </p>
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Button size="lg" className="gap-2" asChild>
+                <Link href={url('heroSecondaryCtaUrl', '/projects')}>{str('heroSecondaryCtaText', 'View systems')} <ArrowRight className="h-4 w-4" /></Link>
+              </Button>
+              {appSettings.showResumeButton !== false && resumeUrl && (
                 <Button size="lg" variant="outline" className="gap-2" asChild>
-                  <Link href={url('heroCtaUrl', '/contact')}><Mail className="h-4 w-4" /> {str('heroCtaText', 'Get in Touch')}</Link>
+                  <a href={resumeUrl} download><FileDown className="h-4 w-4" /> Resume</a>
                 </Button>
-                <Button
-                  size="lg"
-                  variant="ghost"
-                  className="gap-2"
-                  onClick={() => window.dispatchEvent(new CustomEvent('open-chat'))}
-                >
-                  <MessageCircle className="h-4 w-4" /> Ask about my work
-                </Button>
-                {appSettings.showResumeButton !== false && resumeUrl && (
-                  <Button size="lg" variant="ghost" className="gap-2" asChild>
-                    <a href={resumeUrl} download><FileDown className="h-4 w-4" /> Resume</a>
-                  </Button>
-                )}
-              </div>
-
-              {appSettings.showHeroSocials !== false && (
-              <div className="mt-6 flex flex-wrap items-center gap-2">
-                {[
-                  { href: url('githubUrl', 'https://github.com/gokulsaraswat'), label: 'GitHub', icon: Github },
-                  { href: url('linkedinUrl', 'https://www.linkedin.com/in/gokulsaraswat'), label: 'LinkedIn', icon: Linkedin },
-                  { href: safeMailto(str('email', 'gokulsaraswat07@gmail.com')) ?? 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail },
-                ].map(({ href, label, icon: Icon }) => (
-                  <a
-                    key={label}
-                    href={href}
-                    {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
-                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 sm:min-h-9 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
-                  </a>
-                ))}
-              </div>
               )}
-            </div>
-
-            {/* Compact profile panel — the one creative hero element */}
-            <div className="border-l-2 border-primary/50 py-1 pl-5 font-mono text-sm" aria-label="Profile summary">
-              <p className="text-muted-foreground">$ whoami</p>
-              <dl className="mt-3 space-y-2.5">
-                {[
-                  ['role', 'Backend SDE'],
-                  ['stack', 'Java · Spring Boot'],
-                  ['focus', 'APIs · Microservices · Data'],
-                  ['also', 'Kafka · Redis · System design'],
-                ].map(([key, value]) => (
-                  <div key={key} className="flex gap-3">
-                    <dt className="w-14 shrink-0 text-primary">{key}</dt>
-                    <dd className="text-foreground/90">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
-                Systems, writing and courses below are the proof.
-              </p>
             </div>
           </div>
         </section>
@@ -475,7 +403,7 @@ export default function Home() {
               <p className="mt-3 text-muted-foreground">{str('homeContactText', "Let's talk about the system, the trade-offs, and what ships.")}</p>
               <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
                 <Button size="lg" asChild>
-                  <Link href="/contact" className="gap-2">Get in touch <ArrowRight className="h-4 w-4" /></Link>
+                  <Link href={url('heroCtaUrl', '/contact')} className="gap-2">{str('heroCtaText', 'Get in Touch')} <ArrowRight className="h-4 w-4" /></Link>
                 </Button>
                 <Button size="lg" variant="outline" asChild>
                   <a href={safeMailto(str('email', 'gokulsaraswat07@gmail.com')) ?? 'mailto:gokulsaraswat07@gmail.com'} className="gap-2">
