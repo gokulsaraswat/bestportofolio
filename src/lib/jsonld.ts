@@ -6,7 +6,7 @@
  */
 import { db } from '@/lib/db'
 
-const SITE_URL = 'https://gokulsaraswat.com'
+import { SITE_URL } from '@/lib/site-url'
 
 export async function getPersonJsonLd(): Promise<Record<string, unknown>> {
   const profile = await db.profile.findFirst().catch(() => null)
@@ -27,7 +27,7 @@ export async function getPersonJsonLd(): Promise<Record<string, unknown>> {
     name: profile?.name || 'Gokul Saraswat',
     jobTitle: profile?.occupation || 'Backend SDE',
     email: `mailto:${profile?.email || 'gokulsaraswat07@gmail.com'}`,
-    url: profile?.website || SITE_URL,
+    url: SITE_URL,
     sameAs: [profile?.github, profile?.linkedin, profile?.twitter].filter(Boolean),
     knowsAbout,
   }

@@ -44,6 +44,7 @@ export default function Home() {
   const [activeSkill, setActiveSkill] = useState('')
   const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(DEFAULT_SKILL_CATEGORIES)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const reduceMotion = useReducedMotion()
 
   useEffect(() => {
@@ -52,12 +53,13 @@ export default function Home() {
       fetch('/api/blogs?published=true').then(r => r.json()),
       fetch('/api/courses').then(r => r.json()),
     ]).then(([proj, blogs, crs]) => {
+      if (!Array.isArray(proj) && !Array.isArray(blogs) && !Array.isArray(crs)) setLoadError(true)
       setFeaturedProjects(Array.isArray(proj) ? proj.slice(0, 4) : [])
       setBlogCount(Array.isArray(blogs) ? blogs.length : 0)
       setRecentBlogs(Array.isArray(blogs) ? blogs.slice(0, 3) : [])
       setCourses(Array.isArray(crs) ? crs : [])
       setLoading(false)
-    }).catch(() => setLoading(false))
+    }).catch(() => { setLoadError(true); setLoading(false) })
 
     fetch('/api/profile').then(r => r.json()).then(data => {
       setSkillCategories(parseSkillCategories(data.skills))
@@ -256,6 +258,13 @@ export default function Home() {
 
             {loading ? (
               <LoadingCards count={2} />
+            ) : loadError && featuredProjects.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed p-12 text-center">
+                <p className="text-muted-foreground">Couldn&apos;t load the latest systems right now.</p>
+                <button onClick={() => window.location.reload()} className="mt-2 text-sm font-medium text-primary hover:underline">
+                  Try again
+                </button>
+              </div>
             ) : filteredProjects.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2">
                 {filteredProjects.map(project => (

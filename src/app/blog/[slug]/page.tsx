@@ -129,12 +129,10 @@ export default function BlogDetailPage() {
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    fetch(`/api/blogs?published=true`)
-      .then(r => r.json())
-      .then((raw: unknown) => {
-        const data = Array.isArray(raw) ? raw : []
-        const found = data.find((b: Blog) => b.slug === params.slug)
-        if (found) setBlog(found)
+    fetch(`/api/blogs?slug=${encodeURIComponent(String(params.slug))}`)
+      .then(async r => (r.ok ? ((await r.json()) as Blog) : null))
+      .then(found => {
+        if (found && found.slug) setBlog(found)
         setLoading(false)
       })
       .catch(() => setLoading(false))
@@ -286,7 +284,7 @@ export default function BlogDetailPage() {
           )}
 
           {/* Content (markdown) */}
-          {blog.content && blog.type === 'article' && (
+          {blog.content && blog.type !== 'tweet' && (
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}

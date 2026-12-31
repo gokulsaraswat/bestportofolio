@@ -195,10 +195,14 @@ export function ChatWidget() {
       })
 
       if (!res.ok) {
-        const text = await res.text().catch(() => '')
-        throw new Error(text || `Request failed (${res.status})`)
+        await res.text().catch(() => '')
+        throw new Error(
+          res.status === 429
+            ? 'Too many questions — please wait a moment and try again.'
+            : 'The assistant is unavailable right now.',
+        )
       }
-      if (!res.body) throw new Error('No response body')
+      if (!res.body) throw new Error('The assistant is unavailable right now.')
 
       let sources: ChatSource[] = []
       try {
@@ -246,7 +250,7 @@ export function ChatWidget() {
         ...prev,
         {
           role: 'assistant',
-          content: `Sorry, I encountered an error (${msg}). Please try again.`,
+          content: `Sorry — ${msg} Please try again, or use the Contact page.`,
         },
       ])
     } finally {
@@ -383,7 +387,7 @@ export function ChatWidget() {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-5 right-4 z-50 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-primary-foreground shadow-lg transition-shadow hover:shadow-xl sm:bottom-6 sm:right-6"
+            className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-50 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-primary-foreground shadow-lg transition-shadow hover:shadow-xl sm:bottom-6 sm:right-6"
             title="Chat with AI"
             aria-label="Open chat — ask about Gokul's work"
           >
@@ -401,7 +405,7 @@ export function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="glass fixed bottom-4 right-4 z-50 flex h-[min(560px,calc(100dvh-6rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:bottom-6 sm:right-6"
+            className="glass fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-6rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:bottom-6 sm:right-6"
             role="dialog"
             aria-label="Chat — ask about Gokul's work"
           >

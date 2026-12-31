@@ -1,7 +1,7 @@
 import { db } from '@/lib/db'
 import type { MetadataRoute } from 'next'
 
-const BASE_URL = 'https://gokulsaraswat.com'
+import { SITE_URL as BASE_URL } from '@/lib/site-url'
 
 export const dynamic = 'force-dynamic'
 

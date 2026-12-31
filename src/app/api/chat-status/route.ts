@@ -1,15 +1,11 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { db } from '@/lib/db'
+import { NextResponse } from 'next/server'
+import { getFeatureToggles } from '@/lib/site-settings'
 
-// GET /api/chat-status — Returns whether the chat widget is visible
+// GET /api/chat-status — whether the chat widget is visible. Uses the
+// same toggle rule as POST /api/chat (chatBotEnabled on AND enableRag
+// not off, fail closed) so the launcher never shows for a chat the
+// API would reject with 403.
 export async function GET() {
-  try {
-    const profile = await db.profile.findFirst({
-      select: { chatBotEnabled: true },
-    })
-    const enabled = (profile as Record<string, unknown>)?.chatBotEnabled === true
-    return NextResponse.json({ enabled })
-  } catch {
-    return NextResponse.json({ enabled: false })
-  }
+  const toggles = await getFeatureToggles()
+  return NextResponse.json({ enabled: toggles?.chatEnabled === true })
 }

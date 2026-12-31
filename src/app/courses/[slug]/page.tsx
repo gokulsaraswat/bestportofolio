@@ -59,6 +59,16 @@ const chapterTypeColors: Record<string, string> = {
   code: 'bg-amber-500/10 text-amber-500 border-amber-500/30',
 }
 
+function containsActive(ch: Chapter, activeId: string | null): boolean {
+  if (!activeId) return false
+  if (ch.id === activeId) return true
+  return (ch.children ?? []).some((child) => containsActive(child, activeId))
+}
+
+function countChapters(chapters: Chapter[]): number {
+  return chapters.reduce((sum, ch) => sum + 1 + countChapters(ch.children ?? []), 0)
+}
+
 function ChapterTree({
   chapters,
   activeChapterId,
@@ -94,7 +104,7 @@ function ChapterTree({
               </Badge>
             )}
           </button>
-          {ch.children && ch.children.length > 0 && activeChapterId === ch.id && (
+          {ch.children && ch.children.length > 0 && containsActive(ch, activeChapterId) && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -114,7 +124,7 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState<Course | null>(null)
   const [activeChapter, setActiveChapter] = useState<Chapter | null>(null)
   const [loading, setLoading] = useState(true)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
 
   // Feature #17: lazy caches for linked-content catalogs
   const [blogsCache, setBlogsCache] = useState<LinkedBlog[]>([])
@@ -331,7 +341,7 @@ export default function CourseDetailPage() {
               </div>
               <Badge className="gap-1 shrink-0 ml-4">
                 <GraduationCap className="h-3 w-3" />
-                {allChapters.length} chapters
+                {countChapters(allChapters)} chapters
               </Badge>
             </div>
           </motion.div>
@@ -341,7 +351,7 @@ export default function CourseDetailPage() {
           <div className="flex gap-6 pb-12">
             {/* Sidebar */}
             <motion.aside
-              className={`shrink-0 ${sidebarOpen ? 'w-64 hidden lg:block' : 'hidden'}`}
+              className="hidden w-64 shrink-0 lg:block"
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}

@@ -2,5 +2,6 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /admin-access-denied
+Disallow: /api/
 
-Sitemap: https://gokulsaraswat.com/sitemap.xml
+Sitemap: https://bestportofolio.vercel.app/sitemap.xml

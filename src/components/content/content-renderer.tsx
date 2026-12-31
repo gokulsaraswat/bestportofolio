@@ -42,8 +42,75 @@ function record(value: MdxPropValue): Record<string, MdxPropValue> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
 }
 
+/**
+ * GFM tables: react-markdown ships without remark-gfm here, so a pipe
+ * table would render as one literal paragraph. Split table blocks out
+ * and render them as real tables; everything else stays react-markdown.
+ */
+function splitGfmTables(text: string): ({ kind: 'md'; text: string } | { kind: 'table'; head: string[]; rows: string[][] })[] {
+  const lines = text.split('\n')
+  const parts: ({ kind: 'md'; text: string } | { kind: 'table'; head: string[]; rows: string[][] })[] = []
+  const cells = (line: string) =>
+    line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim())
+  const isSep = (line: string) => /^\|?[\s:|-]+\|?$/.test(line.trim()) && line.includes('-')
+  let buf: string[] = []
+  let inFence = false
+  const flush = () => { if (buf.length) parts.push({ kind: 'md', text: buf.join('\n') }); buf = [] }
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].trimStart().startsWith('```')) inFence = !inFence
+    if (!inFence && lines[i].includes('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+      flush()
+      const head = cells(lines[i])
+      const rows: string[][] = []
+      i += 2
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) {
+        rows.push(cells(lines[i])); i++
+      }
+      i--
+      parts.push({ kind: 'table', head, rows })
+    } else {
+      buf.push(lines[i])
+    }
+  }
+  flush()
+  return parts
+}
+
 function Markdown({ text }: { text: string }) {
   if (!text.trim()) return null
+  const parts = splitGfmTables(text)
+  if (parts.some((part) => part.kind === 'table')) {
+    return (
+      <>
+        {parts.map((part, index) =>
+          part.kind === 'table' ? (
+            <div key={index} className="not-prose my-5 overflow-x-auto rounded-xl border bg-card">
+              <table className="w-full min-w-[320px] text-left text-sm">
+                <thead>
+                  <tr className="border-b bg-muted/40">
+                    {part.head.map((cell, i) => (
+                      <th key={i} scope="col" className="px-4 py-2.5 font-medium">{cell}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {part.rows.map((row, r) => (
+                    <tr key={r} className="border-b last:border-0">
+                      {row.map((cell, c) => (
+                        <td key={c} className="px-4 py-2.5 text-muted-foreground">{cell}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Markdown key={index} text={part.text} />
+          ),
+        )}
+      </>
+    )
+  }
   return (
     <ReactMarkdown
       components={{

@@ -61,6 +61,18 @@ export function Navbar() {
     setMobileOpen(false)
   }, [pathname])
 
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [mobileOpen])
+
+  const isActive = (href: string) =>
+    href === '/' ? pathname === '/' : pathname === href || pathname?.startsWith(`${href}/`)
+
   const isDark = resolvedTheme === 'dark'
 
   const toggleTheme = useCallback(() => {
@@ -80,7 +92,8 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`px-3 py-2 text-sm font-medium transition-colors rounded-md hover:bg-accent ${pathname === link.href ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
+                aria-current={isActive(link.href) ? 'page' : undefined}
+                className={`px-3 py-2 text-sm font-medium transition-colors rounded-md hover:bg-accent ${isActive(link.href) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 {link.label}
               </Link>
@@ -105,7 +118,7 @@ export function Navbar() {
             </div>
 
             {/* Mobile menu trigger */}
-            <Button variant="ghost" size="icon" className="h-9 w-9 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu">
+            <Button variant="ghost" size="icon" className="h-9 w-9 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
               <Menu className="h-5 w-5" />
             </Button>
           </div>
@@ -144,7 +157,7 @@ export function Navbar() {
               {/* Nav links with staggered entrance */}
               <nav className="flex-1 overflow-y-auto px-5 py-8 flex flex-col justify-center">
                 {navLinks.map((link, i) => {
-                  const isActive = pathname === link.href
+                  const active = isActive(link.href)
                   return (
                     <motion.div
                       key={link.href}
@@ -161,7 +174,7 @@ export function Navbar() {
                           <span className="text-xs font-mono text-muted-foreground/60 tabular-nums">
                             {String(i + 1).padStart(2, '0')}
                           </span>
-                          <span className={`text-2xl font-semibold transition-colors ${isActive ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
+                          <span className={`text-2xl font-semibold transition-colors ${active ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
                             {link.label}
                           </span>
                         </div>

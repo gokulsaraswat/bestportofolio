@@ -9,6 +9,7 @@ import { SkipToContent } from "@/components/site/skip-to-content";
 import { LazyWidgets } from "@/components/site/lazy-widgets";
 import { JsonLd } from "@/components/site/jsonld";
 import { getPersonJsonLd } from "@/lib/jsonld";
+import { SITE_URL } from "@/lib/site-url";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -16,7 +17,7 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 // No unverified employer/metric claims in metadata: employer is Ft-confirmed
 // content (profile DB) or absent, never a hardcoded fallback.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://gokulsaraswat.com"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Gokul Saraswat | Backend SDE — Java / Spring Boot",
     template: "%s | Gokul Saraswat",
@@ -36,12 +37,12 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "Gokul Saraswat" }],
   creator: "Gokul Saraswat",
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "application/rss+xml": "/feed.xml" } },
   openGraph: {
     title: "Gokul Saraswat | Backend SDE — Java / Spring Boot",
     description:
       "APIs and services that stay up when traffic doesn't stay down.",
-    url: "https://gokulsaraswat.com",
+    url: SITE_URL,
     siteName: "Gokul Saraswat",
     type: "website",
     locale: "en_US",
@@ -54,6 +55,7 @@ export const metadata: Metadata = {
     creator: "@gokulsaraswat",
   },
   robots: { index: true, follow: true },
+  icons: { icon: "/logo.svg", apple: "/logo.svg" },
   manifest: "/manifest.webmanifest",
 };
 

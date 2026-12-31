@@ -44,6 +44,7 @@ export function MusicPlayer() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const wasPlayingRef = useRef(false)
   const volumeRef = useRef(0.3)
+  const mutedRef = useRef(false)
 
   useEffect(() => {
     fetch('/api/settings')
@@ -82,6 +83,7 @@ export function MusicPlayer() {
     audio.preload = 'none'
     audio.loop = true
     audio.volume = volumeRef.current
+    audio.muted = mutedRef.current
     audio.src = track
     audio.addEventListener('timeupdate', () => {
       if (audio.duration > 0) setProgress(audio.currentTime / audio.duration)
@@ -161,14 +163,16 @@ export function MusicPlayer() {
   if (!mounted || !ready || !enabled || !track) return null
 
   const toggleMute = () => {
-    const audio = ensureAudio()
-    if (!audio) return
-    audio.muted = !muted
-    setMuted(!muted)
+    const next = !muted
+    mutedRef.current = next
+    setMuted(next)
+    // Only touch the element if it already exists: muting before the
+    // first Play must not create/load audio (preload-none promise).
+    if (audioRef.current) audioRef.current.muted = next
   }
 
   return (
-    <div className="glass fixed bottom-5 left-4 z-40 flex items-center gap-1 rounded-full border py-1 pl-1 pr-2 shadow-lg sm:left-6">
+    <div className="glass fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-1 rounded-full border py-1 pl-1 pr-2 shadow-lg sm:left-6">
       <button
         type="button"
         onClick={playing ? pause : play}
