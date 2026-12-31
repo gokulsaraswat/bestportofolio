@@ -38,6 +38,8 @@ import {
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
+import { MdxInsertBar } from '@/components/admin/mdx-insert-bar'
+import { ContentRenderer } from '@/components/content/content-renderer'
 import { format } from 'date-fns'
 import { SortBar, SortOption } from './sort-bar'
 import { ContributorsInput } from "@/components/contributors-input"
@@ -657,7 +659,16 @@ export function ProjectManager() {
                 />
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="proj-desc">Description (Markdown) *</Label>
+                  <MdxInsertBar textareaId="proj-desc" value={form.description} onChange={(description) => setForm((f) => ({ ...f, description }))} />
                   <Textarea id="proj-desc" placeholder="Detailed project description..." value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} rows={8} className="font-mono text-sm" />
+                  {form.description.trim() && (
+                    <details className="rounded-xl border bg-card p-4">
+                      <summary className="cursor-pointer text-xs font-medium text-muted-foreground">Preview (same rendering as the public project page)</summary>
+                      <div className="prose prose-neutral dark:prose-invert mt-3 max-w-none text-sm">
+                        <ContentRenderer content={form.description} />
+                      </div>
+                    </details>
+                  )}
                 </div>
               </FieldSection>
 
@@ -881,14 +892,17 @@ export function ProjectManager() {
               <FieldSection title="Process & Results" className="lg:col-span-1">
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="proj-process">My Process (Markdown)</Label>
+                  <MdxInsertBar textareaId="proj-process" value={form.process} onChange={(process) => setForm((f) => ({ ...f, process }))} />
                   <Textarea id="proj-process" placeholder="How you approached and built this project..." value={form.process} onChange={(e) => setForm((f) => ({ ...f, process: e.target.value }))} rows={6} className="font-mono text-sm" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="proj-results">Results & Impact (Markdown)</Label>
+                  <MdxInsertBar textareaId="proj-results" value={form.results} onChange={(results) => setForm((f) => ({ ...f, results }))} />
                   <Textarea id="proj-results" placeholder="What was achieved, metrics, impact..." value={form.results} onChange={(e) => setForm((f) => ({ ...f, results: e.target.value }))} rows={6} className="font-mono text-sm" />
                 </div>
                 <div className="flex flex-col gap-2">
                   <Label htmlFor="proj-bts">Behind the Scenes (Markdown)</Label>
+                  <MdxInsertBar textareaId="proj-bts" value={form.behindTheScenes} onChange={(behindTheScenes) => setForm((f) => ({ ...f, behindTheScenes }))} />
                   <Textarea id="proj-bts" placeholder="Challenges faced, lessons learned..." value={form.behindTheScenes} onChange={(e) => setForm((f) => ({ ...f, behindTheScenes: e.target.value }))} rows={6} className="font-mono text-sm" />
                 </div>
               </FieldSection>

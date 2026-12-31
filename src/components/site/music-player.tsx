@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Music, Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { useMounted } from '@/hooks/use-mounted'
+import { loadPrefs, PREFS_EVENT, type VisitorPrefs } from '@/components/site/visitor-settings'
 
 const DEFAULT_TRACK = '/background-music.mp3'
 const STORAGE_KEY = 'portfolio-music'
@@ -37,6 +38,7 @@ export function MusicPlayer() {
   const mounted = useMounted()
   const [track, setTrack] = useState<string | null>(null)
   const [enabled, setEnabled] = useState(true)
+  const [visitorHidden, setVisitorHidden] = useState(false)
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -45,6 +47,15 @@ export function MusicPlayer() {
   const wasPlayingRef = useRef(false)
   const volumeRef = useRef(0.3)
   const mutedRef = useRef(false)
+
+  useEffect(() => {
+    setVisitorHidden(loadPrefs().hideMusic)
+    const onPrefs = (e: Event) => {
+      setVisitorHidden((e as CustomEvent<VisitorPrefs>).detail.hideMusic)
+    }
+    window.addEventListener(PREFS_EVENT, onPrefs)
+    return () => window.removeEventListener(PREFS_EVENT, onPrefs)
+  }, [])
 
   useEffect(() => {
     fetch('/api/settings')
@@ -160,7 +171,7 @@ export function MusicPlayer() {
     return () => clearInterval(id)
   }, [playing, persist])
 
-  if (!mounted || !ready || !enabled || !track) return null
+  if (!mounted || !ready || !enabled || visitorHidden || !track) return null
 
   const toggleMute = () => {
     const next = !muted

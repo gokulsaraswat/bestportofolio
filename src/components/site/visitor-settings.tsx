@@ -1,0 +1,157 @@
+'use client'
+
+/**
+ * Visitor customisation (GATE-Settings style, per-device): theme,
+ * text size, reduced motion and music visibility. Stored only in
+ * this browser (localStorage), applied via <html> data attributes
+ * that globals.css keys off, and broadcast so widgets (music) react
+ * without a reload. Opens from the navbar gear ('open-visitor-settings').
+ */
+
+import { useCallback, useEffect, useState } from 'react'
+import { useTheme } from 'next-themes'
+import { X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+
+export interface VisitorPrefs {
+  textSize: 'small' | 'medium' | 'large'
+  reduceMotion: boolean
+  hideMusic: boolean
+}
+
+export const PREFS_KEY = 'portfolio-visitor-prefs'
+export const PREFS_EVENT = 'visitor-prefs-changed'
+
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false }
+
+export function loadPrefs(): VisitorPrefs {
+  try {
+    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') as Partial<VisitorPrefs>) }
+  } catch {
+    return DEFAULTS
+  }
+}
+
+function applyPrefs(prefs: VisitorPrefs) {
+  const root = document.documentElement
+  root.dataset.textSize = prefs.textSize
+  root.dataset.reduceMotion = prefs.reduceMotion ? 'true' : 'false'
+}
+
+export function VisitorSettings() {
+  const [open, setOpen] = useState(false)
+  const [prefs, setPrefs] = useState<VisitorPrefs>(DEFAULTS)
+  const { theme, setTheme } = useTheme()
+
+  useEffect(() => {
+    const stored = loadPrefs()
+    setPrefs(stored)
+    applyPrefs(stored)
+    const onOpen = () => setOpen(true)
+    window.addEventListener('open-visitor-settings', onOpen)
+    return () => window.removeEventListener('open-visitor-settings', onOpen)
+  }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+
+  const update = useCallback((next: VisitorPrefs) => {
+    setPrefs(next)
+    applyPrefs(next)
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next))
+    } catch { /* storage unavailable */ }
+    window.dispatchEvent(new CustomEvent(PREFS_EVENT, { detail: next }))
+  }, [])
+
+  if (!open) return null
+
+  const row = 'flex items-center justify-between gap-4 py-3 border-b last:border-0'
+  const chip = (active: boolean) =>
+    `min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+      active ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/50'
+    }`
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-background/60 p-4 sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Display settings"
+      onClick={() => setOpen(false)}
+    >
+      <div
+        className="glass w-full max-w-md rounded-2xl border p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="text-base font-semibold">Display settings</h2>
+          <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Close settings" onClick={() => setOpen(false)}>
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <p className="mb-2 text-xs text-muted-foreground">Saved on this device only.</p>
+
+        <div className={row}>
+          <span className="text-sm font-medium">Theme</span>
+          <div className="flex gap-1.5" role="group" aria-label="Theme">
+            {(['dark', 'light', 'system'] as const).map((value) => (
+              <button key={value} type="button" aria-pressed={theme === value} className={chip(theme === value)} onClick={() => setTheme(value)}>
+                {value[0].toUpperCase() + value.slice(1)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={row}>
+          <span className="text-sm font-medium">Text size</span>
+          <div className="flex gap-1.5" role="group" aria-label="Text size">
+            {(['small', 'medium', 'large'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={prefs.textSize === value}
+                className={chip(prefs.textSize === value)}
+                onClick={() => update({ ...prefs, textSize: value })}
+              >
+                {value === 'small' ? 'S' : value === 'medium' ? 'M' : 'L'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={row}>
+          <span className="text-sm font-medium">Reduce motion</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={prefs.reduceMotion}
+            className={chip(prefs.reduceMotion)}
+            onClick={() => update({ ...prefs, reduceMotion: !prefs.reduceMotion })}
+          >
+            {prefs.reduceMotion ? 'On' : 'Off'}
+          </button>
+        </div>
+
+        <div className={row}>
+          <span className="text-sm font-medium">Music player</span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!prefs.hideMusic}
+            className={chip(!prefs.hideMusic)}
+            onClick={() => update({ ...prefs, hideMusic: !prefs.hideMusic })}
+          >
+            {prefs.hideMusic ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

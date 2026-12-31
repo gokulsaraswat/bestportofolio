@@ -5,12 +5,21 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight } from 'lucide-react'
+import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight, Settings } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from '@/components/site/global-search'
 import { NotificationBell } from '@/components/site/notification-bell'
 import { useMounted } from '@/hooks/use-mounted'
+import { useAppSettings } from '@/hooks/use-app-settings'
 export { Footer } from '@/components/site/footer'
+
+const SECTION_SETTING: Record<string, string> = {
+  '/projects': 'enableProjects',
+  '/blog': 'enableBlog',
+  '/courses': 'enableCourses',
+  '/snippets': 'enableSnippets',
+  '/contact': 'enableContact',
+}
 
 const navLinks = [
   { href: '/', label: 'Home', desc: 'Start here' },
@@ -39,6 +48,13 @@ export function Navbar() {
   const { resolvedTheme, setTheme } = useTheme()
   const mounted = useMounted()
   const pathname = usePathname()
+  const appSettings = useAppSettings()
+  // Admin section toggles (profile-settings) hide nav entries when
+  // explicitly off; unset keeps today's behaviour.
+  const visibleLinks = navLinks.filter((link) => {
+    const key = SECTION_SETTING[link.href]
+    return !key || appSettings[key] !== false
+  })
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -88,7 +104,7 @@ export function Navbar() {
           </Link>
 
           <div className="hidden md:flex items-center gap-1">
-            {navLinks.map((link) => (
+            {visibleLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
@@ -116,6 +132,16 @@ export function Navbar() {
                 </a>
               ))}
             </div>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9"
+              aria-label="Display settings"
+              onClick={() => window.dispatchEvent(new CustomEvent('open-visitor-settings'))}
+            >
+              <Settings className="h-4 w-4" />
+            </Button>
 
             {/* Mobile menu trigger */}
             <Button variant="ghost" size="icon" className="h-9 w-9 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
@@ -156,7 +182,7 @@ export function Navbar() {
 
               {/* Nav links with staggered entrance */}
               <nav className="flex-1 overflow-y-auto px-5 py-8 flex flex-col justify-center">
-                {navLinks.map((link, i) => {
+                {visibleLinks.map((link, i) => {
                   const active = isActive(link.href)
                   return (
                     <motion.div
@@ -190,7 +216,7 @@ export function Navbar() {
                 className="px-5 py-6 border-t flex items-center justify-between"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 + navLinks.length * 0.06 + 0.1, duration: 0.4 }}
+                transition={{ delay: 0.1 + visibleLinks.length * 0.06 + 0.1, duration: 0.4 }}
               >
                 <div className="flex items-center gap-3">
                   {socialLinks.map((s) => (

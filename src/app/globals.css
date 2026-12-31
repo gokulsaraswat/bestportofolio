@@ -287,3 +287,13 @@ footer { padding-bottom: 5.5rem; }
 body { overflow-x: clip; }
 ::selection { background: color-mix(in oklch, var(--primary) 35%, transparent); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+/* Visitor display settings (visitor-settings.tsx) */
+html[data-text-size='small'] { font-size: 93.75%; }
+html[data-text-size='large'] { font-size: 112.5%; }
+html[data-reduce-motion='true'] { scroll-behavior: auto; }
+html[data-reduce-motion='true'] *, html[data-reduce-motion='true'] *::before, html[data-reduce-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

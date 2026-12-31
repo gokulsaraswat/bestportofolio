@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { BlogCard, ProjectCard, CourseCard, LoadingCards } from '@/components/site/cards'
+import { useAppSettings } from '@/hooks/use-app-settings'
 import {
   SkillsMatrix,
   parseSkillCategories,
@@ -46,6 +47,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const reduceMotion = useReducedMotion()
+  const appSettings = useAppSettings()
 
   useEffect(() => {
     Promise.all([
@@ -214,6 +216,7 @@ export default function Home() {
         )}
 
         {/* FEATURED SYSTEMS — 2–4, one-line filter row */}
+        {appSettings.enableProjects !== false && (
         <section id="projects" className="px-4 py-16 sm:py-20">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-6 flex items-end justify-between gap-4">
@@ -285,6 +288,7 @@ export default function Home() {
             )}
           </div>
         </section>
+        )}
 
         {/* STACK — grouped once */}
         <section className="px-4 py-16 sm:py-20 bg-muted/20">
@@ -303,7 +307,7 @@ export default function Home() {
         </section>
 
         {/* WRITING + COURSES — proof shelf */}
-        {(recentBlogs.length > 0 || courses.length > 0) && (
+        {(appSettings.enableBlog !== false || appSettings.enableCourses !== false) && (recentBlogs.length > 0 || courses.length > 0) && (
           <section className="px-4 py-16 sm:py-20">
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-8 flex items-end justify-between gap-4">
