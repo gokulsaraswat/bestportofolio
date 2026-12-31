@@ -251,3 +251,16 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Error/offline/404/denied: full-screen crazy transparent animated GS SVG + glass card, admin video/GIF/SVG/image + headings, phone/tablet/laptop.
 - RSS/feed/sitemap/robots/llms admin links (SEO tab, existing toggles), keyboard shortcuts (existing overlay), print (existing), back-to-top small glass, NO scroll progress bar by default, share (existing native/copy/social), voice search mic, loading skeleton blurred bg + GS animation.
 - Audit passes: routes, settings wiring (consumer+admin per new key), Admin-words UI sweep, TODO/console sweep, transpile all changed.
+
+## 2027-01-01 Human-eye go-through: Ask AI + Music + responsive (local)
+- Ask AI: hint is now always-visible plain small text (no background) above the glassy launcher, bold/unbold + back-forth on a 2s period, click opens; hidden in /admin (occluded save bar). Was: visible only 2s every 12s.
+- Music: default ON (live enableMusic=true verified), arrival on ANY public route previews full glassy player ~2.5s then collapses to play/pause orb ONLY (duplicate compact bar removed); orb play/pause expands for expand-seconds setting (admin 10/15/20, visitor override) then collapses. Fixed autoplay-unblock tap double-toggle (pointerdown started, click paused), keyboard-first-press no longer starts music, Escape focus returns to orb.
+- Floating-stack de-collision (phone/tablet): TOC moved left above music orb (was on Ask AI), back-to-top above hint 44px, PWA prompt above hint, snippets keyboard hint centred pointer-events-none (was on launcher), toasts below header / above Ask stack.
+- Responsive: coarse-pointer 44px min-width too, tablet navbar search icon-only until lg + tighter links, hero name clamp + word-nowrap (no mid-word break 360-430), dialogs/alerts max-h dvh scroll + 44px close, admin todo/course form grids stack on phone, notification popover viewport-clamped, contact email wrap/target, admin save-bar safe-area, dvh heights.
+- Tests: bun transpile all changed TS/TSX PASS, static Ask/music checks 8/8, live home/chat-status/settings 200. No Next build (NODE_AUTH_TOKEN absent, no node_modules).
+
+## 2027-01-01 Ask/Music exact-spec pass (local)
+- Music: orb ONLY initially (arrival 2.5s full-player preview removed); default ON autoplay attempt kept, prefs/data-saver read synchronously so hidden/data-saver visitors never get a start-then-stop. Orb play/pause click expands full glassy player, auto-collapses after settings seconds (admin 10/15/20, visitor override), interaction re-times; auto/manual collapse returns focus to orb.
+- Phone occlusion: expanded music panel lifted above Ask AI launcher+hint stack (was sliding under them, hiding collapse/repeat/volume), internal scroll on short screens. Tablet/laptop unchanged (no overlap at md+).
+- Ask AI: plain small "Ask about my work" text, no background, above glassy launcher, bold/unbold + back-forth 2s pulse (verified, +nowrap guard).
+- Tests: bun transpile 2/2, static spec checks 11/11, diff-check clean. No Next build (no node_modules/NODE_AUTH_TOKEN).

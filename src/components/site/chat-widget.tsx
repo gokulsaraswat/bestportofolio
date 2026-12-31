@@ -125,11 +125,10 @@ export function ChatWidget() {
       ? [...new Set(appSettings.chatSuggestions.split('\n').map((q) => q.trim().slice(0, 200)).filter(Boolean))].slice(0, 8)
       : SUGGESTED_QUESTIONS
   const [open, setOpen] = useState(false)
-  // Floating hint text above the launcher (plain text, no bubble):
-  // shows 2s, repeats every ~12s, pauses while chat is open / tab
-  // hidden; reduced motion gets the same text, static (no pulse).
+  // Floating hint text above the launcher (Ft): plain small text, no
+  // background/bubble, always there while chat is closed, bold/unbold
+  // + back-forth pulse on a 2s period. Reduced motion = static text.
   const reduceMotion = useReducedMotion()
-  const [bubble, setBubble] = useState(false)
   const [openSources, setOpenSources] = useState<Set<number>>(new Set())
   const [speakReplies, setSpeakReplies] = useState(false)
   const spokenRef = useRef(0)
@@ -144,21 +143,6 @@ export function ChatWidget() {
     window.speechSynthesis.cancel()
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(plain))
   }, [messages, loading, speakReplies])
-  const [bubbleDismissed, setBubbleDismissed] = useState(false)
-  useEffect(() => {
-    if (open || bubbleDismissed) { setBubble(false); return }
-    let hide: ReturnType<typeof setTimeout> | undefined
-    const show = () => {
-      if (document.visibilityState !== 'visible') return
-      setBubble(true)
-      hide = setTimeout(() => setBubble(false), 2000)
-    }
-    const first = setTimeout(show, 1200)
-    const cycle = setInterval(show, 12000)
-    const onVis = () => { if (document.visibilityState !== 'visible') setBubble(false) }
-    document.addEventListener('visibilitychange', onVis)
-    return () => { clearTimeout(first); clearInterval(cycle); if (hide) clearTimeout(hide); document.removeEventListener('visibilitychange', onVis) }
-  }, [open, bubbleDismissed])
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: chatWelcome },
   ])
@@ -542,22 +526,23 @@ export function ChatWidget() {
 
   return (
     <>
-      {/* Floating hint text — plain text only, no bubble/background.
-          Bold/unbold pulse + slight back-forth drift, 2s periodic. */}
+      {/* Floating hint text — plain small text only, no bubble/background,
+          always above the glassy Ask AI launcher while closed.
+          Bold/unbold pulse + slight back-forth drift, 2s period. */}
       <AnimatePresence>
-        {bubble && !open && (
+        {!open && (
           <motion.button
             type="button"
-            onClick={() => { setBubble(false); setOpen(true) }}
+            onClick={() => setOpen(true)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 min-h-11 bg-transparent px-1 text-sm text-primary md:bottom-[4.75rem] md:right-7"
+            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 flex min-h-11 items-center bg-transparent px-1 text-[13px] text-primary [text-shadow:0_1px_10px_var(--background),0_0_2px_var(--background)] md:bottom-[4.75rem] md:right-7"
             aria-label="Ask about my work — open chat"
           >
             <motion.span
-              className="inline-block"
+              className="inline-block whitespace-nowrap"
               animate={reduceMotion ? undefined : {
                 x: [0, -3, 3, 0],
                 fontWeight: [400, 700, 400],

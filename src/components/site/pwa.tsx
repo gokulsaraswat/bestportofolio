@@ -145,7 +145,7 @@ export function Pwa() {
     <div
       role="region"
       aria-label="Install this site as an app"
-      className="glass fixed bottom-[calc(9.75rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border p-3 shadow-2xl md:bottom-24"
+      className="glass fixed bottom-[calc(11.75rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl border p-3 shadow-2xl md:bottom-24"
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground">
         {iosHint ? <Share className="h-5 w-5" aria-hidden="true" /> : <Download className="h-5 w-5" aria-hidden="true" />}

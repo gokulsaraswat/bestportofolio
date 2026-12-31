@@ -209,19 +209,20 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
             On this page
           </p>
-          <ScrollArea className="max-h-[calc(100vh-8rem)]">
+          <ScrollArea className="max-h-[calc(100dvh-8rem)]">
             <div className="pr-4">{tocContent}</div>
           </ScrollArea>
         </div>
       </aside>
 
       {/* Mobile: drawer trigger button */}
-      <div className="lg:hidden fixed bottom-24 right-6 z-40">
+      {/* Left stack above the music orb: right side is Ask AI + hint + back-to-top. */}
+      <div className="lg:hidden fixed bottom-[calc(8.25rem+env(safe-area-inset-bottom))] left-4 z-40 md:bottom-24 md:left-6">
         <Drawer open={mobileOpen} onOpenChange={setMobileOpen}>
           <DrawerTrigger asChild>
             <Button
               size="icon"
-              className="h-11 w-11 rounded-full shadow-lg"
+              className="glass-mirror h-11 w-11 rounded-full text-primary shadow-lg"
               aria-label="Table of contents"
             >
               <List className="h-4 w-4" />
@@ -232,7 +233,7 @@ function TableOfContentsInner({ containerRef }: { containerRef: React.RefObject<
               <DrawerTitle>Table of Contents</DrawerTitle>
               <DrawerDescription>Jump to a section</DrawerDescription>
             </DrawerHeader>
-            <div className="px-4 pb-4">
+            <div className="px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               <ScrollArea className="max-h-[60vh]">
                 {tocContent}
               </ScrollArea>

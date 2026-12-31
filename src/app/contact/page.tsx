@@ -100,7 +100,7 @@ export default function ContactPage() {
             <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} className="lg:col-span-2 space-y-6">
               <div className="flex items-start gap-3">
                 <Mail className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-                <div><p className="text-sm font-medium">Email</p><a href={emailHref} className="text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
+                <div><p className="text-sm font-medium">Email</p><a href={emailHref} className="inline-flex min-h-11 items-center break-all text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
               </div>
               {settings.showContactLocation !== false && (
               <div className="flex items-start gap-3">

@@ -31,7 +31,7 @@ export function BackToTop() {
           type="button"
           onClick={scrollToTop}
           aria-label="Back to top"
-          className="glass-mirror fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-10 w-10 items-center justify-center rounded-full text-primary transition-transform hover:scale-110 active:scale-90 md:bottom-40 md:right-6"
+          className="glass-mirror fixed bottom-[calc(11.25rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full text-primary transition-transform hover:scale-110 active:scale-90 md:bottom-40 md:right-6"
           initial={{ opacity: 0, scale: 0.5, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.5, y: 20 }}

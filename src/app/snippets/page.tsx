@@ -916,7 +916,7 @@ export default function SnippetsPage() {
         </AnimatePresence>
 
         {/* Keyboard hint */}
-        <div className="fixed bottom-4 right-4 hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-full glass backdrop-blur border border-border text-[10px] text-muted-foreground z-40">
+        <div className="pointer-events-none fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-3 whitespace-nowrap rounded-full glass px-3 py-1.5 text-[10px] text-muted-foreground backdrop-blur lg:flex">
           <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">/</kbd> search</span>
           <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">j</kbd><kbd className="px-1 py-0.5 rounded bg-muted font-mono">k</kbd> nav</span>
           <span><kbd className="px-1 py-0.5 rounded bg-muted font-mono">Enter</kbd> open</span>

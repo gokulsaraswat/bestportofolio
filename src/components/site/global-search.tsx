@@ -208,10 +208,10 @@ export function GlobalSearch() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Search"
-        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-muted/50 text-muted-foreground transition-all hover:scale-105 hover:text-foreground md:min-h-0 md:min-w-[180px] md:justify-start md:px-3 md:py-1.5 md:text-sm"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full bg-muted/50 text-muted-foreground transition-all hover:scale-105 hover:text-foreground lg:min-h-0 lg:min-w-[180px] lg:justify-start lg:px-3 lg:py-1.5 lg:text-sm"
       >
         <Search className="h-3.5 w-3.5" />
-        <span className="hidden flex-1 text-left md:block">Search</span>
+        <span className="hidden flex-1 text-left lg:block">Search</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>

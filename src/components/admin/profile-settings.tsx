@@ -953,7 +953,7 @@ export function ProfileSettings() {
       </div>
 
       {hasChanges && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] dark:border-gray-700 dark:bg-gray-900 lg:hidden">
           <Button onClick={handleSave} disabled={saving} className="min-h-11 w-full">
             {saving
               ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />

@@ -381,7 +381,7 @@ export default function CourseDetailPage() {
               transition={{ delay: 0.2 }}
             >
               <div className="sticky top-24 rounded-xl border bg-card p-3">
-                <ScrollArea className="h-[calc(100vh-140px)]">
+                <ScrollArea className="h-[calc(100dvh-140px)]">
                   <ChapterTree
                     chapters={allChapters}
                     activeChapterId={activeChapter?.id || null}

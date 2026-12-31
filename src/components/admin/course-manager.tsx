@@ -949,7 +949,7 @@ useEffect(() => {
               {/* Feature #17: Content source mode (Custom | Link Blog | Link Snippet) */}
               <div className="flex flex-col gap-2">
                 <Label>Content Source</Label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
                   {([
                     { value: 'custom', label: 'Custom content', icon: Type },
                     { value: 'blog', label: 'Link Blog', icon: FileText },

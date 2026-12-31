@@ -343,7 +343,10 @@ p { text-wrap: pretty; }
    geometry is the control. Desktop (fine pointer) density unchanged. */
 @media (pointer: coarse) {
   button:not([role='switch']):not([role='checkbox']):not([role='radio']):not([role='slider']),
-  [role='button'],
+  [role='button'] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
   select {
     min-height: 2.75rem;
   }

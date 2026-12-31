@@ -293,14 +293,19 @@ export default function Home() {
           )}
           <div className={`relative mx-auto w-full max-w-3xl ${hasHeroBg ? 'text-white [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]' : ''}`}>
             <p className={`text-sm font-medium ${hasHeroBg ? 'text-white/85' : 'text-muted-foreground'}`}>{str('heroGreeting', "Hi, I'm")}</p>
-            <h1 className="mt-1 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl" aria-label={siteName}>
-              {siteName.split('').map((ch, i) => (
-                <motion.span key={i} aria-hidden="true" className="inline-block"
-                  initial={reduceMotion ? false : { opacity: 0, y: 26, rotate: i % 2 ? 5 : -5 }}
-                  animate={{ opacity: 1, y: 0, rotate: 0 }}
-                  transition={{ delay: 0.04 * i, type: 'spring', stiffness: 320, damping: 17 }}>
-                  {ch === ' ' ? '\u00A0' : ch}
-                </motion.span>
+            <h1 className="mt-1 text-[clamp(2.6rem,11.5vw,3.4rem)] font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl" aria-label={siteName}>
+              {siteName.split(/\s+/).filter(Boolean).map((word, w, words) => (
+                <span key={w} aria-hidden="true" className="inline-block whitespace-nowrap">
+                  {word.split('').map((ch, i) => (
+                    <motion.span key={i} className="inline-block"
+                      initial={reduceMotion ? false : { opacity: 0, y: 26, rotate: i % 2 ? 5 : -5 }}
+                      animate={{ opacity: 1, y: 0, rotate: 0 }}
+                      transition={{ delay: 0.04 * (words.slice(0, w).join(' ').length + i), type: 'spring', stiffness: 320, damping: 17 }}>
+                      {ch}
+                    </motion.span>
+                  ))}
+                  {w < words.length - 1 ? '\u00A0' : ''}
+                </span>
               ))}
             </h1>
             <p className={`mt-3 text-xl font-medium sm:text-2xl ${hasHeroBg ? 'text-emerald-300' : 'text-primary'}`}>

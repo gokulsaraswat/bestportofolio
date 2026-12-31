@@ -852,7 +852,7 @@ useEffect(() => {
               />
             </div>
 
-            <div className="grid gap-3 grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-3">
               <div className="flex flex-col gap-2">
                 <Label>Status</Label>
                 <Select value={form.status} onValueChange={v => setForm(f => ({ ...f, status: v }))}>
@@ -888,7 +888,7 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="grid gap-3 grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="todo-assignee">Assignee</Label>
                 <Input

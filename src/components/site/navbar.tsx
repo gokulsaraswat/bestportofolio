@@ -223,7 +223,7 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 aria-current={isActive(link.href) ? 'page' : undefined}
-                className={`px-3 py-2 text-sm font-medium transition-colors rounded-md hover:bg-accent ${isActive(link.href) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
+                className={`whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition-colors hover:bg-accent lg:px-3 lg:text-sm ${isActive(link.href) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}
               >
                 {t(link.label)}
               </Link>
