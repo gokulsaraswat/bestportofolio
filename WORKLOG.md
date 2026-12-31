@@ -213,3 +213,12 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - Chat: "Ask about my work" is a floating bubble above Ask AI — 2s show, ~12s repeat, pauses open/hidden/reduced-motion, dismissible, click opens chat.
 - Music: landing arrival animates in, expands sideways to full player, attempts play (blocked = honest Play + note; data-saver skips attempt), collapses after musicExpandSeconds (registry enum 10/15/20 default 10 + admin select + visitor override). Play/pause re-expands and re-times; interaction inside reschedules collapse; reduced-motion = no animation.
 - Tests: bun transpile changed files + registry coerce/stale unit checks PASS. Screenshot phone/tablet/laptop unverified (no live browser in subagent).
+
+## 2026-12-31 Ft round: hero bg, one-line filters, pagination, sample, contact, rails, GS nav
+- Hero: "View systems" CTA REMOVED (Ft explicit; Resume only, keys deprecated, admin controls dropped). Photo/video/both/3d-placeholder background setting (upload capped data: photo or URL, video URL-only, overlay scrim + position; default none = clean look preserved).
+- Filters everywhere ONE line: search + dropdowns (type/category/tags/skills/sort) in a single scrollable 44px row on blog/projects/courses/snippets/saved; pagination everywhere (?page=, page size setting, prev/next + compact numbers, works with filters).
+- Stack: animated logo marquee (Simple Icons CDN, Kubernetes etc, text fallback) home Stack + About, pause hover/focus/touch, reduced-motion safe; project cards carry logo chips.
+- Sample content: static labelled samples (4 blog, 3 projects, 3 courses incl System Design 8 chapters w/ images, 4 snippets) merged into home/lists/detail, showSampleContent hide setting, no prod DB writes.
+- Contact: heading/intro/availability/response-time/resume/location/socials/form, all settings-editable + hide toggles.
+- Creativity: home horizontal showcase rails (projects, writing+courses, new snippets rail; showcaseLayout rails/grid), navbar name animates full -> jumping "GS" initials off-home/after scroll (navNameStyle), Ask hint = plain pulsing bold/unbold text, NO bubble; music compact "Background Music" bar, click expands player above, auto-collapse musicExpandSeconds, interaction resets timer.
+- Admin login: env-gated bootstrap in POST /api/auth (ADMIN_BOOTSTRAP_USERNAME/PASSWORD; no hardcoded creds/hash) — set env, sign in once, remove env. Username is DB-only, not in code/seed.

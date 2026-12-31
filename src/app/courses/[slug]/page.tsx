@@ -19,6 +19,9 @@ import { EmbedList } from "@/components/embed-renderer"
 import { Breadcrumbs } from '@/components/site/breadcrumbs'
 import { CommentSection } from '@/components/site/comment-section'
 import { RecentViewTracker } from '@/components/site/recently-viewed'
+import { useAppSettings } from '@/hooks/use-app-settings'
+import { findSampleCourse } from '@/lib/sample-content'
+import { SampleBadge } from '@/components/site/cards'
 
 interface Chapter {
   id: string; title: string; slug: string; content: string
@@ -32,7 +35,7 @@ interface Chapter {
 
 interface Course {
   id: string; title: string; slug: string; description: string; banner: string; embeds: string
-  chapters: Chapter[]
+  chapters: Chapter[]; isSample?: boolean
 }
 
 interface LinkedBlog {
@@ -122,6 +125,7 @@ function ChapterTree({
 
 export default function CourseDetailPage() {
   const params = useParams()
+  const settings = useAppSettings()
   const [course, setCourse] = useState<Course | null>(null)
   const [activeChapter, setActiveChapter] = useState<Chapter | null>(null)
   const [loading, setLoading] = useState(true)
@@ -161,10 +165,23 @@ export default function CourseDetailPage() {
           const sorted = roots.sort((a, b) => a.order - b.order)
           setCourse({ ...found, chapters: sorted })
           if (sorted.length > 0) setActiveChapter(sorted[0])
+        } else {
+          const sample = findSampleCourse(String(params.slug))
+          if (sample) {
+            setCourse(sample as Course)
+            if (sample.chapters.length > 0) setActiveChapter(sample.chapters[0] as Chapter)
+          }
         }
         setLoading(false)
       })
-      .catch(() => { setLoadError(true); setLoading(false) })
+      .catch(() => {
+        const sample = findSampleCourse(String(params.slug))
+        if (sample) {
+          setCourse(sample as Course)
+          if (sample.chapters.length > 0) setActiveChapter(sample.chapters[0] as Chapter)
+        } else setLoadError(true)
+        setLoading(false)
+      })
   }, [params.slug, reloadKey])
 
   const ensureLinkedLoaded = useCallback(async (kind: 'blogs' | 'snippets', slug: string) => {
@@ -204,6 +221,13 @@ export default function CourseDetailPage() {
         || linkedSnippet?.title
         || activeChapter.title)
     : ''
+
+  useEffect(() => {
+    if (!settings.loading && settings.showSampleContent === false && course?.isSample) {
+      setCourse(null)
+      setActiveChapter(null)
+    }
+  }, [settings.loading, settings.showSampleContent, course?.isSample])
 
   if (loading) {
     return (
@@ -334,6 +358,7 @@ export default function CourseDetailPage() {
             <div className="flex items-start justify-between">
               <div>
                 <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>
+                {course.isSample && <p className="mt-2"><SampleBadge /></p>}
                 {course.description && (
                   <p className="mt-1 text-muted-foreground">{course.description}</p>
                 )}

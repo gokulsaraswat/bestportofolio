@@ -149,6 +149,7 @@
 
 /* Let visitors stop the motion to read or click an item. */
 .marquee-viewport:hover .marquee-track,
+.marquee-viewport:active .marquee-track,
 .marquee-viewport:focus-within .marquee-track {
   animation-play-state: paused;
 }
@@ -217,6 +218,25 @@ html {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
+}
+
+/* Hero 3D placeholder (admin heroBackgroundType=3d): animated soft
+   gradient mesh until a real 3D scene replaces it. */
+.hero-3d-placeholder {
+  background:
+    radial-gradient(60% 50% at 20% 30%, oklch(0.78 0.13 155 / 45%), transparent 70%),
+    radial-gradient(50% 45% at 80% 20%, oklch(0.65 0.12 200 / 35%), transparent 70%),
+    radial-gradient(70% 60% at 60% 85%, oklch(0.55 0.14 280 / 30%), transparent 70%),
+    linear-gradient(160deg, oklch(0.16 0.02 160), oklch(0.1 0.015 220));
+  background-size: 160% 160%;
+  animation: hero-3d-drift 18s ease-in-out infinite alternate;
+}
+@keyframes hero-3d-drift {
+  from { background-position: 0% 0%; }
+  to { background-position: 100% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-3d-placeholder { animation: none; }
 }
 
 /* One-line filter rows: scroll horizontally, never wrap. */

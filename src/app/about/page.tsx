@@ -6,6 +6,8 @@ import { Navbar, Footer } from '@/components/site/navbar'
 import { FileDown, ExternalLink } from 'lucide-react'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { safeHref, safeMediaSrc } from '@/lib/safe-url'
+import { StackMarquee } from '@/components/site/stack-marquee'
+import { parseSkillCategories, flattenSkills } from '@/components/site/skills-matrix'
 
 const fadeUp = {
   hidden: { opacity: 0, y: 20 },
@@ -88,6 +90,18 @@ export default function AboutPage() {
               </div>
             </div>
           </motion.div>
+
+          {/* Animated stack strip (logos) — settings hide/edit */}
+          {settings.enableStackMarquee !== false && settings.showStack !== false && (
+            <motion.section className="mb-12" initial="hidden" animate="visible" variants={fadeUp} custom={1} aria-label="Tech stack">
+              <h2 className="mb-3 text-xl font-bold">{str('stackHeading', 'Stack')}</h2>
+              <StackMarquee
+                items={flattenSkills(parseSkillCategories(typeof settings.skills === 'string' ? settings.skills : undefined))}
+                label="Tech stack logos"
+                speed={settings.stackMarqueeSpeed === 'slow' || settings.stackMarqueeSpeed === 'fast' ? settings.stackMarqueeSpeed : 'normal'}
+              />
+            </motion.section>
+          )}
 
           {/* Summary */}
           {(bio || tagline) && (

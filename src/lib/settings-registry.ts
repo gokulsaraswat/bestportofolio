@@ -14,7 +14,7 @@
  * profile-column keys are mapped in PROFILE_FIELD_MAP below.
  */
 
-import { safeHref } from './safe-url'
+import { safeHref, safeMediaSrc } from './safe-url'
 
 export type SettingType = 'boolean' | 'string' | 'number' | 'enum' | 'json'
 
@@ -62,12 +62,35 @@ export const SITE_SETTINGS = {
   heroBadge: s('Java · Spring Boot · Distributed systems'),
   heroCtaText: s('Get in Touch'),
   heroCtaUrl: s('/contact'),
-  heroSecondaryCtaText: s('View systems'),
-  heroSecondaryCtaUrl: s('/projects'),
+  // Deprecated (2026-12-31, Ft explicit): "View systems" hero CTA removed;
+  // keys kept so stored values stay valid, not rendered, no admin control.
+  heroSecondaryCtaText: s(''),
+  heroSecondaryCtaUrl: s(''),
   showHero: b(true),
   // Deprecated (hero social pills removed; footer is the one social set).
   showHeroSocials: b(true),
   showResumeButton: b(true),
+  // Hero photo/video background (home hero). Default none = current
+  // clean look. photo/video/both use the URLs below (photo may be an
+  // admin upload stored as a capped data: URL); '3d' is a placeholder
+  // animated gradient until a real 3D scene lands. Overlay is the
+  // scrim strength that keeps hero text readable over media.
+  heroBackgroundType: e('none', ['none', 'photo', 'video', 'both', '3d']),
+  heroBackgroundPhotoUrl: s('', true, 900000),
+  heroBackgroundVideoUrl: s(''),
+  heroBackgroundOverlay: n(0.55, 0, 0.9),
+  heroBackgroundPosition: e('center', ['center', 'top', 'bottom', 'left', 'right']),
+  // Animated logo stack strip (home Stack + About). Off keeps the
+  // grouped matrix only.
+  // Navbar name: auto = full name on home, playful initials (GS) on
+  // other pages / after scroll; full/initials pin it either way.
+  navNameStyle: e('auto', ['auto', 'full', 'initials']),
+  // Home showcase sections: horizontal snap rails or classic grids,
+  // plus the snippets rail on home.
+  showcaseLayout: e('rails', ['rails', 'grid']),
+  showSnippetsRail: b(true),
+  enableStackMarquee: b(true),
+  stackMarqueeSpeed: e('normal', ['slow', 'normal', 'fast']),
 
   // ── Home sections: hide/edit ─────────────────────────────────────
   showProof: b(true),
@@ -128,6 +151,18 @@ export const SITE_SETTINGS = {
   contactEmail: s('', false),
   showContactEmail: b(false),
   showPhone: b(true),
+  // Contact page material — heading/intro/availability/response time
+  // plus hide toggles for form/socials/resume/location blocks.
+  contactHeading: s('Get in Touch'),
+  contactIntro: s('Have a question or want to work together? Drop me a message.'),
+  contactAvailability: s('Open to backend roles and interesting systems work.'),
+  showContactAvailability: b(true),
+  contactResponseTime: s('Usually replies within 2-3 days'),
+  showContactResponseTime: b(true),
+  showContactForm: b(true),
+  showContactSocials: b(true),
+  showContactResume: b(true),
+  showContactLocation: b(true),
 
   // ── Chrome / widgets ─────────────────────────────────────────────
   showSearch: b(true),
@@ -174,6 +209,17 @@ export const SITE_SETTINGS = {
   // opened posts/projects/courses, shown on /saved
   // (src/lib/recently-viewed.ts). Off stops recording and hides the
   // row; title/max are admin-editable, visitors can hide per-device.
+  // One-line dropdown filter rows on blog/projects/courses/snippets.
+  // Off hides the filter row; content + pagination stay.
+  showListFilters: b(true),
+  // Pagination for content lists (?page=). Off shows everything.
+  enablePagination: b(true),
+  listPageSize: n(9, 3, 48),
+  // Static sample/fake content (src/lib/sample-content.ts) merged into
+  // lists + detail pages so the look can be judged; clearly labelled,
+  // never written to the DB. Off hides every sample instantly.
+  showSampleContent: b(true),
+  sampleContentLabel: s('Sample'),
   enableRecentlyViewed: b(true),
   recentlyViewedTitle: s('Continue exploring'),
   recentlyViewedMax: n(6, 1, 12),
@@ -324,6 +370,7 @@ export function coerceSetting(key: string, value: unknown): boolean | string | n
   if (def.type === 'enum') return def.options?.includes(trimmed) ? trimmed : undefined
   // URL/colour keys: an unsafe value is rejected, not stored — it would
   // otherwise render as a public href / CSS var for every visitor.
+  if (trimmed && key === 'heroBackgroundPhotoUrl' && !safeMediaSrc(trimmed)) return undefined
   if (trimmed && URL_SETTING_KEYS.has(key) && !safeHref(trimmed)) return undefined
   if (trimmed && EMAIL_SETTING_KEYS.has(key) && !isPlainEmail(trimmed)) return undefined
   if (trimmed && COLOR_SETTING_KEYS.has(key) && !HEX_COLOR.test(trimmed)) return undefined
@@ -364,7 +411,7 @@ export const CONFIRMED_SUFFIX = '__confirmed'
 
 /** Registry keys rendered as public hrefs/srcs — safeHref or unset. */
 export const URL_SETTING_KEYS = new Set([
-  'heroCtaUrl', 'heroSecondaryCtaUrl', 'gspaceUrl', 'markdownStudioUrl',
+  'heroCtaUrl', 'heroSecondaryCtaUrl', 'heroBackgroundVideoUrl', 'gspaceUrl', 'markdownStudioUrl',
   'siteUrl', 'ogImage', 'favicon', 'announcementUrl', 'musicUrl',
   // Profile-column keys merged into the same record:
   'avatarUrl', 'resumeUrl', 'githubUrl', 'linkedinUrl', 'twitterUrl',
@@ -388,6 +435,7 @@ const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i
 /** Stored URL/colour values that are unsafe read as unset (defaults apply). */
 function isUnsafeSettingValue(key: string, value: unknown): boolean {
   if (typeof value !== 'string' || !value.trim()) return false
+  if (key === 'heroBackgroundPhotoUrl') return !safeMediaSrc(value)
   if (URL_SETTING_KEYS.has(key)) return !safeHref(value)
   if (EMAIL_SETTING_KEYS.has(key)) return !isPlainEmail(value)
   if (COLOR_SETTING_KEYS.has(key)) return !HEX_COLOR.test(value.trim())

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { Send, Github, Linkedin, Twitter, Mail, MapPin, Phone } from 'lucide-react'
+import { Send, Github, Linkedin, Twitter, Mail, MapPin, Phone, FileDown, Clock, CircleCheck, Globe, Youtube, Code2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -53,8 +53,14 @@ export default function ContactPage() {
       <main id="main-content" className="flex-1 py-20 px-4">
         <div className="mx-auto max-w-4xl">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
-            <h1 className="text-3xl font-bold sm:text-4xl">Get in Touch</h1>
-            <p className="mt-2 text-muted-foreground">Have a question or want to work together? Drop me a message.</p>
+            <h1 className="text-3xl font-bold sm:text-4xl">{str('contactHeading', 'Get in Touch')}</h1>
+            <p className="mt-2 text-muted-foreground">{str('contactIntro', 'Have a question or want to work together? Drop me a message.')}</p>
+            {settings.showContactAvailability !== false && str('contactAvailability', '') && (
+              <p className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary">
+                <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                {str('contactAvailability', 'Open to backend roles and interesting systems work.')}
+              </p>
+            )}
           </motion.div>
 
           <div className="grid gap-8 lg:grid-cols-5">
@@ -64,16 +70,34 @@ export default function ContactPage() {
                 <Mail className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div><p className="text-sm font-medium">Email</p><a href={emailHref} className="text-sm text-muted-foreground hover:text-foreground">{displayEmail}</a></div>
               </div>
+              {settings.showContactLocation !== false && (
               <div className="flex items-start gap-3">
                 <MapPin className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div><p className="text-sm font-medium">Location</p><p className="text-sm text-muted-foreground">{str('location', 'Bangalore, Karnataka, India')}</p></div>
               </div>
+              )}
+              {settings.showContactResponseTime !== false && str('contactResponseTime', '') && (
+              <div className="flex items-start gap-3">
+                <Clock className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                <div><p className="text-sm font-medium">Response time</p><p className="text-sm text-muted-foreground">{str('contactResponseTime', 'Usually replies within 2-3 days')}</p></div>
+              </div>
+              )}
+              {settings.showContactResume !== false && safeHref(str('resumeUrl', '')) && (
+              <div className="flex items-start gap-3">
+                <FileDown className="h-5 w-5 text-primary mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-sm font-medium">Resume</p>
+                  <a href={safeHref(str('resumeUrl', ''))!} download className="text-sm text-muted-foreground hover:text-foreground">Download PDF</a>
+                </div>
+              </div>
+              )}
               {settings.showPhone !== false && typeof settings.phone === 'string' && settings.phone && (
               <div className="flex items-start gap-3">
                 <Phone className="h-5 w-5 text-primary mt-0.5 shrink-0" />
                 <div><p className="text-sm font-medium">Phone</p><p className="text-sm text-muted-foreground">{settings.phone}</p></div>
               </div>
               )}
+              {settings.showContactSocials !== false && (
               <div className="pt-4 border-t">
                 <p className="text-sm font-medium mb-3">Connect</p>
                 <div className="flex gap-3">
@@ -86,11 +110,25 @@ export default function ContactPage() {
                   >
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                   </svg></a>
+                  {safeHref(str('youtube', '')) && (
+                    <a href={safeHref(str('youtube', ''))!} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="YouTube"><Youtube className="h-5 w-5" /></a>
+                  )}
+                  {safeHref(str('websiteUrl', '')) && (
+                    <a href={safeHref(str('websiteUrl', ''))!} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="Website"><Globe className="h-5 w-5" /></a>
+                  )}
+                  {safeHref(str('leetcode', '')) && (
+                    <a href={safeHref(str('leetcode', ''))!} target="_blank" rel="noreferrer" className="flex min-h-11 min-w-11 items-center justify-center rounded-full border hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="LeetCode"><Code2 className="h-5 w-5" /></a>
+                  )}
+                  {safeHref(str('codechef', '')) && (
+                    <a href={safeHref(str('codechef', ''))!} target="_blank" rel="noreferrer" className="flex min-h-11 items-center justify-center rounded-full border px-3 text-xs font-medium hover:bg-accent hover:border-primary/50 hover:text-primary transition-colors" aria-label="CodeChef">CodeChef</a>
+                  )}
                 </div>
               </div>
+              )}
             </motion.div>
 
             {/* Form */}
+            {settings.showContactForm !== false && (
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} className="lg:col-span-3">
               <form onSubmit={handleSubmit} className="border-t border-border pt-6 space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -116,6 +154,7 @@ export default function ContactPage() {
                 </Button>
               </form>
             </motion.div>
+            )}
           </div>
         </div>
       </main>

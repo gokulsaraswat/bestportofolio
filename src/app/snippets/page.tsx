@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "next-themes";
 import { safeHref } from "@/lib/safe-url";
@@ -35,10 +35,15 @@ import { oneDark, oneLight } from "react-syntax-highlighter/dist/esm/styles/pris
 import {
   Search, Copy, Check, Share2, X, GitCompare, ExternalLink, Terminal, Play,
   Code2, GitBranch, FileText, Database, Server, Sparkles, Filter,
-  ChevronDown, ArrowLeft, ArrowRight,
+  ArrowLeft, ArrowRight,
 } from "lucide-react";
 import { EmbedList } from "@/components/embed-renderer";
 import { Navbar, Footer } from "@/components/site/navbar";
+import { FilterBar, FilterSearch, FilterSelect, MultiFilter, FilterMeta, Pagination, usePageParam } from "@/components/site/list-controls";
+import { SampleBadge } from "@/components/site/cards";
+import { useAppSettings } from "@/hooks/use-app-settings";
+import { paginate } from "@/lib/pagination";
+import { mergeSample, SAMPLE_SNIPPETS } from "@/lib/sample-content";
 
 // Register languages
 SyntaxHighlighter.registerLanguage("javascript", js);
@@ -97,6 +102,7 @@ interface CodeSnippet {
   createdAt: string;
   updatedAt: string;
   embeds: string;
+  isSample?: boolean;
 }
 
 // ─── Constants ───────────────────────────────────────────────────
@@ -178,6 +184,8 @@ function getLangColor(lang: string): string {
 // ─── Component ───────────────────────────────────────────────────
 export default function SnippetsPage() {
   const { resolvedTheme } = useTheme();
+  const settings = useAppSettings();
+  const [page, setPage, resetPage] = usePageParam();
   const [snippets, setSnippets] = useState<CodeSnippet[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -186,18 +194,14 @@ export default function SnippetsPage() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [tagFilters, setTagFilters] = useState<string[]>([]);
-  const [allCategories, setAllCategories] = useState<string[]>([]);
   const [compareIds, setCompareIds] = useState<Set<string>>(new Set());
   const [detailId, setDetailId] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [showTagDropdown, setShowTagDropdown] = useState(false);
   const [focusedIdx, setFocusedIdx] = useState(-1);
-  const [allTags, setAllTags] = useState<string[]>([]);
 
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
-  const tagDropdownRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
   // ─── Fetch ────────────────────────────────────────
@@ -214,15 +218,6 @@ export default function SnippetsPage() {
         const list = Array.isArray(data) ? data : data.snippets || [];
         if (cancelled) return;
         setSnippets(list);
-
-        const tagSet = new Set<string>();
-        list.forEach((s: CodeSnippet) =>
-          s.tags.split(",").forEach((t) => {
-            const trimmed = t.trim().toLowerCase();
-            if (trimmed) tagSet.add(trimmed);
-          })
-        );
-        setAllTags([...tagSet].sort());
       } catch {
         if (!cancelled) setLoadError(true);
       } finally {
@@ -234,19 +229,27 @@ export default function SnippetsPage() {
     };
   }, [reloadKey]);
 
-  // Close tag dropdown on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (tagDropdownRef.current && !tagDropdownRef.current.contains(e.target as Node)) {
-        setShowTagDropdown(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+  const allSnippets = useMemo(
+    () => mergeSample(snippets || [], SAMPLE_SNIPPETS, settings.showSampleContent !== false) as CodeSnippet[],
+    [snippets, settings.showSampleContent],
+  );
+  const allCategories = useMemo(
+    () => [...new Set(allSnippets.map((s) => (s.category || "").trim()).filter(Boolean))].sort(),
+    [allSnippets],
+  );
+  const allTags = useMemo(() => {
+    const tagSet = new Set<string>();
+    allSnippets.forEach((s) =>
+      (s.tags || "").split(",").forEach((tag) => {
+        const trimmed = tag.trim().toLowerCase();
+        if (trimmed) tagSet.add(trimmed);
+      }),
+    );
+    return [...tagSet].sort();
+  }, [allSnippets]);
 
   // ─── Filtered list ──────────────────────────────────────
-  const filtered = (snippets || []).filter((s) => {
+  const filtered = allSnippets.filter((s) => {
     if (typeFilter !== "all" && s.type !== typeFilter) return false;
     if (categoryFilter && (s.category || "").trim() !== categoryFilter) return false;
     if (tagFilters.length > 0) {
@@ -265,6 +268,11 @@ export default function SnippetsPage() {
     }
     return true;
   });
+
+  const pageSize = typeof settings.listPageSize === "number" ? settings.listPageSize : 9;
+  const paged = settings.enablePagination === false
+    ? { items: filtered, page: 1, totalPages: 1 }
+    : paginate(filtered, page, pageSize);
 
   // ─── Scroll to detail on open ─────────────────────────
   useEffect(() => {
@@ -291,13 +299,13 @@ export default function SnippetsPage() {
 
       if (key === "j" || key === "arrowdown") {
         e.preventDefault();
-        setFocusedIdx((prev) => Math.max(0, Math.min(prev + 1, filtered.length - 1)));
+        setFocusedIdx((prev) => Math.max(0, Math.min(prev + 1, paged.items.length - 1)));
       } else if (key === "k" || key === "arrowup") {
         e.preventDefault();
         setFocusedIdx((prev) => Math.max(prev - 1, 0));
-      } else if (key === "enter" && focusedIdx >= 0 && focusedIdx < filtered.length) {
+      } else if (key === "enter" && focusedIdx >= 0 && focusedIdx < paged.items.length) {
         e.preventDefault();
-        setDetailId(filtered[focusedIdx].id);
+        setDetailId(paged.items[focusedIdx].id);
         setDetailTab(0);
       } else if (key === "escape") {
         if (detailId) {
@@ -310,7 +318,7 @@ export default function SnippetsPage() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [focusedIdx, filtered?.length, detailId, compareIds]);
+  }, [focusedIdx, paged.items, detailId, compareIds]);
 
   // Scroll focused card into view
   useEffect(() => {
@@ -330,16 +338,13 @@ export default function SnippetsPage() {
   };
 
   const addTagFilter = (tag: string) => {
+    resetPage();
     const t = tag.toLowerCase();
     if (tagFilters.includes(t)) {
       setTagFilters(tagFilters.filter((x) => x !== t));
     } else if (tagFilters.length < MAX_TAG_FILTERS) {
       setTagFilters([...tagFilters, t]);
     }
-  };
-
-  const removeTagFilter = (tag: string) => {
-    setTagFilters(tagFilters.filter((t) => t !== tag));
   };
 
   const copyToClipboard = async (text: string) => {
@@ -361,11 +366,11 @@ export default function SnippetsPage() {
 
   const lineCount = (text: string) => (text || "").split("\n").length;
 
-  const compareSnippets = (snippets || []).filter((s) => compareIds.has(s.id));
-  const detailSnippet = (snippets || []).find((s) => s.id === detailId);
+  const compareSnippets = allSnippets.filter((s) => compareIds.has(s.id));
+  const detailSnippet = allSnippets.find((s) => s.id === detailId);
 
   const similarSnippets = detailSnippet
-    ? (snippets || [])
+    ? allSnippets
         .filter((s) => s.id !== detailSnippet.id)
         .filter((s) => {
           const dTags = detailSnippet.tags.split(",").map((t) => t.trim().toLowerCase());
@@ -392,144 +397,51 @@ export default function SnippetsPage() {
           </p>
         </motion.div>
 
-        {/* Type Filter Bar */}
-        <div className="filter-row mb-4 flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-hide">
-          <button
-            onClick={() => setTypeFilter("all")}
-            className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-              typeFilter === "all"
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-            }`}
-          >
-            All
-          </button>
-          {SNIPPET_TYPES.map((type) => (
-            <button
-              key={type}
-              onClick={() => setTypeFilter(type)}
-              className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                typeFilter === type
-                  ? `${getTypeColor(type)} border-current`
-                  : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              {getTypeIcon(type)} {type}
-            </button>
-          ))}
-        </div>
-        
-        
-        {/* Category Filter */}
-        {allCategories.length > 0 && (
-          <div className="filter-row mb-4 flex items-center gap-2 overflow-x-auto overscroll-x-contain pb-2 scrollbar-hide">
-            {allCategories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategoryFilter((prev) => (prev === cat ? "" : cat))}
-                className={`shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                  categoryFilter === cat
-                    ? "border-primary bg-primary/10 text-foreground ring-1 ring-primary/30"
-                    : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        )}
-
-
-
-        {/* Search + Tag Filters */}
-        <div className="flex flex-col sm:flex-row gap-2 mb-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              ref={searchRef}
-              type="text"
-              placeholder="Search snippets... (press / to focus)"
+        {settings.showListFilters !== false && (
+          <FilterBar label="Filter snippets">
+            <FilterSearch
+              inputRef={searchRef}
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setFocusedIdx(-1); }}
-              className="min-h-11 w-full rounded-full border border-border bg-card py-2.5 pl-9 pr-11 text-base sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring/40 focus:border-primary transition-colors"
+              onChange={(v) => { setSearch(v); setFocusedIdx(-1); resetPage(); }}
+              placeholder="Search snippets... (/)"
+              label="Search snippets"
             />
-            {search && (
-              <button type="button" aria-label="Clear search" onClick={() => setSearch("")} className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:text-foreground">
-                <X className="w-4 h-4" />
-              </button>
+            <FilterSelect
+              label="Filter by type"
+              value={typeFilter}
+              onChange={(v) => { setTypeFilter(v); resetPage(); }}
+              options={[
+                { value: "all", label: "All types" },
+                ...SNIPPET_TYPES.map((type) => ({ value: type, label: type })),
+              ]}
+            />
+            {allCategories.length > 0 && (
+              <FilterSelect
+                label="Filter by category"
+                value={categoryFilter}
+                onChange={(v) => { setCategoryFilter(v); resetPage(); }}
+                options={[
+                  { value: "", label: "All categories" },
+                  ...allCategories.map((cat) => ({ value: cat, label: cat })),
+                ]}
+              />
             )}
-          </div>
-          {/* Tag Filter Dropdown */}
-          <div className="relative" ref={tagDropdownRef}>
-            <button
-              onClick={() => setShowTagDropdown(!showTagDropdown)}
-              className={`inline-flex min-h-11 items-center gap-2 px-4 py-2.5 text-sm rounded-full border transition-colors whitespace-nowrap ${
-                tagFilters.length > 0
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border text-muted-foreground hover:bg-accent hover:text-foreground"
-              }`}
-            >
-              <Filter className="w-4 h-4" />
-              Tags {tagFilters.length > 0 && `(${tagFilters.length}/${MAX_TAG_FILTERS})`}
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-
-            {showTagDropdown && (
-              <div className="absolute right-0 top-full z-50 mt-1 max-h-[min(15rem,60dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg">
-                <div className="p-2 border-b border-border">
-                  <p className="text-xs text-muted-foreground font-medium">
-                    Select up to {MAX_TAG_FILTERS} tags
-                  </p>
-                </div>
-                {allTags.length === 0 ? (
-                  <div className="p-3 text-sm text-muted-foreground text-center">No tags available</div>
-                ) : (
-                  <div className="p-1">
-                    {allTags.map((tag) => {
-                      const isActive = tagFilters.includes(tag);
-                      const isDisabled = !isActive && tagFilters.length >= MAX_TAG_FILTERS;
-                      return (
-                        <button
-                          key={tag}
-                          onClick={() => !isDisabled && addTagFilter(tag)}
-                          disabled={isDisabled}
-                          className={`w-full text-left px-3 py-1.5 rounded-lg text-sm transition-colors flex items-center justify-between ${
-                            isActive
-                              ? "bg-primary/10 text-primary"
-                              : isDisabled
-                              ? "text-muted-foreground/50 cursor-not-allowed"
-                              : "text-foreground hover:bg-accent"
-                          }`}
-                        >
-                          <span>#{tag}</span>
-                          {isActive && <Check className="w-3.5 h-3.5" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Active Tag Filters */}
-        {tagFilters.length > 0 && (
-          <div className="filter-row flex items-center gap-1.5 mb-4 overflow-x-auto pb-1">
-            <span className="text-xs text-muted-foreground">Filtering by:</span>
-            {tagFilters.map((tag) => (
-              <button
-                key={tag}
-                onClick={() => removeTagFilter(tag)}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-colors"
-              >
-                #{tag} <X className="w-3 h-3" />
-              </button>
-            ))}
-            <button onClick={() => setTagFilters([])} className="text-xs text-muted-foreground hover:text-foreground">
-              Clear all
-            </button>
-          </div>
+            <MultiFilter
+              label="Tags"
+              options={allTags}
+              selected={tagFilters}
+              onToggle={addTagFilter}
+              onClear={() => { setTagFilters([]); resetPage(); }}
+              max={MAX_TAG_FILTERS}
+            />
+            <FilterMeta
+              count={filtered.length}
+              noun="snippet"
+              onClear={search || typeFilter !== "all" || categoryFilter || tagFilters.length > 0
+                ? () => { setSearch(""); setTypeFilter("all"); setCategoryFilter(""); setTagFilters([]); resetPage(); }
+                : undefined}
+            />
+          </FilterBar>
         )}
 
         {/* Compare bar */}
@@ -557,14 +469,14 @@ export default function SnippetsPage() {
         )}
 
         {/* ─── Empty ───────────────────────────────────────── */}
-        {!loading && loadError && (
+        {!loading && loadError && settings.showSampleContent === false && (
           <div className="border-y border-dashed border-border px-4 py-16 text-center" role="alert">
             <p className="text-muted-foreground">Couldn&apos;t load snippets right now.</p>
             <button onClick={() => setReloadKey((k) => k + 1)} className="mt-2 inline-flex min-h-11 items-center px-4 text-sm font-medium text-primary hover:underline">Retry</button>
           </div>
         )}
 
-        {!loading && !loadError && (snippets || []).length === 0 && (
+        {!loading && !loadError && allSnippets.length === 0 && (
           <div className="text-center py-20 text-muted-foreground">
             <Code2 className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No snippets yet</p>
@@ -573,7 +485,7 @@ export default function SnippetsPage() {
         )}
 
         {/* ─── No Results ─────────────────────────────────── */}
-        {!loading && (snippets || []).length > 0 && filtered.length === 0 && (
+        {!loading && allSnippets.length > 0 && filtered.length === 0 && (
           <div className="text-center py-20 text-muted-foreground">
             <Search className="w-12 h-12 mx-auto mb-3 opacity-30" />
             <p className="text-lg font-medium">No results match your filters</p>
@@ -586,7 +498,7 @@ export default function SnippetsPage() {
         {/* ─── Snippet Cards Grid ─────────────────────────── */}
         {!loading && filtered.length > 0 && !detailId && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
-            {filtered.map((s, idx) => {
+            {paged.items.map((s, idx) => {
               const isCompared = compareIds.has(s.id);
               const isFocused = focusedIdx === idx;
 
@@ -631,6 +543,7 @@ export default function SnippetsPage() {
                         {s.language}
                       </span>
                     )}
+                    {s.isSample && <SampleBadge />}
                   </div>
 
                   {/* Description */}
@@ -665,6 +578,10 @@ export default function SnippetsPage() {
               );
             })}
           </div>
+        )}
+
+        {!loading && filtered.length > 0 && !detailId && (
+          <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} />
         )}
 
         {/* ═══════════════════════════════════════════════════════

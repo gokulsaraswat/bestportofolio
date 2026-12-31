@@ -13,6 +13,8 @@ import { useAppSettings } from '@/hooks/use-app-settings'
 import { useReadingList } from '@/components/site/save-button'
 import { parseSavedView, readingListMarkdown, viewSavedItems, READING_LIST_EVENT, READING_LIST_KEY, SAVED_VIEW_KEY, type SavedFilter, type SavedKind, type SavedSort } from '@/lib/reading-list'
 import { RecentlyViewedList } from '@/components/site/recently-viewed'
+import { FilterBar, FilterSelect, Pagination, usePageParam } from '@/components/site/list-controls'
+import { paginate } from '@/lib/pagination'
 
 const KIND_META: Record<SavedKind, { label: string; icon: typeof FileText }> = {
   blog: { label: 'Post', icon: FileText },
@@ -45,7 +47,12 @@ export default function SavedPage() {
       /* storage blocked */
     }
   }
+  const [page, setPage, resetPage] = usePageParam()
   const visibleItems = viewSavedItems(items, view.sort, view.filter)
+  const pageSize = typeof settings.listPageSize === 'number' ? settings.listPageSize : 9
+  const paged = settings.enablePagination === false
+    ? { items: visibleItems, page: 1, totalPages: 1 }
+    : paginate(visibleItems, page, pageSize)
 
   const title =
     typeof settings.readingListTitle === 'string' && settings.readingListTitle.trim()
@@ -184,45 +191,32 @@ export default function SavedPage() {
               {exportStatus && (
                 <p role="status" className="mt-1 text-xs text-muted-foreground">{exportStatus}</p>
               )}
-              {settings.enableSavedSort !== false && (
-                <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sort and filter saved items">
-                  <ArrowUpDown className="h-4 w-4 text-muted-foreground" aria-hidden />
-                  {(
-                    [
-                      { id: 'newest', label: 'Newest' },
-                      { id: 'oldest', label: 'Oldest' },
-                      { id: 'title', label: 'Title' },
-                    ] as { id: SavedSort; label: string }[]
-                  ).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={view.sort === option.id}
-                      onClick={() => updateView({ ...view, sort: option.id })}
-                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors ${view.sort === option.id ? 'border-primary/60 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                  <span aria-hidden className="mx-1 h-5 w-px bg-border" />
-                  {(
-                    [
-                      { id: 'all', label: 'All' },
-                      { id: 'blog', label: 'Posts' },
-                      { id: 'project', label: 'Projects' },
-                      { id: 'course', label: 'Courses' },
-                    ] as { id: SavedFilter; label: string }[]
-                  ).map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      aria-pressed={view.filter === option.id}
-                      onClick={() => updateView({ ...view, filter: option.id })}
-                      className={`inline-flex min-h-11 items-center rounded-full border px-3 text-sm font-medium transition-colors ${view.filter === option.id ? 'border-primary/60 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
+              {settings.enableSavedSort !== false && settings.showListFilters !== false && (
+                <div className="mt-4">
+                  <FilterBar label="Sort and filter saved items">
+                    <ArrowUpDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <FilterSelect
+                      label="Sort saved items"
+                      value={view.sort}
+                      onChange={(v) => { updateView({ ...view, sort: v as SavedSort }); resetPage() }}
+                      options={[
+                        { value: 'newest', label: 'Newest' },
+                        { value: 'oldest', label: 'Oldest' },
+                        { value: 'title', label: 'Title' },
+                      ]}
+                    />
+                    <FilterSelect
+                      label="Filter saved items by kind"
+                      value={view.filter}
+                      onChange={(v) => { updateView({ ...view, filter: v as SavedFilter }); resetPage() }}
+                      options={[
+                        { value: 'all', label: 'All kinds' },
+                        { value: 'blog', label: 'Posts' },
+                        { value: 'project', label: 'Projects' },
+                        { value: 'course', label: 'Courses' },
+                      ]}
+                    />
+                  </FilterBar>
                 </div>
               )}
               {visibleItems.length === 0 ? (
@@ -231,7 +225,7 @@ export default function SavedPage() {
                 </p>
               ) : (
               <ul className="mt-6 divide-y divide-border border-y border-border">
-                {visibleItems.map((item) => {
+                {paged.items.map((item) => {
                   const meta = KIND_META[item.kind]
                   return (
                     <li key={`${item.kind}:${item.slug}`} className="flex items-center gap-3 py-2">
@@ -265,6 +259,7 @@ export default function SavedPage() {
                 })}
               </ul>
               )}
+              <Pagination page={paged.page} totalPages={paged.totalPages} onPage={setPage} />
             </>
           )}
           <RecentlyViewedList />

@@ -107,10 +107,9 @@ export function ChatWidget() {
       ? [...new Set(appSettings.chatSuggestions.split('\n').map((q) => q.trim().slice(0, 200)).filter(Boolean))].slice(0, 8)
       : SUGGESTED_QUESTIONS
   const [open, setOpen] = useState(false)
-  // Floating hint bubble above the launcher (replaces the old static
-  // hero "Ask about my work" button): shows 2s, repeats every ~12s,
-  // pauses while chat is open / tab hidden / reduced motion, and the
-  // visitor can dismiss it for the session.
+  // Floating hint text above the launcher (plain text, no bubble):
+  // shows 2s, repeats every ~12s, pauses while chat is open / tab
+  // hidden / reduced motion.
   const reduceMotion = useReducedMotion()
   const [bubble, setBubble] = useState(false)
   const [bubbleDismissed, setBubbleDismissed] = useState(false)
@@ -511,32 +510,31 @@ export function ChatWidget() {
 
   return (
     <>
-      {/* Floating hint bubble */}
+      {/* Floating hint text — plain text only, no bubble/background.
+          Bold/unbold pulse + slight back-forth drift, 2s periodic. */}
       <AnimatePresence>
         {bubble && !open && (
-          <motion.div
-            initial={{ opacity: 0, y: 8, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.95 }}
+          <motion.button
+            type="button"
+            onClick={() => { setBubble(false); setOpen(true) }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="glass fixed bottom-[calc(8.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex items-center gap-1 rounded-2xl rounded-br-md border py-1 pl-3 pr-1 shadow-lg md:bottom-[5.25rem] md:right-6"
+            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 min-h-11 bg-transparent px-1 text-sm text-primary md:bottom-[4.75rem] md:right-7"
+            aria-label="Ask about my work — open chat"
           >
-            <button
-              type="button"
-              onClick={() => { setBubble(false); setOpen(true) }}
-              className="min-h-11 text-sm font-medium md:min-h-9"
+            <motion.span
+              className="inline-block"
+              animate={reduceMotion ? undefined : {
+                x: [0, -3, 3, 0],
+                fontWeight: [400, 700, 400],
+              }}
+              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
             >
               Ask about my work
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss hint"
-              onClick={() => { setBubble(false); setBubbleDismissed(true) }}
-              className="flex h-11 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground md:h-9"
-            >
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </motion.div>
+            </motion.span>
+          </motion.button>
         )}
       </AnimatePresence>
 

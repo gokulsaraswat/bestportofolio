@@ -40,6 +40,11 @@ export async function GET() {
       savedExport: boolSetting(settings, 'enableSavedExport'),
       savedSort: boolSetting(settings, 'enableSavedSort'),
       recentlyViewed: boolSetting(settings, 'enableRecentlyViewed'),
+      heroBackground: boolSetting(settings, 'showHero'),
+      stackMarquee: boolSetting(settings, 'enableStackMarquee'),
+      listFilters: boolSetting(settings, 'showListFilters'),
+      pagination: boolSetting(settings, 'enablePagination'),
+      sampleContent: boolSetting(settings, 'showSampleContent'),
     },
     time: new Date().toISOString(),
   }

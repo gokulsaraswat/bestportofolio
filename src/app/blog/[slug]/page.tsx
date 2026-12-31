@@ -25,6 +25,9 @@ import { ViewCounter } from "@/components/site/view-counter"
 import { ListenButton } from '@/components/site/listen-button'
 import { SaveButton } from '@/components/site/save-button'
 import { RecentViewTracker } from '@/components/site/recently-viewed'
+import { useAppSettings } from '@/hooks/use-app-settings'
+import { findSampleBlog } from '@/lib/sample-content'
+import { SampleBadge } from '@/components/site/cards'
 
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -41,7 +44,7 @@ interface Blog {
   id: string; title: string; slug: string; excerpt: string; content: string
   coverImage: string; tags: string; type: string; embedUrl: string; embeds: string
   behindTheScenes: string; published: boolean; createdAt: string
-  resourceLinks: string
+  resourceLinks: string; isSample?: boolean
 }
 
 function parseResourceLinks(raw: string): ResourceLink[] {
@@ -127,6 +130,7 @@ function ResourcesSection({ links }: { links: ResourceLink[] }) {
 
 export default function BlogDetailPage() {
   const params = useParams()
+  const settings = useAppSettings()
   const { toast } = useToast()
   const [blog, setBlog] = useState<Blog | null>(null)
   const [loading, setLoading] = useState(true)
@@ -144,10 +148,23 @@ export default function BlogDetailPage() {
       })
       .then(found => {
         if (found && found.slug) setBlog(found)
+        else {
+          const sample = findSampleBlog(String(params.slug))
+          if (sample) setBlog(sample)
+        }
         setLoading(false)
       })
-      .catch(() => { setLoadError(true); setLoading(false) })
+      .catch(() => {
+        const sample = findSampleBlog(String(params.slug))
+        if (sample) setBlog(sample)
+        else setLoadError(true)
+        setLoading(false)
+      })
   }, [params.slug, reloadKey])
+
+  useEffect(() => {
+    if (!settings.loading && settings.showSampleContent === false && blog?.isSample) setBlog(null)
+  }, [settings.loading, settings.showSampleContent, blog?.isSample])
 
   const handleShare = async () => {
     try {
@@ -241,6 +258,7 @@ export default function BlogDetailPage() {
               <ViewCounter id={`blog:${blog.slug}`} />
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight">{blog.title}</h1>
+            {blog.isSample && <p className="mt-2"><SampleBadge /></p>}
             {blog.excerpt && (
               <p className="mt-3 text-lg text-muted-foreground">{blog.excerpt}</p>
             )}

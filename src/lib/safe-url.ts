@@ -88,3 +88,10 @@ export function safeEmbedUrl(value: unknown): string | null {
   const url = parseHttpUrl(trimmed)
   return url && url.protocol === 'https:' ? trimmed : null
 }
+
+/** <video src>: http(s) or root-relative only (no data: — uploads that
+ * large do not belong in the settings blob; host and paste the URL). */
+export function safeVideoSrc(value: unknown): string | null {
+  const href = safeHref(value)
+  return href && (href.startsWith('/') || /^https?:\/\//i.test(href)) ? href : null
+}

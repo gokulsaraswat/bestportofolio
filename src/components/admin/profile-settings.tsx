@@ -429,9 +429,81 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="heroGreeting" label="Greeting" />
               <Text ctx={ctx} k="heroCtaText" label="Contact CTA Text (home close)" />
               <Text ctx={ctx} k="heroCtaUrl" label="Contact CTA URL" />
-              <Text ctx={ctx} k="heroSecondaryCtaText" label="Hero CTA Text (View systems)" />
-              <Text ctx={ctx} k="heroSecondaryCtaUrl" label="Hero CTA URL" />
             </div>
+            <Heading>Hero background (photo / video)</Heading>
+            <Note>
+              None keeps the clean hero. Photo can be uploaded (small image, stored
+              with settings) or pasted as a URL; video is URL-only (host it, paste
+              the https link — too large for the settings store). Both = video over
+              the photo. 3D is an animated placeholder until a real scene lands.
+              Overlay keeps the hero text readable over media.
+            </Note>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select ctx={ctx} k="heroBackgroundType" label="Background Type" options={["none", "photo", "video", "both", "3d"]} />
+              <Select ctx={ctx} k="heroBackgroundPosition" label="Background Position" options={["center", "top", "bottom", "left", "right"]} />
+              <Num ctx={ctx} k="heroBackgroundOverlay" label="Overlay Strength (0-0.9)" min={0} max={0.9} step={0.05} />
+              <Text ctx={ctx} k="heroBackgroundVideoUrl" label="Video URL (https)" placeholder="https://.../hero.mp4" />
+            </div>
+            <div>
+              <Label htmlFor="set-heroBackgroundPhotoUrl">Photo URL or upload</Label>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Input
+                  id="set-heroBackgroundPhotoUrl"
+                  value={typeof settings.heroBackgroundPhotoUrl === "string" && !settings.heroBackgroundPhotoUrl.startsWith("data:") ? settings.heroBackgroundPhotoUrl : ""}
+                  placeholder={typeof settings.heroBackgroundPhotoUrl === "string" && settings.heroBackgroundPhotoUrl.startsWith("data:") ? "Uploaded photo saved — paste a URL to replace" : "https://.../photo.jpg"}
+                  onChange={(e) => us("heroBackgroundPhotoUrl", e.target.value)}
+                  className="min-w-56 flex-1"
+                />
+                <label className="inline-flex min-h-11 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
+                  Upload photo
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/avif,image/gif"
+                    className="sr-only"
+                    aria-label="Upload hero background photo"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      e.target.value = ""
+                      if (!file) return
+                      if (file.size > 650_000) {
+                        showMessage("error", "Photo is over 650 KB — compress it or paste a hosted URL instead.")
+                        return
+                      }
+                      const reader = new FileReader()
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          us("heroBackgroundPhotoUrl", reader.result)
+                          if (settings.heroBackgroundType === "none") us("heroBackgroundType", "photo")
+                          showMessage("success", "Photo ready — press Save to publish it.")
+                        }
+                      }
+                      reader.readAsDataURL(file)
+                    }}
+                  />
+                </label>
+                {typeof settings.heroBackgroundPhotoUrl === "string" && settings.heroBackgroundPhotoUrl && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => us("heroBackgroundPhotoUrl", "")}>
+                    Clear photo
+                  </Button>
+                )}
+              </div>
+              {typeof settings.heroBackgroundPhotoUrl === "string" && settings.heroBackgroundPhotoUrl && (
+                // eslint-disable-next-line @next/next/no-img-element -- admin preview of the chosen hero photo
+                <img
+                  src={settings.heroBackgroundPhotoUrl}
+                  alt="Hero background preview"
+                  className="mt-2 h-28 w-full rounded-lg border object-cover"
+                />
+              )}
+            </div>
+            <Heading>Navbar name &amp; showcase</Heading>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select ctx={ctx} k="navNameStyle" label="Navbar Name (auto = full on home, GS elsewhere)" options={["auto", "full", "initials"]} />
+              <Select ctx={ctx} k="showcaseLayout" label="Home Showcase Layout" options={["rails", "grid"]} />
+            </div>
+            <Toggle ctx={ctx} k="showSnippetsRail" label="Snippets rail on home" desc="Horizontal code/designs showcase" />
+            <Toggle ctx={ctx} k="enableStackMarquee" label="Animated stack logo strip" desc="Home Stack + About; pauses on hover/touch, reduced-motion safe" />
+            <Select ctx={ctx} k="stackMarqueeSpeed" label="Stack Strip Speed" options={["slow", "normal", "fast"]} />
           </div>
         )}
 
@@ -577,6 +649,25 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="recentlyViewedTitle" label="Continue Exploring Title" />
               <Num ctx={ctx} k="recentlyViewedMax" label="Max Recent Items (per device)" min={1} max={12} />
             </div>
+            <Heading>List filters, pagination &amp; sample content</Heading>
+            <Toggle ctx={ctx} k="showListFilters" label="One-line filter rows" desc="Search + dropdowns on blog/projects/courses/snippets" />
+            <Toggle ctx={ctx} k="enablePagination" label="Pagination" desc="Off shows every item on one page" />
+            <Num ctx={ctx} k="listPageSize" label="Items Per Page (3-48)" min={3} max={48} />
+            <Toggle ctx={ctx} k="showSampleContent" label="Sample content" desc="Static placeholder posts/projects/courses/snippets (labelled, never in the DB) so layouts can be judged; off hides them everywhere" />
+            <Text ctx={ctx} k="sampleContentLabel" label="Sample Badge Label" />
+            <Heading>Contact page</Heading>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="contactHeading" label="Contact Heading" />
+              <Text ctx={ctx} k="contactIntro" label="Contact Intro" wide />
+              <Text ctx={ctx} k="contactAvailability" label="Availability Line" wide />
+              <Text ctx={ctx} k="contactResponseTime" label="Response Time Line" />
+            </div>
+            <Toggle ctx={ctx} k="showContactAvailability" label="Show availability" />
+            <Toggle ctx={ctx} k="showContactResponseTime" label="Show response time" />
+            <Toggle ctx={ctx} k="showContactForm" label="Show contact form" />
+            <Toggle ctx={ctx} k="showContactSocials" label="Show social links" />
+            <Toggle ctx={ctx} k="showContactResume" label="Show resume download" desc="Uses the Profile resume URL" />
+            <Toggle ctx={ctx} k="showContactLocation" label="Show location" />
           </div>
         )}
 

@@ -12,20 +12,22 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { format } from 'date-fns'
 import { safeHref, safeMediaSrc } from '@/lib/safe-url'
 import { SaveButton } from '@/components/site/save-button'
+import { TechChip } from '@/components/site/stack-marquee'
+import { useAppSettings } from '@/hooks/use-app-settings'
 
 interface Blog {
   id: string; title: string; slug: string; excerpt: string; coverImage: string
   tags: string; type: string; embedUrl: string; published: boolean; createdAt: string
-  writtenBy: string; acceptedBy: string
+  writtenBy: string; acceptedBy: string; isSample?: boolean
 }
 
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
-  website: string; repository: string; downloadLink: string; stack: string; videoUrl: string; featured: boolean; complexity?: number; createdAt: string
+  website: string; repository: string; downloadLink: string; stack: string; videoUrl: string; featured: boolean; complexity?: number; createdAt: string; isSample?: boolean
 }
 
 interface Course {
-  id: string; title: string; slug: string; description: string; banner: string; _count?: { chapters: number }
+  id: string; title: string; slug: string; description: string; banner: string; _count?: { chapters: number }; isSample?: boolean
 }
 
 const typeIcons: Record<string, React.ElementType> = {
@@ -37,6 +39,17 @@ function TypeIcon({ type }: { type: string }) {
   return Icon ? <Icon className="h-3.5 w-3.5" /> : null
 }
 
+export function SampleBadge() {
+  const settings = useAppSettings()
+  const label = typeof settings.sampleContentLabel === 'string' && settings.sampleContentLabel.trim()
+    ? settings.sampleContentLabel.trim().slice(0, 24) : 'Sample'
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-dashed border-primary/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-primary">
+      {label}
+    </span>
+  )
+}
+
 export function BlogCard({ blog }: { blog: Blog }) {
   return (
     <div className="relative h-full">
@@ -45,7 +58,7 @@ export function BlogCard({ blog }: { blog: Blog }) {
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(blog.coverImage) ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={safeMediaSrc(blog.coverImage)!} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
+          <img src={safeMediaSrc(blog.coverImage)!} alt={blog.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         </div>
       ) : null}
       <CardContent className="px-0 py-5">
@@ -57,6 +70,7 @@ export function BlogCard({ blog }: { blog: Blog }) {
           {/* date-fns format() throws on an invalid date — one bad row
               must not crash the whole listing. */}
           <span className="text-xs text-muted-foreground">{Number.isNaN(Date.parse(blog.createdAt)) ? '' : format(new Date(blog.createdAt), 'MMM d, yyyy')}</span>
+          {blog.isSample && <SampleBadge />}
         </div>
         <h3 className="font-semibold leading-tight mb-1.5 line-clamp-2 group-hover:text-primary transition-colors">
           {blog.title}
@@ -104,7 +118,7 @@ export function ProjectCard({ project }: { project: Project }) {
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       <div className="aspect-video overflow-hidden bg-muted relative">
         {safeMediaSrc(project.banner) ? (
-          <img src={safeMediaSrc(project.banner)!} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
+          <img src={safeMediaSrc(project.banner)!} alt={project.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         ) : safeMediaSrc(project.videoUrl) ? (
           <video
             src={safeMediaSrc(project.videoUrl)!}
@@ -138,9 +152,16 @@ export function ProjectCard({ project }: { project: Project }) {
         </h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{project.shortDesc}</p>
         {stack.length > 0 && (
-          <p className="mb-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
-            {stack.slice(0, 5).join(' · ')}{stack.length > 5 ? ` · +${stack.length - 5}` : ''}
-          </p>
+          <div className="filter-row mb-3 flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Tech stack">
+            {stack.slice(0, 6).map((name) => <TechChip key={name} name={name} />)}
+            {stack.length > 6 && (
+              <span className="shrink-0 text-[11px] text-muted-foreground">+{stack.length - 6}</span>
+            )}
+            {project.isSample && <SampleBadge />}
+          </div>
+        )}
+        {stack.length === 0 && project.isSample && (
+          <div className="mb-3"><SampleBadge /></div>
         )}
         <div className="flex gap-2">
           {safeHref(project.website) && (
@@ -191,14 +212,14 @@ export function CourseCard({ course }: { course: Course }) {
     <Card className="h-full overflow-hidden rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none transition-colors group-hover:border-primary/40">
       {safeMediaSrc(course.banner) ? (
         <div className="aspect-video overflow-hidden bg-muted">
-          <img src={safeMediaSrc(course.banner)!} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" />
+          <img src={safeMediaSrc(course.banner)!} alt={course.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-500" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = 'none' }} />
         </div>
       ) : null}
       <CardContent className="px-0 py-5">
         <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">{course.title}</h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{course.description}</p>
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{course._count?.chapters || 0} chapters</span>
+          <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">{course._count?.chapters || 0} chapters{course.isSample && <SampleBadge />}</span>
           <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">Start <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" /></span>
         </div>
       </CardContent>

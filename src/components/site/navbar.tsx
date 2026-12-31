@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight, Settings, Home, FolderKanban, Newspaper, GraduationCap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from '@/components/site/global-search'
@@ -50,6 +50,59 @@ const socialLinks = [
   { key: 'twitterUrl', href: 'https://x.com/gokulsaraswat', label: 'X.com', icon: Twitter, hover: 'hover:text-foreground dark:hover:text-white' },
   { key: 'email', href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail, hover: 'hover:text-[#EA4335]' },
 ] as const
+
+/**
+ * Nav name (Ft): full name on home; on other pages (or after scroll)
+ * it playfully collapses to jumping initials — "Gokul Saraswat" -> "GS".
+ * navNameStyle setting pins full/initials; reduced motion = plain swap.
+ */
+function AnimatedSiteName({ name, initialsOnly }: { name: string; initialsOnly: boolean }) {
+  const reduceMotion = useReducedMotion()
+  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join('') || name
+  if (reduceMotion) {
+    return <span className="truncate">{initialsOnly ? initials : name}</span>
+  }
+  return (
+    <span className="relative inline-flex min-w-0 items-center" aria-label={name}>
+      <AnimatePresence mode="wait" initial={false}>
+        {initialsOnly ? (
+          <motion.span
+            key="initials"
+            className="inline-flex items-baseline"
+            initial={{ opacity: 0, scale: 0.6 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.6, y: -6 }}
+            transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+            aria-hidden="true"
+          >
+            {initials.split('').map((letter, i) => (
+              <motion.span
+                key={i}
+                className={i === 1 ? 'text-primary' : undefined}
+                animate={{ y: [0, -5, 0, -2, 0], rotate: [0, i === 0 ? -6 : 6, 0] }}
+                transition={{ duration: 0.9, delay: i * 0.12, repeat: Infinity, repeatDelay: 2.6, ease: 'easeInOut' }}
+              >
+                {letter}
+              </motion.span>
+            ))}
+          </motion.span>
+        ) : (
+          <motion.span
+            key="full"
+            className="truncate"
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 8 }}
+            transition={{ duration: 0.25, ease: 'easeOut' }}
+            aria-hidden="true"
+          >
+            {name}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  )
+}
 
 export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
@@ -142,9 +195,20 @@ export function Navbar() {
       )}
       <header className={`fixed ${announcement ? 'top-11' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="inline-flex min-h-11 min-w-0 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-            <span className="truncate">{siteName}</span>
+          <Link href="/" aria-label={`${siteName} — home`} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
+            <motion.span
+              className="h-2 w-2 shrink-0 rounded-full bg-primary"
+              aria-hidden="true"
+              animate={pathname !== '/' ? { scale: [1, 1.5, 1] } : { scale: 1 }}
+              transition={{ duration: 0.9, repeat: pathname !== '/' ? Infinity : 0, repeatDelay: 2.6 }}
+            />
+            <AnimatedSiteName
+              name={siteName}
+              initialsOnly={
+                appSettings.navNameStyle === 'initials' ||
+                (appSettings.navNameStyle !== 'full' && (pathname !== '/' || scrolled))
+              }
+            />
           </Link>
 
           <div className="hidden md:flex items-center gap-1">

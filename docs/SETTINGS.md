@@ -46,14 +46,24 @@ socials/resume), Contact
 
 ## Hero & home sections
 title, description (one sharp hero line + metadata), heroGreeting,
-heroCtaText/Url (home contact close), heroSecondaryCtaText/Url (hero
-View systems), showHero, (heroBadge/showHeroSocials deprecated
+heroCtaText/Url (home contact close), showHero,
+(heroBadge/showHeroSocials/heroSecondaryCtaText/Url deprecated —
+"View systems" hero CTA removed 2026-12-31, Ft explicit;
 2026-12-31 hero de-dupe — stored values kept, not rendered),
 showResumeButton, showProof, showStack, showWriting, showApps,
 showHomeContact, projectsHeading/Subheading, stackHeading,
 writingHeading, appsHeading, homeContactHeading/Text,
 homeProjectCount, homeBlogCount, showGspace/gspaceUrl,
 showMarkdownStudio/markdownStudioUrl. Consumer: `src/app/page.tsx`.
+heroBackgroundType (none/photo/video/both/3d placeholder) +
+heroBackgroundPhotoUrl (URL or capped admin upload, data: raster) +
+heroBackgroundVideoUrl (https URL only) + heroBackgroundOverlay
+(scrim 0-0.9) + heroBackgroundPosition: home hero background, default
+none = clean look. navNameStyle (auto/full/initials): navbar name,
+auto = full on home, jumping initials elsewhere/after scroll.
+showcaseLayout (rails/grid) + showSnippetsRail: home horizontal
+showcase rails. enableStackMarquee + stackMarqueeSpeed: animated
+logo stack strip (home + About, Simple Icons CDN, text fallback).
 
 ## Appearance
 primaryColor/accentColor (CSS `--primary`/`--ring`/`--accent`),
@@ -95,6 +105,15 @@ as Markdown from `/saved`; off hides only the export actions.
 enableSavedSort: newest/oldest/title + kind filter chips on `/saved`
 (per-device preference, junk-safe); off hides only the chips.
 enableRecentlyViewed + recentlyViewedTitle + recentlyViewedMax:
+showListFilters: one-line search+dropdown filter rows on
+blog/projects/courses/snippets/saved. enablePagination +
+listPageSize: ?page= pagination on those lists.
+showSampleContent + sampleContentLabel: static labelled sample
+content (`src/lib/sample-content.ts`) merged into lists/home/detail
+pages, never written to the DB; off hides it everywhere.
+contactHeading/Intro/Availability/ResponseTime +
+showContactAvailability/ResponseTime/Form/Socials/Resume/Location:
+contact page material blocks.
 per-device "Continue exploring" history of opened
 posts/projects/courses on `/saved` (`src/lib/recently-viewed.ts`);
 off stops recording and hides the row; visitors can hide it

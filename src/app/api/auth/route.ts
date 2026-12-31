@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logOperation } from '@/lib/log-operation'
-import { verifyPassword, isHashed } from '@/lib/password'
+import { verifyPassword, isHashed, hashPassword } from '@/lib/password'
+import { timingSafeEqual } from 'crypto'
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -18,9 +19,20 @@ import { parsePermissionGrants } from '@/lib/permissions'
  *   POST   -> sign in, sets a signed HttpOnly session cookie
  *   DELETE -> sign out
  *
- * There is deliberately no default-credential bootstrap here. Seeding the
- * first admin is an operator action: `node --env-file=.env scripts/create-admin.mjs`.
+ * No hardcoded/default credentials. Operator bootstrap (Ft, 2026-12-31):
+ * when ADMIN_BOOTSTRAP_USERNAME + ADMIN_BOOTSTRAP_PASSWORD env vars are
+ * set on the deployment, signing in with exactly those credentials
+ * creates/resets that AdminUser (scrypt-hashed) and logs in. Remove the
+ * env vars after first sign-in — the DB account then stands alone and
+ * the password is changeable in /admin. Alternative operator route:
+ * `node --env-file=.env scripts/create-admin.mjs`.
  */
+
+function envEquals(a: string, b: string): boolean {
+  const ba = Buffer.from(a)
+  const bb = Buffer.from(b)
+  return ba.length === bb.length && timingSafeEqual(ba, bb)
+}
 
 // Precomputed-format dummy so unknown-user logins cost the same scrypt
 // work as real ones (see POST). Not a credential for any account.
@@ -57,7 +69,26 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const user = await db.adminUser.findUnique({ where: { username } })
+    let user = await db.adminUser.findUnique({ where: { username } })
+
+    // Env-gated operator bootstrap/reset (see header). Only active while
+    // both env vars are set; exact-match credentials only.
+    const bootUser = process.env.ADMIN_BOOTSTRAP_USERNAME
+    const bootPass = process.env.ADMIN_BOOTSTRAP_PASSWORD
+    if (bootUser && bootPass && envEquals(username, bootUser) && envEquals(password, bootPass)) {
+      user = await db.adminUser.upsert({
+        where: { username },
+        update: { password: hashPassword(password), role: 'admin', mustChangePassword: false },
+        create: { username, password: hashPassword(password), role: 'admin', mustChangePassword: false },
+      })
+      await logOperation({
+        action: 'admin_bootstrap',
+        entityType: 'auth',
+        entityId: user.id,
+        details: 'Admin account created/reset via env-gated bootstrap; remove ADMIN_BOOTSTRAP_* env vars',
+        actor: username,
+      })
+    }
 
     // A stored password that is not a scrypt hash is a legacy plaintext record.
     // Refuse it outright rather than silently trusting it.

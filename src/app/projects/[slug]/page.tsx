@@ -28,6 +28,9 @@ import { RelatedContent } from '@/components/site/related-content'
 import { ImageGallery, ImageLightbox } from '@/components/site/image-lightbox'
 import { ViewCounter } from '@/components/site/view-counter'
 import { RecentViewTracker } from '@/components/site/recently-viewed'
+import { useAppSettings } from '@/hooks/use-app-settings'
+import { findSampleProject } from '@/lib/sample-content'
+import { SampleBadge } from '@/components/site/cards'
 
 interface Project {
   id: string; title: string; slug: string; description: string
@@ -41,7 +44,7 @@ interface Project {
   videoUrl: string
   featured: boolean; createdAt: string
   embeds: string; contributors: string; showTeam: boolean
-  architectureDiagrams: string
+  architectureDiagrams: string; isSample?: boolean
 }
 
 type DiagramType = 'hld' | 'lld' | 'dfd' | 'sequence' | 'erd' | 'other'
@@ -301,6 +304,7 @@ function ArchitectureDiagramsGallery({ diagrams }: { diagrams: DiagramEntry[] })
 
 export default function ProjectDetailPage() {
   const params = useParams()
+  const settings = useAppSettings()
   const [project, setProject] = useState<Project | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -318,10 +322,23 @@ export default function ProjectDetailPage() {
       })
       .then((found: Project | null) => {
         if (found && found.id) setProject(found)
+        else {
+          const sample = findSampleProject(String(params.slug))
+          if (sample) setProject(sample as Project)
+        }
         setLoading(false)
       })
-      .catch(() => { setLoadError(true); setLoading(false) })
+      .catch(() => {
+        const sample = findSampleProject(String(params.slug))
+        if (sample) setProject(sample as Project)
+        else setLoadError(true)
+        setLoading(false)
+      })
   }, [params.slug, reloadKey])
+
+  useEffect(() => {
+    if (!settings.loading && settings.showSampleContent === false && project?.isSample) setProject(null)
+  }, [settings.loading, settings.showSampleContent, project?.isSample])
 
   if (loading) {
     return (
@@ -402,6 +419,7 @@ export default function ProjectDetailPage() {
           {/* Hero */}
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mb-8">
             <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{project.title}</h1>
+            {project.isSample && <p className="mt-2"><SampleBadge /></p>}
             {project.shortDesc && <p className="mt-2 text-lg text-muted-foreground">{project.shortDesc}</p>}
             {project.role && (
               <p className="mt-1 text-sm text-primary font-medium">Role: {project.role}</p>

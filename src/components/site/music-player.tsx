@@ -5,9 +5,12 @@
  * hidden in /admin where the playlist manager has its own preview).
  *
  * - Landing arrival (Ft, 2026-12-31): the widget animates in, expands
- *   sideways to the full player, attempts to play, stays expanded for
- *   musicExpandSeconds (admin 10/15/20, visitor-overridable), then
- *   collapses animated to the compact bar. Browsers usually block
+ *   to the full player above the compact "Background Music" bar,
+ *   attempts to play, stays expanded for musicExpandSeconds (admin
+ *   10/15/20, visitor-overridable), then collapses to the compact bar
+ *   (compact is the default; it is never always open). Clicking
+ *   "Background Music" toggles the expanded player above it; any
+ *   interaction inside resets the auto-collapse timer. Browsers usually block
  *   autoplay-with-sound: then it honestly shows Play (never a fake
  *   "Playing"). Play/pause interaction re-expands + re-times collapse.
  *   Data-saver skips the autoplay attempt; reduced motion skips the
@@ -701,14 +704,14 @@ export function MusicPlayer() {
           ref={expandToggleRef}
           onClick={() => (expanded ? collapse() : showExpanded())}
           aria-expanded={expanded}
-          aria-label={`${expanded ? 'Collapse' : 'Expand'} music player: ${track.title}`}
+          aria-label={`${expanded ? 'Collapse' : 'Open'} Background Music player: ${track.title}`}
           className="flex h-11 min-w-0 items-center gap-1.5 rounded-full px-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:h-10"
         >
           <Music className={`h-3.5 w-3.5 shrink-0 text-primary ${playing && !reduceMotion ? 'animate-pulse' : ''}`} aria-hidden="true" />
           <span className="min-w-0">
-            <span className="block max-w-28 truncate text-xs font-medium leading-tight sm:max-w-36">{track.title}</span>
-            <span className="block text-[10px] leading-tight text-muted-foreground">
-              {buffering ? 'Loading…' : playing ? 'Playing' : duration > 0 || currentTime > 0 ? `${formatTime(currentTime)} / ${formatTime(duration)}` : 'Music'}
+            <span className="block max-w-28 truncate text-xs font-medium leading-tight sm:max-w-36">Background Music</span>
+            <span className="block max-w-28 truncate text-[10px] leading-tight text-muted-foreground sm:max-w-36">
+              {buffering ? 'Loading…' : playing ? `Playing · ${track.title}` : duration > 0 || currentTime > 0 ? `${formatTime(currentTime)} / ${formatTime(duration)}` : track.title}
             </span>
           </span>
         </button>
