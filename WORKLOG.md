@@ -12,6 +12,18 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2026-12-31 safe admin gaps + dead-code removal (main, local commit, parent pushes)
+- Auth: getAdminSession DB-rechecks AdminUser every call (deleted/demoted/password-reset no longer keep token role up to 8 h; empty stored role keeps token role to avoid locking out legacy admin); /api/auth GET uses it. Edge proxy remains token-only outer gate.
+- Viewer/editor leaks closed: blog/snippet drafts only for roles with that section (list, slug, detail; scheduled-live aligned), comments cannot attach to drafts, profile phone admin-only.
+- Toggles enforced server-side via new src/lib/site-settings.ts: enableContact/enableComments block POST when explicitly false; chat requires chatBotEnabled=true and enableRag not false (fail-closed), plus caps 20 messages / 4000 chars each / 24000 total, role+content shape validated. Rate limit already in proxy (20/10min/IP, per-instance).
+- Slug conflicts: Prisma P2002 -> 409 and empty generated slug -> 400 on blogs/projects/courses/snippets create+update.
+- Settings GET: anonymous/non-admin gets public allowlist only (contactEmail + unknown blob keys admin-only); admin still gets full set for profile-settings.
+- Granular permissions: documented decision NOT to enforce yet (src/lib/permissions.ts; user-manager label) -- additive would activate stale checkboxes incl. backup/users, restrictive could lock editors out; needs Ft call.
+- Dead code removed (reference-search proof, grep clean after): src/components/ui/toggle.tsx, src/hooks/use-mobile.ts, tailwind.config.ts (Tailwind 4 CSS-first, components.json config empty, content paths nonexistent), deps @radix-ui/react-toggle + tailwindcss-animate (package.json + package-lock deletions-only; nothing else depended on them), unused getSetting/formatWordCount exports, duplicate parseSiteSettings, 6 stale README tree lines (upload/, db/, seed.ts, tailwind.config.ts).
+- Doubtful, kept: public/background-music*.mp3 (musicUrl may point there from DB settings), scripts/gemini-check.mjs (unreferenced operator check), dotenv/sharp/react-dom/@types (tooling/implicit), sample DB content (content decision, not code).
+- Not verified locally (no NODE_AUTH_TOKEN for @gokulsaraswat/ui, no install): typecheck/lint/build/runtime. Vercel build on push is the proof; check prod READY + /api/chat-status + admin login after.
+- Remaining: PRT-B-012 granular decision + dashboard card gating, PRT-B-013 backup, PRT-B-014/015/016, RAG lifecycle (B-017), B-018 fake stats, B-019 actor/logs/typed validation, UI pass notes in PRT-I-001.
+
 ## 2026-12-31 static admin trace (branch muse/perfect-state-2026-12-31, local only, NOT pushed per Ft instruction)
 - Read-only trace of every /admin section vs API route vs Prisma model; no install/build/run (no node_modules), so nothing here is runtime-verified. Next step needs Ft go-ahead: `npm ci` (needs NODE_AUTH_TOKEN for @gokulsaraswat/ui) + lint/typecheck/build + signed-in admin click-through per section.
 - Fixed (PRT-B-020): field drops on create/update, todo history false diffs, limit NaN clamps, admin-user role validation + last-admin/self-delete guards, RAG batch profile crash + published-only blogs, setup-guide text, ARCHITECTURE RAG client correction.

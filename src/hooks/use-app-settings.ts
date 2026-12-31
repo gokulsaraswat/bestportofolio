@@ -80,8 +80,3 @@ export function useAppSettings(): AppSettings & { loading: boolean } {
 
   return { ...settings, loading };
 }
-
-/** Quick check — can be used outside React. */
-export function getSetting(key: string): boolean {
-  return !!(cachedSettings?.[key] ?? DEFAULTS[key]);
-}

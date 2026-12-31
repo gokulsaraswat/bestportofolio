@@ -13,9 +13,43 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { SESSION_COOKIE, verifySessionToken, type SessionPayload } from '@/lib/session'
 import { hasPermission, type AdminSection } from '@/lib/permissions'
+import { db } from '@/lib/db'
 
+/**
+ * Verified session, rechecked against the DB on every call.
+ *
+ * The signed token alone is not trusted for role/mustChangePassword: a user
+ * deleted, demoted, or password-reset after sign-in would otherwise keep the
+ * token's role for up to SESSION_MAX_AGE (8 h). The token now only proves
+ * identity (`sub`); username/role/mustChangePassword come from the current
+ * AdminUser row, and a missing row means no session. If the DB read fails we
+ * fail closed (null) rather than fall back to the stale token claims. An
+ * empty stored role keeps the token's role, matching login's legacy
+ * empty-role fallback so a pre-roles admin account is not locked out; any
+ * non-empty stored role (incl. a demotion) always wins over the token.
+ *
+ * Note the edge proxy (src/proxy.ts) cannot do this lookup; it stays a
+ * coarse outer gate and these route-handler checks are the real authority.
+ */
 export async function getAdminSession(request: NextRequest): Promise<SessionPayload | null> {
-  return verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)
+  const token = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)
+  if (!token) return null
+  try {
+    const user = await db.adminUser.findUnique({
+      where: { id: token.sub },
+      select: { username: true, role: true, mustChangePassword: true },
+    })
+    if (!user) return null
+    return {
+      ...token,
+      username: user.username,
+      role: user.role || token.role,
+      mustChangePassword: user.mustChangePassword,
+    }
+  } catch (error) {
+    console.error('Admin session DB recheck error:', error)
+    return null
+  }
 }
 
 /**

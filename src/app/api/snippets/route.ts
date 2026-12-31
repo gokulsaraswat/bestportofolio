@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
-import { requireAdmin, requirePermission } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 
 function isLive(item: { published: boolean; scheduledAt: Date | null }, now: Date) {
   return item.published || (item.scheduledAt !== null && item.scheduledAt <= now)
@@ -20,7 +20,9 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search')
     const limit = searchParams.get('limit')
 
-    const isAdmin = !(await requireAdmin(request))
+    // Drafts only for roles that may use the snippets section (admin today);
+    // viewer/other editors get the public, published-only view.
+    const isAdmin = !(await requirePermission(request, 'snippets'))
     const now = new Date()
 
     if (isAdmin) {
@@ -93,6 +95,12 @@ export async function POST(request: NextRequest) {
     }
 
     const slug = body.slug || generateSlug(body.title)
+    if (!slug) {
+      return NextResponse.json(
+        { error: 'Title must contain letters or numbers to build a slug' },
+        { status: 400 }
+      )
+    }
 
     const snippet = await db.codeSnippet.create({
       data: {
@@ -120,6 +128,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(snippet, { status: 201 })
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json({ error: 'A snippet with this slug already exists' }, { status: 409 })
+    }
     console.error('Create snippet error:', error)
     await logOperation({ action: 'error', entityType: 'snippet', details: `Create snippet failed: ${error instanceof Error ? error.message : 'unknown'}` })
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

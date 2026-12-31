@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
-import { requireAdmin, requirePermission } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -46,7 +46,9 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get('category')
     const tag = searchParams.get('tag')
 
-    const isAdmin = !(await requireAdmin(request))
+    // Drafts (and the scheduled auto-publish flip) only for roles that may
+    // use the blogs section; viewer/other editors get the public view.
+    const isAdmin = !(await requirePermission(request, 'blogs'))
     const now = new Date()
 
     if (isAdmin) {
@@ -124,6 +126,12 @@ export async function POST(request: NextRequest) {
     }
 
     const slug = body.slug || generateSlug(body.title)
+    if (!slug) {
+      return NextResponse.json(
+        { error: 'Title must contain letters or numbers to build a slug' },
+        { status: 400 }
+      )
+    }
 
     const blog = await db.blogPost.create({
       data: {
@@ -156,6 +164,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(blog, { status: 201 })
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A blog with this slug already exists' },
+        { status: 409 }
+      )
+    }
     await logError('blog.create', error, { entityType: 'blog' })
     console.error('Create blog error:', error)
     return NextResponse.json(

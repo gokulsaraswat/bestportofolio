@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { requireAdmin, requireRole } from '@/lib/require-admin'
+import { requireRole } from '@/lib/require-admin'
 
 export async function GET(request: NextRequest) {
   try {
@@ -15,7 +15,10 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    if (await requireAdmin(request)) {
+    // Phone is admin-only: viewer/editor sessions get the public profile.
+    // (Profile editing and RAG settings are admin-only sections, so no
+    // legitimate non-admin consumer needs the number.)
+    if (await requireRole(request, 'admin')) {
       const { phone: _phone, ...publicProfile } = profile
       return NextResponse.json(publicProfile)
     }

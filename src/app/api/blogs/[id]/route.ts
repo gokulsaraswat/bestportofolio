@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
-import { requireAdmin, requirePermission } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 
 /**
  * Coerce a resourceLinks payload into a JSON string.
@@ -42,7 +42,8 @@ export async function GET(
     const { id } = await params
     const blog = await db.blogPost.findUnique({ where: { id } })
 
-    if (!blog || (!blog.published && await requireAdmin(request))) {
+    const isLive = !!blog && (blog.published || (blog.scheduledAt !== null && blog.scheduledAt <= new Date()))
+    if (!blog || (!isLive && await requirePermission(request, 'blogs'))) {
       return NextResponse.json(
         { error: 'Blog not found' },
         { status: 404 }
@@ -128,6 +129,12 @@ export async function PUT(
 
     return NextResponse.json(blog)
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A blog with this slug already exists' },
+        { status: 409 }
+      )
+    }
     await logError('blog.update', error, {
       entityType: 'blog',
       entityId: (await params).id,

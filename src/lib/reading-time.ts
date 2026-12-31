@@ -17,12 +17,3 @@ export function estimateReadingTime(content: string, wpm = 200): number {
   const words = text ? text.split(' ').filter(Boolean).length : 0
   return Math.max(1, Math.ceil(words / wpm))
 }
-
-/**
- * Format a word count with thousands separator.
- */
-export function formatWordCount(content: string): string {
-  if (!content) return '0'
-  const words = content.trim().split(/\s+/).filter(Boolean).length
-  return words.toLocaleString('en-US')
-}

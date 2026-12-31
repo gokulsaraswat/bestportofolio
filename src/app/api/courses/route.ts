@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { requirePermission } from '@/lib/require-admin'
 
 export async function GET(request: NextRequest) {
@@ -57,6 +57,12 @@ export async function POST(request: NextRequest) {
     }
 
     const slug = body.slug || generateSlug(body.title)
+    if (!slug) {
+      return NextResponse.json(
+        { error: 'Title must contain letters or numbers to build a slug' },
+        { status: 400 }
+      )
+    }
 
     const course = await db.course.create({
       data: {
@@ -70,6 +76,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(course, { status: 201 })
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A course with this slug already exists' },
+        { status: 409 }
+      )
+    }
     console.error('Create course error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

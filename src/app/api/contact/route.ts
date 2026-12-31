@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { getFeatureToggles } from '@/lib/site-settings'
 
 const LIMITS = { name: 80, email: 160, subject: 200, message: 4000 } as const
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function POST(request: NextRequest) {
   try {
+    const toggles = await getFeatureToggles()
+    if (toggles && !toggles.contactEnabled) {
+      return NextResponse.json({ error: 'Contact form is disabled' }, { status: 403 })
+    }
     const body = await request.json()
     const name = String(body.name ?? '').trim()
     const email = String(body.email ?? '').trim()

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation } from '@/lib/log-operation'
-import { requireAdmin, requirePermission } from '@/lib/require-admin'
+import { requirePermission } from '@/lib/require-admin'
 
 export async function GET(
   request: NextRequest,
@@ -11,7 +11,8 @@ export async function GET(
   try {
     const { id } = await params
     const snippet = await db.codeSnippet.findUnique({ where: { id } })
-    if (!snippet || (!snippet.published && await requireAdmin(request))) {
+    const isLive = !!snippet && (snippet.published || (snippet.scheduledAt !== null && snippet.scheduledAt <= new Date()))
+    if (!snippet || (!isLive && await requirePermission(request, 'snippets'))) {
       return NextResponse.json({ error: 'Snippet not found' }, { status: 404 })
     }
     return NextResponse.json(snippet)
@@ -65,6 +66,9 @@ export async function PUT(
     await logOperation({ action: 'update', entityType: 'snippet', entityId: id, details: `Updated snippet: ${snippet.title}`, actor: body.actor || 'admin' })
     return NextResponse.json(snippet)
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json({ error: 'A snippet with this slug already exists' }, { status: 409 })
+    }
     console.error('Update snippet error:', error)
     await logOperation({ action: 'error', entityType: 'snippet', details: `Update snippet failed: ${error instanceof Error ? error.message : 'unknown'}` })
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })

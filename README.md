@@ -244,18 +244,12 @@ portfolio/
 ├── supabase/
 │   └── migrations/
 │       └── 001_rag_schema.sql  # RAG tables (run in Supabase SQL Editor)
-├── upload/
-│   └── Gokul_Saraswat.pdf     # Resume PDF
-├── db/
-│   └── (legacy SQLite files removed — the app uses Supabase Postgres)
-├── seed.ts                    # Database seeder
 ├── Dockerfile                 # Multi-stage production Docker build
 ├── Caddyfile                  # Caddy reverse proxy config
 ├── .env.example               # Environment variable template
 ├── package.json               # Dependencies & scripts
 ├── tsconfig.json              # TypeScript configuration
 ├── next.config.ts             # Next.js (standalone output, security headers)
-├── tailwind.config.ts         # Tailwind CSS 4 configuration
 ├── postcss.config.mjs         # PostCSS config
 ├── eslint.config.mjs          # ESLint config
 └── components.json            # shadcn/ui config (New York style)

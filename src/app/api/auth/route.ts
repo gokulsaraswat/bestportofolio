@@ -8,6 +8,7 @@ import {
   sessionCookieOptions,
   verifySessionToken,
 } from '@/lib/session'
+import { getAdminSession } from '@/lib/require-admin'
 
 /**
  * Admin authentication.
@@ -21,7 +22,9 @@ import {
  */
 
 export async function GET(request: NextRequest) {
-  const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)
+  // DB-rechecked session: a deleted/demoted user must not keep reporting
+  // their token's old role to the admin UI.
+  const session = await getAdminSession(request)
   if (!session) {
     return NextResponse.json({ authenticated: false }, { status: 200 })
   }

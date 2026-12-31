@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
+import { getFeatureToggles } from '@/lib/site-settings'
 
 /**
  * ============================================================================
@@ -82,6 +83,16 @@ export async function POST(request: NextRequest) {
 
     const messages = body?.messages
 
+    // Server-side toggle: hiding the widget is not enforcement. Chat runs
+    // only when chatBotEnabled is on and enableRag was not switched off;
+    // a failed toggle read fails closed (same as /api/chat-status).
+    // Per-IP rate limiting lives in src/proxy.ts (20 requests / 10 min);
+    // the caps below bound what one allowed request can spend.
+    const toggles = await getFeatureToggles()
+    if (!toggles?.chatEnabled) {
+      return Response.json({ error: 'Chat is disabled' }, { status: 403 })
+    }
+
     if (!Array.isArray(messages) || messages.length === 0) {
       console.error('[CHAT] Invalid messages array')
 
@@ -120,6 +131,40 @@ export async function POST(request: NextRequest) {
     //---------------------------------------------------
     // Extract User Message
     //---------------------------------------------------
+
+    const MAX_MESSAGES = 20
+    const MAX_MESSAGE_CHARS = 4000
+    const MAX_TOTAL_CHARS = 24000
+    if (messages.length > MAX_MESSAGES) {
+      return Response.json(
+        { error: `Too many messages (max ${MAX_MESSAGES})` },
+        { status: 400 }
+      )
+    }
+    let totalChars = 0
+    for (const message of messages) {
+      if (
+        !message ||
+        typeof message !== 'object' ||
+        (message.role !== 'user' && message.role !== 'assistant') ||
+        typeof message.content !== 'string'
+      ) {
+        return Response.json({ error: 'Invalid message format' }, { status: 400 })
+      }
+      if (message.content.length > MAX_MESSAGE_CHARS) {
+        return Response.json(
+          { error: `Message too long (max ${MAX_MESSAGE_CHARS} characters)` },
+          { status: 413 }
+        )
+      }
+      totalChars += message.content.length
+    }
+    if (totalChars > MAX_TOTAL_CHARS) {
+      return Response.json(
+        { error: `Conversation too long (max ${MAX_TOTAL_CHARS} characters)` },
+        { status: 413 }
+      )
+    }
 
     const latestMessage = messages[messages.length - 1]
 

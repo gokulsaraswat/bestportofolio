@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { requirePermission } from '@/lib/require-admin'
 
 export async function GET(
@@ -73,6 +73,12 @@ export async function PUT(
 
     return NextResponse.json(course)
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A course with this slug already exists' },
+        { status: 409 }
+      )
+    }
     console.error('Update course error:', error)
     return NextResponse.json(
       { error: 'Internal server error' },

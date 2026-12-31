@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { logOperation } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
+import { getFeatureToggles } from '@/lib/site-settings'
 
 /**
  * Comments.
@@ -73,6 +74,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const toggles = await getFeatureToggles()
+    if (toggles && !toggles.commentsEnabled) {
+      return NextResponse.json({ error: 'Comments are disabled' }, { status: 403 })
+    }
     const body = await request.json()
     const { name, email, content, entityType, entityId } = body
 
@@ -149,14 +154,25 @@ export async function POST(request: NextRequest) {
 /** entityId is a slug for every commentable type. */
 async function entityExists(entityType: string, entityId: string): Promise<boolean> {
   switch (entityType) {
-    case 'blog':
-      return !!(await db.blogPost.findUnique({ where: { slug: entityId }, select: { id: true } }))
+    case 'blog': {
+      // Drafts are not commentable (also avoids confirming a draft slug exists).
+      const blog = await db.blogPost.findUnique({
+        where: { slug: entityId },
+        select: { published: true, scheduledAt: true },
+      })
+      return !!blog && (blog.published || (blog.scheduledAt !== null && blog.scheduledAt <= new Date()))
+    }
     case 'project':
       return !!(await db.project.findUnique({ where: { slug: entityId }, select: { id: true } }))
     case 'course':
       return !!(await db.course.findUnique({ where: { slug: entityId }, select: { id: true } }))
-    case 'snippet':
-      return !!(await db.codeSnippet.findUnique({ where: { slug: entityId }, select: { id: true } }))
+    case 'snippet': {
+      const snippet = await db.codeSnippet.findUnique({
+        where: { slug: entityId },
+        select: { published: true, scheduledAt: true },
+      })
+      return !!snippet && (snippet.published || (snippet.scheduledAt !== null && snippet.scheduledAt <= new Date()))
+    }
     default:
       return false
   }

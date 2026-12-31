@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireRole } from '@/lib/require-admin'
+import { parseSiteSettings } from '@/lib/site-settings'
 
 // ─── Mapping: settings UI keys → Profile model fields ────────────
 const PROFILE_FIELD_MAP: Record<string, string> = {
@@ -32,16 +33,19 @@ const SITE_SETTINGS_KEYS = new Set([
   'musicUrl', 'enableMusic',
 ])
 
-function parseSiteSettings(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw)
-    return typeof parsed === 'object' && parsed !== null ? parsed : {}
-  } catch {
-    return {}
-  }
-}
+// Keys an anonymous visitor may read: the presentational settings the public
+// site actually renders from, plus the public profile fields already exposed
+// by GET /api/profile. Everything else -- contactEmail and any unknown key
+// that ever landed in the siteSettings blob -- is admin-only. The admin
+// settings screen sends its session cookie and still receives the full set.
+const PUBLIC_SETTINGS_KEYS = new Set([
+  ...SITE_SETTINGS_KEYS,
+  ...Object.keys(PROFILE_FIELD_MAP),
+  'name', 'email', 'location',
+])
+PUBLIC_SETTINGS_KEYS.delete('contactEmail')
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const profile = await db.profile.findFirst()
     if (!profile) {
@@ -64,6 +68,12 @@ export async function GET() {
     result.name = profile.name
     result.email = profile.email
     result.location = profile.location
+
+    if (await requireRole(request, 'admin')) {
+      for (const key of Object.keys(result)) {
+        if (!PUBLIC_SETTINGS_KEYS.has(key)) delete result[key]
+      }
+    }
 
     return NextResponse.json(result)
   } catch (error) {

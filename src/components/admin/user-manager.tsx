@@ -191,7 +191,7 @@ export function UserManager() {
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">Admin role gets all permissions automatically. Only set checkboxes for non-admin roles.</p>
+            <p className="text-xs text-muted-foreground mt-2">Note: these checkboxes are stored but not yet enforced — access is decided by role alone until granular permissions are switched on. Admin role gets all sections automatically.</p>
           </div>
         </CardContent>
       </Card>

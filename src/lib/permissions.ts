@@ -10,8 +10,16 @@
  *   - A role may use a section only if the section is in its list.
  *   - Unknown roles get nothing (no nav section, every gated call refused).
  *   - `viewer` only has `dashboard`, which is read-only: no API write accepts it.
- *   - Content reads that are public anyway (blogs, projects, courses, snippets,
- *     including drafts for any signed-in session) are not gated per section.
+ *   - Draft reads follow the same map: only a role with the section (blogs /
+ *     snippets) sees unpublished items; viewer and other editors get the
+ *     public, published-only view.
+ *
+ * Granular `AdminUser.permissions` checkboxes (user-manager.tsx) are stored
+ * but deliberately NOT enforced: the role map above is the sole authority.
+ * Enforcing them needs an Ft decision first -- additive grants would suddenly
+ * activate any stale checked boxes (incl. backup/users/settings), while
+ * restrictive checks could lock existing editors out. Until then the UI
+ * labels them as not yet enforced; do not treat a checked box as access.
  */
 
 export const ADMIN_SECTIONS = [

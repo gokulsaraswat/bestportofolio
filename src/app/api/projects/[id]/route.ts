@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { pickFields } from '@/lib/pick-fields'
 import { Prisma } from '@prisma/client'
-import { generateSlug } from '@/lib/slug'
+import { generateSlug, isUniqueViolation } from '@/lib/slug'
 import { logOperation, logError } from '@/lib/log-operation'
 import { requirePermission } from '@/lib/require-admin'
 
@@ -122,6 +122,12 @@ export async function PUT(
 
     return NextResponse.json(project)
   } catch (error) {
+    if (isUniqueViolation(error)) {
+      return NextResponse.json(
+        { error: 'A project with this slug already exists' },
+        { status: 409 }
+      )
+    }
     console.error('Update project error:', error)
     await logError('project.update', error, { entityType: 'project' })
     return NextResponse.json(
