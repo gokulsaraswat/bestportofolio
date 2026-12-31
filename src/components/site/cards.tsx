@@ -48,7 +48,10 @@ export function AutoMedia({ src, alt, video }: { src: string; alt: string; video
     }, { threshold: 0.6, rootMargin: '-18% 0px -18% 0px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+    // src/isVideo change in place when filtering reuses the card:
+    // without deps the observer stayed on the old (or no) element
+    // and the new video never played/paused with visibility.
+  }, [src, isVideo])
   if (isVideo) return (
     <video ref={ref} src={src} muted loop playsInline preload="metadata" aria-label={alt}
       onMouseEnter={(e) => { if (window.matchMedia('(hover: hover)').matches) e.currentTarget.play().catch(() => {}) }}
@@ -150,6 +153,10 @@ export function ProjectCard({ project }: { project: Project }) {
     setHolding(false)
     if (holdTimer.current) clearTimeout(holdTimer.current)
     holdTimer.current = null
+    // Hold completed but release happened off-card: no click fires to
+    // consume heldRef, so the next genuine click was swallowed.
+    // The suppressing click, if any, lands immediately after release.
+    if (heldRef.current) setTimeout(() => { heldRef.current = false }, 400)
   }
   useEffect(() => endHold, [])
   const stack: string[] = (() => {

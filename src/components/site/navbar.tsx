@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
@@ -199,10 +199,34 @@ export function Navbar() {
     appSettings.announcementText.trim()
       ? appSettings.announcementText
       : ''
+  // Announcement text wraps on phones: its real height (not a fixed
+  // 44px) offsets the fixed header and pushes page content down via
+  // --announcement-h, or the bar covered the header/page title.
+  const announcementRef = useRef<HTMLDivElement>(null)
+  const [announcementH, setAnnouncementH] = useState(0)
+  useEffect(() => {
+    const el = announcementRef.current
+    if (!announcement || !el) {
+      setAnnouncementH(0)
+      document.documentElement.style.removeProperty('--announcement-h')
+      return
+    }
+    const apply = () => {
+      setAnnouncementH(el.offsetHeight)
+      document.documentElement.style.setProperty('--announcement-h', `${el.offsetHeight}px`)
+    }
+    apply()
+    const ro = new ResizeObserver(apply)
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      document.documentElement.style.removeProperty('--announcement-h')
+    }
+  }, [announcement])
   return (
     <>
       {announcement && (
-        <div className="fixed inset-x-0 top-0 z-[55] flex min-h-11 items-center justify-center bg-primary px-4 text-center text-xs font-medium text-primary-foreground">
+        <div ref={announcementRef} className="fixed inset-x-0 top-0 z-[55] flex min-h-11 items-center justify-center bg-primary px-4 text-center text-xs font-medium text-primary-foreground">
           {safeHref(appSettings.announcementUrl) ? (
             <a href={safeHref(appSettings.announcementUrl)!} className="inline-flex min-h-11 items-center underline-offset-2 hover:underline">{announcement}</a>
           ) : (
@@ -210,7 +234,7 @@ export function Navbar() {
           )}
         </div>
       )}
-      <header className={`fixed ${announcement ? 'top-11' : 'top-0'} left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
+      <header style={{ top: announcementH }} className={`fixed left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" aria-label={`${siteName} — home`} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-lg font-bold tracking-tight transition-opacity hover:opacity-80">
             {typeof appSettings.logoUrl === 'string' && safeHref(appSettings.logoUrl) ? (

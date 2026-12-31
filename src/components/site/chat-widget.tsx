@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { safeHref } from '@/lib/safe-url'
+import { loadPrefs, PREFS_EVENT, type VisitorPrefs } from '@/components/site/visitor-settings'
 
 interface ChatSource {
   title: string
@@ -128,7 +129,17 @@ export function ChatWidget() {
   // Floating hint text above the launcher (Ft): plain small text, no
   // background/bubble, always there while chat is closed, bold/unbold
   // + back-forth pulse on a 2s period. Reduced motion = static text.
-  const reduceMotion = useReducedMotion()
+  const osReduceMotion = useReducedMotion()
+  // Visitor Display-settings reduce-motion must stop the hint pulse
+  // too, not just the OS setting (music player already honours both).
+  const [visitorReduceMotion, setVisitorReduceMotion] = useState(false)
+  useEffect(() => {
+    setVisitorReduceMotion(loadPrefs().reduceMotion)
+    const onPrefs = (e: Event) => setVisitorReduceMotion((e as CustomEvent<VisitorPrefs>).detail.reduceMotion)
+    window.addEventListener(PREFS_EVENT, onPrefs)
+    return () => window.removeEventListener(PREFS_EVENT, onPrefs)
+  }, [])
+  const reduceMotion = osReduceMotion || visitorReduceMotion
   const [openSources, setOpenSources] = useState<Set<number>>(new Set())
   const [speakReplies, setSpeakReplies] = useState(false)
   const spokenRef = useRef(0)
@@ -171,6 +182,7 @@ export function ChatWidget() {
   const abortRef = useRef<AbortController | null>(null)
   const abortReasonRef = useRef<'timeout' | 'user' | null>(null)
   const launcherRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const stickToBottomRef = useRef(true)
   const wasOpenRef = useRef(false)
 
@@ -261,6 +273,12 @@ export function ChatWidget() {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Escape meant for another overlay (search, display settings,
+        // music) must not also close chat and yank focus to the
+        // launcher; only act when focus is in the panel or on <body>
+        // (clicked a non-focusable part of the panel).
+        const active = document.activeElement
+        if (active && active !== document.body && !panelRef.current?.contains(active)) return
         if (listening) stopListening()
         if ('speechSynthesis' in window) window.speechSynthesis.cancel()
         setOpen(false)
@@ -594,10 +612,11 @@ export function ChatWidget() {
       <AnimatePresence>
         {open && (
           <motion.div
+            ref={panelRef}
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+            transition={reduceMotion ? { duration: 0 } : { type: 'spring', damping: 25, stiffness: 300 }}
             className="glass-mirror fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-[min(560px,calc(100dvh-9.5rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl max-sm:landscape:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:landscape:h-[calc(100dvh-4.75rem)] md:bottom-6 md:right-6 md:h-[min(560px,calc(100dvh-6rem))]"
             role="dialog"
             aria-label="Chat — ask about Gokul's work"
@@ -625,8 +644,12 @@ export function ChatWidget() {
                 onClick={() => {
                   const next = !speakReplies
                   // Enabling must not read the welcome/last reply aloud;
-                  // only replies that arrive after the toggle speak.
-                  if (next) spokenRef.current = messages.length
+                  // only replies that arrive after the toggle speak. A
+                  // reply still streaming counts as arriving after: mark
+                  // one short so it speaks when it finishes.
+                  if (next) spokenRef.current = loading && messages[messages.length - 1]?.role === 'assistant'
+                    ? messages.length - 1
+                    : messages.length
                   setSpeakReplies(next)
                   try { localStorage.setItem('chat-speak-replies', next ? '1' : '0') } catch { /* noop */ }
                   if (!next && 'speechSynthesis' in window) window.speechSynthesis.cancel()

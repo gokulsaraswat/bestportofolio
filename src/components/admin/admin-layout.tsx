@@ -115,7 +115,7 @@ function ThemeToggle() {
 
 function SidebarContent({
   activeSection, onNavigate, onLogout, items, rail = false,
-  initialSearchOpen = false, onClose,
+  initialSearchOpen = false, onClose, onSearchEscape,
 }: {
   activeSection: Section
   onNavigate: (section: Section) => void
@@ -125,12 +125,22 @@ function SidebarContent({
   /** Only after an explicit search tap (tablet rail overlay). */
   initialSearchOpen?: boolean
   onClose?: () => void
+  /** Escape with an empty filter in the rail overlay: close the
+      overlay itself, not just this instance's search field. */
+  onSearchEscape?: () => void
 }) {
   // Search is opt-in only: never rendered (hence never auto-focused by
   // the drawer) until the admin taps the search icon. Ft bug: opening
   // nav auto-opened search/keyboard because Radix focuses the first
   // focusable element, which was this input.
   const [searchOpen, setSearchOpen] = useState(initialSearchOpen)
+  const railSearchRef = React.useRef<HTMLButtonElement>(null)
+  // Closing the rail overlay unmounts the focused search field:
+  // hand focus back to the rail search button, not <body>.
+  const closeRailSearch = () => {
+    setSearchOpen(false)
+    requestAnimationFrame(() => railSearchRef.current?.focus())
+  }
   const [filter, setFilter] = useState('')
   const [pins, setPins] = useState<Section[]>([])
   React.useEffect(() => {
@@ -138,7 +148,9 @@ function SidebarContent({
       const raw: unknown = JSON.parse(localStorage.getItem('portfolio-admin-pins') || '[]')
       if (Array.isArray(raw)) {
         const valid = new Set(items.map((i) => i.id))
-        setPins(raw.filter((id): id is Section => typeof id === 'string' && valid.has(id as Section)))
+        // Dedupe: a duplicated stored pin rendered the section twice
+        // (duplicate React keys) in every sidebar instance.
+        setPins([...new Set(raw.filter((id): id is Section => typeof id === 'string' && valid.has(id as Section)))])
       }
     } catch { /* storage blocked */ }
     // Rail + laptop + drawer instances are all mounted: a pin in one
@@ -194,7 +206,7 @@ function SidebarContent({
         )}
       </div>
       {rail && (
-        <button type="button" aria-label="Search sections" aria-expanded={searchOpen}
+        <button type="button" ref={railSearchRef} aria-label="Search sections" aria-expanded={searchOpen}
           onClick={() => setSearchOpen(true)}
           className="mx-auto mb-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
           <Search className="h-[18px] w-[18px]" aria-hidden />
@@ -207,7 +219,7 @@ function SidebarContent({
             <span className="sr-only">Filter admin sections</span>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <input type="search" autoFocus value={filter} onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') { if (filter) setFilter(''); else setSearchOpen(false) } }}
+              onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); if (filter) setFilter(''); else if (onSearchEscape) onSearchEscape(); else setSearchOpen(false) } }}
               placeholder="Find a section"
               className="h-10 w-full rounded-full border border-border bg-background/60 pl-9 pr-10 text-sm outline-none placeholder:text-muted-foreground focus:border-primary/60" />
             {filter && (
@@ -281,13 +293,13 @@ function SidebarContent({
     return (
       <>
         {content}
-        <button type="button" aria-label="Close section search" onClick={() => setSearchOpen(false)}
+        <button type="button" aria-label="Close section search" onClick={closeRailSearch}
           className="fixed inset-0 z-40 cursor-default bg-black/30" />
         <div className="fixed inset-y-0 left-14 z-50 w-[min(17rem,calc(100vw-3.5rem))] border-r shadow-2xl"
           role="dialog" aria-label="Search sections"
-          onKeyDown={(e) => { if (e.key === 'Escape') setSearchOpen(false) }}>
+          onKeyDown={(e) => { if (e.key === 'Escape') closeRailSearch() }}>
           <SidebarContent activeSection={activeSection} items={items} onLogout={onLogout}
-            initialSearchOpen onClose={() => setSearchOpen(false)}
+            initialSearchOpen onClose={closeRailSearch} onSearchEscape={closeRailSearch}
             onNavigate={(s) => { setSearchOpen(false); onNavigate(s) }} />
         </div>
       </>

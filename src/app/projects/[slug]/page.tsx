@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams } from 'next/navigation'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import { ContentRenderer } from '@/components/content/content-renderer'
 import { ThemedCodeBlock } from '@/components/site/themed-code-block'
@@ -311,6 +311,7 @@ export default function ProjectDetailPage() {
   const [loadError, setLoadError] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [activeTab, setActiveTab] = useState('overview')
+  const reduceMotion = useReducedMotion()
   const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -477,13 +478,16 @@ export default function ProjectDetailPage() {
               <div className="filter-row -mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2" role="region" aria-label="Project media, swipe">
                 {safeMediaSrc(project.videoUrl) && (
                   <div className="aspect-video w-[92%] shrink-0 snap-center overflow-hidden rounded-3xl bg-black sm:w-[80%]">
-                    <video src={safeMediaSrc(project.videoUrl)!} controls autoPlay muted loop playsInline className="h-full w-full object-contain" />
+                    <video src={safeMediaSrc(project.videoUrl)!} controls autoPlay={!reduceMotion} muted loop playsInline className="h-full w-full object-contain" />
                   </div>
                 )}
+                {/* Rail clips never autoplay: all of them playing at
+                    once (mostly off-screen) burned data/battery and
+                    ignored reduced motion; controls remain. */}
                 {allImages.map((src, i) => (
                   <div key={src + i} className="aspect-video w-[92%] shrink-0 snap-center overflow-hidden rounded-3xl bg-muted sm:w-[80%]">
                     {/\.(mp4|webm|mov)(\?|$)/i.test(src) ? (
-                      <video src={src} autoPlay muted loop playsInline controls preload="metadata" className="h-full w-full object-cover" aria-label={`${project.title} clip ${i + 1}`} />
+                      <video src={src} muted loop playsInline controls preload="metadata" className="h-full w-full object-cover" aria-label={`${project.title} clip ${i + 1}`} />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element -- admin screenshot/GIF
                       <img src={src} alt={`${project.title} ${i + 1}`} loading="lazy" decoding="async" className="ken-burns h-full w-full object-cover" />

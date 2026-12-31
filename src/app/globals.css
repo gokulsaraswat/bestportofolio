@@ -239,6 +239,11 @@ html {
   .hero-3d-placeholder { animation: none; }
 }
 
+/* Admin announcement bar (fixed, wraps on phones): Navbar publishes
+   its measured height; page content shifts below it instead of
+   sliding under the fixed header. 0 when no announcement. */
+#main-content { margin-top: var(--announcement-h, 0px); }
+
 /* One-line filter rows: scroll horizontally, never wrap. */
 .filter-row {
   flex-wrap: nowrap;

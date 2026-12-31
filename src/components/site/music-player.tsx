@@ -336,7 +336,7 @@ export function MusicPlayer() {
           const listNow = playlistRef.current
           if (repeatRef.current === 'one') {
             audio!.currentTime = 0
-            void audio!.play().catch(() => setPlaying(false))
+            void audio!.play().catch(() => { setPlaying(false); setBuffering(false) })
             return
           }
           const atEnd = indexRef.current >= listNow.length - 1
@@ -391,6 +391,9 @@ export function MusicPlayer() {
         audio.currentTime = Math.min(pending, Math.max(0, audio.duration - 1))
         pendingPositionRef.current = null
       }
+      // A track that errored stays in the error state: play() alone
+      // never retries the load, so Play looked dead. Reload first.
+      if (audio.error) { setError(null); audio.load() }
       setBuffering(true)
       const seq = ++playSeqRef.current
       void audio.play().catch(() => {
@@ -449,10 +452,13 @@ export function MusicPlayer() {
   // effect may not have landed yet on a fast (cached-settings) load,
   // which would start music a visitor had hidden / data-saver on.
   useEffect(() => {
-    if (arrivalDoneRef.current || settings.loading || !enabled || visitorHidden || !track) return
-    if (pathname?.startsWith('/admin')) return
-    if (window.self !== window.top) return // preview/embed: no autoplay attempt
+    if (arrivalDoneRef.current || settings.loading || !track) return
+    // Decide once, at arrival: landing on /admin (or hidden/disabled/
+    // embedded) must not leave the attempt armed, or navigating to a
+    // public page later restarted music the visitor had paused.
     arrivalDoneRef.current = true
+    if (!enabled || visitorHidden || pathname?.startsWith('/admin')) return
+    if (window.self !== window.top) return // preview/embed: no autoplay attempt
     if (!loadPrefs().hideMusic && !isDataSaver()) play()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.loading, enabled, visitorHidden, track, pathname])

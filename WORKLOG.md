@@ -12,6 +12,13 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2027-01-01 human-eye 5 (main, Ft, no deploy)
+- Ask: visitor reduce-motion pref now stops hint pulse + panel spring (was OS-only); Escape closes chat only when focus is in panel/body (no longer steals Escape/focus from search/settings/music); enabling speak-replies mid-stream speaks that reply when it finishes.
+- Music: arrival autoplay decided once — landing on /admin (or hidden/disabled/embed) no longer leaves it armed to restart paused music on later public navigation; Play after a track error reloads the element (was dead); repeat-one failure clears buffering. Orb/mini/full + 10/15/20 unchanged.
+- Admin: tablet rail search overlay Escape closes the overlay (was closing only the inner field, focus lost to body) and returns focus to rail search button; duplicated stored pins deduped (duplicate rows/keys).
+- Cards/detail: AutoMedia observer rebinds when filtering swaps src/type; completed hold released off-card no longer swallows next click; project media rail clips no longer all autoplay off-screen, hero video respects reduced motion.
+- Navbar: announcement bar measured (wraps taller than 44px on phones) — header top + #main-content margin follow --announcement-h instead of covering header/page title.
+
 ## 2027-01-01 human-eye Ask/music/admin/GATE fix round (main, Ft)
 - Breaking TS fixed: chat speak-replies effect used messages/loading before declaration; OAuth identities unknown[] type. Latest-ref writes moved to effects (eslint react-hooks/refs 5 errors -> 0).
 - Ask: hint/launcher admin labels capped (nowrap overflow on phone), long-word messages wrap anywhere, landscape-phone panel uses full height above thumb nav. Hint stays plain small bold/unbold 2s pulse, no background, click opens.
