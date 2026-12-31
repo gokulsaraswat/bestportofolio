@@ -209,7 +209,7 @@ export const SITE_SETTINGS = {
   showRelatedContent: b(true),
   showToc: b(true),
   showBreadcrumbs: b(true),
-  showReadingProgress: b(true),
+  showReadingProgress: b(false), // Ft: NO scroll progress bar by default
   showViewCounter: b(true),
   enableAutoEmbeds: b(true),
   // Reading list: per-device save-for-later (src/lib/reading-list.ts).
@@ -322,6 +322,14 @@ export const SITE_SETTINGS = {
   // Ft: human, lightly comic replies with links (train via chatSystemPromptExtra).
   chatTone: e('comic', ['comic', 'human', 'professional']),
   enableLanguages: b(true),
+  // Home section drag order (admin Sections tab), comma list of keys.
+  homeSectionOrder: s('hero,proof,projects,stack,writing,snippets,apps,videos,contact'),
+  // Full-screen error/offline media (video/GIF/SVG/image) + headings.
+  errorMediaUrl: s(''),
+  offlineMediaUrl: s(''),
+  errorHeading: s(''),
+  offlineHeading: s(''),
+  enablePageTransition: b(true),
   chatModel: e('gemini-2.5-flash', ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash']),
   chatSystemPromptExtra: s('', false, 4000),
   chatMaxWords: n(200, 50, 1000),

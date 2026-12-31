@@ -96,12 +96,15 @@ export default function ProjectsPage() {
                 placeholder="Search"
                 label="Search projects"
               />
-              <FilterSelect
-                label="Personal or office"
-                value={kind}
-                onChange={(v) => { setKind(v); resetPage() }}
-                options={[{ value: '', label: 'Personal + Office' }, { value: 'personal', label: 'Personal' }, { value: 'office', label: 'Office' }]}
-              />
+              <div className="flex shrink-0 rounded-full bg-muted p-1" role="group" aria-label="Office or personal projects">
+                {([['', 'All'], ['office', '🏢 Office'], ['personal', '🧑‍💻 Personal']] as const).map(([value, label]) => (
+                  <button key={value || 'all'} type="button" aria-pressed={kind === value}
+                    onClick={() => { setKind(value); resetPage() }}
+                    className={`min-h-11 whitespace-nowrap rounded-full px-3 text-xs font-semibold transition-all active:scale-95 ${kind === value ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               <FilterSelect
                 label="Filter by featured"
                 value={featuredOnly}

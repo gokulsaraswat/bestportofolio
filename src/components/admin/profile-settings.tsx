@@ -582,6 +582,45 @@ export function ProfileSettings() {
         {activeTab === "sections" && (
           <div className="space-y-2">
             <Heading>Home sections — hide / edit</Heading>
+            <Note>Drag to reorder home sections (phone, tablet, laptop — same order everywhere).</Note>
+            <div className="space-y-1.5">
+              {(() => {
+                const labels: Record<string, string> = { hero: 'Hero', proof: 'Proof strip', projects: 'Projects', stack: 'Stack', writing: 'Writing & courses', snippets: 'Snippets', apps: 'Also building', videos: 'Latest videos', contact: 'Contact close' }
+                const order = String(settings.homeSectionOrder ?? 'hero,proof,projects,stack,writing,snippets,apps,videos,contact').split(',').map((k) => k.trim()).filter((k) => k in labels)
+                for (const k of Object.keys(labels)) if (!order.includes(k)) order.push(k)
+                return order.map((key, i) => (
+                  <div key={key} draggable
+                    onDragStart={(e) => e.dataTransfer.setData('text/plain', key)}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault()
+                      const dragged = e.dataTransfer.getData('text/plain')
+                      if (!dragged || dragged === key) return
+                      const next = order.filter((k) => k !== dragged)
+                      next.splice(i, 0, dragged)
+                      us('homeSectionOrder', next.join(','))
+                    }}
+                    className="flex min-h-11 cursor-grab items-center gap-3 rounded-full border px-4 text-sm font-medium active:cursor-grabbing">
+                    <span aria-hidden="true" className="text-muted-foreground">⠿</span>
+                    <span className="flex-1">{labels[key]}</span>
+                    <button type="button" aria-label={`Move ${labels[key]} up`} disabled={i === 0}
+                      className="grid h-11 w-11 place-items-center rounded-full disabled:opacity-30"
+                      onClick={() => { const next = [...order]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; us('homeSectionOrder', next.join(',')) }}>↑</button>
+                    <button type="button" aria-label={`Move ${labels[key]} down`} disabled={i === order.length - 1}
+                      className="grid h-11 w-11 place-items-center rounded-full disabled:opacity-30"
+                      onClick={() => { const next = [...order]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; us('homeSectionOrder', next.join(',')) }}>↓</button>
+                  </div>
+                ))
+              })()}
+            </div>
+            <Heading>Error / offline full-screen</Heading>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="errorMediaUrl" label="Error media (video / GIF / SVG / image URL)" placeholder="https://…/oops.mp4" />
+              <Text ctx={ctx} k="offlineMediaUrl" label="Offline media (video / GIF / SVG / image URL)" placeholder="https://…/offline.gif" />
+              <Text ctx={ctx} k="errorHeading" label="Error heading" placeholder="Something went wrong" />
+              <Text ctx={ctx} k="offlineHeading" label="Offline heading" placeholder="You're offline" />
+            </div>
+            <Toggle ctx={ctx} k="enablePageTransition" label="Smooth page transitions" />
             <Toggle ctx={ctx} k="showProof" label="Proof counts strip" />
             <Toggle ctx={ctx} k="showStack" label="Stack section" />
             <Toggle ctx={ctx} k="showWriting" label="Writing & courses section" />
@@ -699,7 +738,7 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="maintenanceMode" label="Maintenance mode" desc="Visitors see the message below; /admin stays open" />
             <Text ctx={ctx} k="maintenanceMessage" label="Maintenance Message" wide />
             <Heading>Stats & contact email</Heading>
-            <Toggle ctx={ctx} k="showAdminLink" label="Admin link in footer" desc="Off (default) hides Admin/Super Admin from public footer" />
+            <Toggle ctx={ctx} k="showAdminLink" label="Sign-in link in footer" desc="Off (default) keeps the footer clean" />
             <Toggle ctx={ctx} k="showAdminLogin" label="Discreet admin login" desc="Tiny synonym link: phone More menu + footer, laptop top bar" />
             <Text ctx={ctx} k="adminLoginLabel" label="Admin Login Label (synonym)" />
             <Toggle ctx={ctx} k="showVisitorCount" label="Visitor counter" desc="Counts sessions, shown in footer" />
@@ -803,6 +842,14 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="enableJsonFeed" label="JSON Feed (/feed.json)" desc="For feed readers that prefer JSON over XML" />
             <Toggle ctx={ctx} k="enableHealthEndpoint" label="Health endpoint (/api/health)" desc="Public status + feature flags for uptime checks; no private data" />
             <Toggle ctx={ctx} k="enableLlmsTxt" label="llms.txt" />
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[['RSS feed', '/feed.xml'], ['JSON feed', '/feed.json'], ['Sitemap', '/sitemap.xml'], ['robots.txt', '/robots.txt'], ['llms.txt', '/llms.txt']].map(([label, href]) => (
+                <a key={href} href={href} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium transition-transform hover:scale-[1.03] active:scale-95">
+                  {label}
+                </a>
+              ))}
+            </div>
           </div>
         )}
 

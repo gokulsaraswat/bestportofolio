@@ -52,6 +52,7 @@ export async function GET(request: NextRequest) {
     role: session.role,
     mustChangePassword: session.mustChangePassword === true,
     permissions: parsePermissionGrants(session.permissions),
+    identities: session.identities ?? [],
   })
 }
 

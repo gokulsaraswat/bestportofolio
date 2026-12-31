@@ -52,7 +52,7 @@ import { SnippetManager } from './snippet-manager'
 import { CommentManager } from './comment-manager'
 import OperationLogsViewer from "./operation-logs-viewer";
 import { BlogIdeasManager } from './blog-ideas-manager'
-import { hasPermission, type AdminSection } from '@/lib/permissions'
+import { hasPermission, roleLabel, type AdminSection } from '@/lib/permissions'
 
 type Section = 'dashboard' | 'blogs' | 'blog-ideas' | 'projects' | 'courses' | 'snippets' | 'messages' | 'comments' | 'todos' | 'backup' | 'rag-bot' | 'users' | 'settings' | 'logs';
 
@@ -385,9 +385,9 @@ export function AdminLayout({ onLogout, role = 'admin', permissions }: { onLogou
                 <div>
                   <div className="flex items-center gap-2">
                     <h1 className="text-2xl font-bold tracking-tight">{sectionTitle}</h1>
-                    {role !== 'admin' && (
+                    {role !== 'owner' && role !== 'admin' && (
                       <Badge variant="secondary" className="text-xs">
-                        {role.replace(/_/g, ' ')}
+                        {roleLabel(role)}
                       </Badge>
                     )}
                   </div>

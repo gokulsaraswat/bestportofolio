@@ -31,13 +31,13 @@ export function BackToTop() {
           type="button"
           onClick={scrollToTop}
           aria-label="Back to top"
-          className="fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-40 md:bottom-40 md:right-6 flex h-11 w-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/20 ring-1 ring-primary/20 hover:scale-110 hover:shadow-xl transition-all"
+          className="glass-mirror fixed bottom-[calc(8.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-10 w-10 items-center justify-center rounded-full text-primary transition-transform hover:scale-110 active:scale-90 md:bottom-40 md:right-6"
           initial={{ opacity: 0, scale: 0.5, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.5, y: 20 }}
           transition={{ duration: 0.2 }}
         >
-          <ArrowUp className="h-5 w-5" />
+          <ArrowUp className="h-4 w-4" />
         </motion.button>
       )}
     </AnimatePresence>

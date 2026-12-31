@@ -20,6 +20,8 @@ export interface SessionPayload {
   mustChangePassword?: boolean
   /** Stored granular grants JSON (AdminUser.permissions), DB-rechecked. */
   permissions?: string
+  /** Linked sign-in providers (google/github/email) for this account. */
+  identities?: string[]
   iat: number
   exp: number
 }

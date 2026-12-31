@@ -44,6 +44,10 @@ const CustomCursor = dynamic(
   () => import('@/components/site/site-effects').then(m => m.CustomCursor),
   { ssr: false },
 )
+const ProgressSync = dynamic(
+  () => import('@/components/site/progress-sync').then(m => m.ProgressSync),
+  { ssr: false },
+)
 const BackToTop = dynamic(
   () => import('@/components/site/back-to-top').then(m => m.BackToTop),
   { ssr: false },
@@ -62,6 +66,7 @@ export function LazyWidgets() {
       <SiteSettingsApplier />
       <Particles />
       <CustomCursor />
+      <ProgressSync />
     </>
   )
 }

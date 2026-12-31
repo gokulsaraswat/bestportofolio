@@ -27,6 +27,7 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
   const [me, setMe] = useState<string | null>(null)
   const [like, setLike] = useState<{ count: number; liked: boolean }>({ count: 0, liked: false })
   const [likeBusy, setLikeBusy] = useState(false)
+  const [burst, setBurst] = useState(0)
 
   const fetchComments = useCallback(async () => {
     setLoadError(false)
@@ -87,8 +88,23 @@ export function CommentSection({ entityType, entityId }: { entityType: string; e
     <motion.section initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
       className="mt-8" aria-label="Comments">
       <div className="flex items-center gap-2">
-        <button type="button" onClick={toggleLike} aria-pressed={like.liked} aria-label="Like"
-          className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-all active:scale-90 ${like.liked ? 'bg-rose-500/15 text-rose-500' : 'bg-muted/60 hover:bg-rose-500/10 hover:text-rose-500'}`}>
+        <button type="button" onClick={() => { if (!like.liked) setBurst((b) => b + 1); toggleLike() }} aria-pressed={like.liked} aria-label="Like"
+          className={`relative inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-all active:scale-90 ${like.liked ? 'bg-rose-500/15 text-rose-500' : 'bg-muted/60 hover:bg-rose-500/10 hover:text-rose-500'}`}>
+          <AnimatePresence>
+            {burst > 0 && (
+              <span key={burst} className="pointer-events-none absolute left-4 top-1/2" aria-hidden="true">
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <motion.span key={i} className="absolute text-rose-500"
+                    initial={{ x: 0, y: 0, scale: 0.4, opacity: 1 }}
+                    animate={{ x: Math.cos((i / 6) * Math.PI * 2) * 30, y: Math.sin((i / 6) * Math.PI * 2) * 26 - 12, scale: [0.4, 1.1, 0.6], opacity: [1, 1, 0], rotate: (i - 3) * 24 }}
+                    transition={{ duration: 0.75, ease: 'easeOut' }}
+                    onAnimationComplete={() => { if (i === 5) setBurst(0) }}>
+                    <Heart className="h-3.5 w-3.5 fill-current" />
+                  </motion.span>
+                ))}
+              </span>
+            )}
+          </AnimatePresence>
           <motion.span animate={like.liked ? { scale: [1, 1.5, 1], rotate: [0, -12, 0] } : { scale: 1 }} transition={{ duration: 0.35 }}>
             <Heart className={`h-4.5 w-4.5 ${like.liked ? 'fill-current' : ''}`} />
           </motion.span>

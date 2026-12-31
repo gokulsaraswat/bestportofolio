@@ -244,3 +244,10 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
 - PWA offline: SW v3 precaches sections, visited blog/course pages offline (cap 80), manifest shortcuts Courses/Saved; APK = Bubblewrap TWA doc. Backup manual export (existing) documented. Social sync + analytics links. Contact hidden Turnstile (env-gated invisible) + honeypot.
 - Later per Ft: domain, SEO/AEO/agentic, sample removal on production final say.
 - Tests: bun transpile all changed TS/TSX, unit i18n/permissions/video-preview/LaTeX, sw syntax, diff-check. No Next build (NODE_AUTH_TOKEN absent).
+
+## 2027-01-01 Ft best-now round 2 (local; deploy still daily-limit blocked)
+- One account link Google+GitHub+email: Supabase auto-links same verified email; linked providers captured in session + /api/auth. Visitor benefits: saved/recent progress syncs to account across devices (/api/progress, merge-union, guests unchanged); like heart-burst, comment login pill (existing), login benefits line.
+- Blog time+TOC (existing, verified), project Office/Personal cute toggle pills, home sections admin drag reorder (CSS order, all devices) + up/down buttons, font picker both admin+visitor (visitor wins), cursor effect admin+visitor on/off, smooth spring page transition (admin toggle, reduced-motion safe).
+- Error/offline/404/denied: full-screen crazy transparent animated GS SVG + glass card, admin video/GIF/SVG/image + headings, phone/tablet/laptop.
+- RSS/feed/sitemap/robots/llms admin links (SEO tab, existing toggles), keyboard shortcuts (existing overlay), print (existing), back-to-top small glass, NO scroll progress bar by default, share (existing native/copy/social), voice search mic, loading skeleton blurred bg + GS animation.
+- Audit passes: routes, settings wiring (consumer+admin per new key), Admin-words UI sweep, TODO/console sweep, transpile all changed.

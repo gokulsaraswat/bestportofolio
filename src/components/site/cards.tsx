@@ -358,11 +358,12 @@ export function CourseCard({ course }: { course: Course }) {
 
 export function LoadingCards({ count = 3 }: { count?: number }) {
   return (
-    <div>
-      <div className="gs-loader" role="status" aria-label="Loading">
+    <div className="relative overflow-hidden rounded-3xl">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-primary/15 via-transparent to-primary/10 backdrop-blur-md" aria-hidden="true" />
+      <div className="gs-loader relative" role="status" aria-label="Loading">
         <span>G</span><span>S</span>
       </div>
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="relative grid gap-4 px-1 pb-2 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }).map((_, i) => (
         <Card key={i} className="rounded-none border-x-0 border-t-0 border-b border-border/60 bg-transparent shadow-none"><CardContent className="px-0 py-5 space-y-3">
           <Skeleton className="h-32 w-full rounded" />

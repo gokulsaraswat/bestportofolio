@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Search, FileText, FolderKanban, GraduationCap, Code2, ArrowRight,
+  Search, FileText, FolderKanban, GraduationCap, Code2, ArrowRight, Mic,
 } from 'lucide-react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { SAMPLE_BLOGS, SAMPLE_PROJECTS, SAMPLE_COURSES, SAMPLE_SNIPPETS } from '@/lib/sample-content'
@@ -59,6 +59,23 @@ async function loadSearchLists(): Promise<SearchLists | null> {
 export function GlobalSearch() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const [listening, setListening] = useState(false)
+  const voiceSearch = () => {
+    const w = window as unknown as { SpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void }; webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null; start: () => void } }
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition
+    if (!Ctor) return
+    const rec = new Ctor()
+    rec.lang = document.documentElement.lang || 'en-IN'
+    rec.interimResults = true
+    rec.onresult = (e) => {
+      const text = Array.from(e.results).map((r) => r[0]?.transcript ?? '').join(' ').trim()
+      if (text) setQuery(text)
+    }
+    rec.onend = () => setListening(false)
+    rec.onerror = () => setListening(false)
+    setListening(true)
+    try { rec.start() } catch { setListening(false) }
+  }
   const [results, setResults] = useState<SearchResult[]>([])
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState(false)
@@ -213,9 +230,13 @@ export function GlobalSearch() {
               aria-expanded={results.length > 0}
               aria-controls="global-search-results"
               aria-activedescendant={results.length > 0 ? `global-search-option-${activeIndex}` : undefined}
-              className="flex-1 bg-transparent py-3 px-3 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
+              className="min-w-0 flex-1 bg-transparent py-3 px-3 text-base outline-none placeholder:text-muted-foreground sm:text-sm"
               autoFocus
             />
+            <button type="button" onClick={voiceSearch} aria-label="Voice search" aria-pressed={listening}
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full transition-all active:scale-90 ${listening ? 'animate-pulse bg-rose-500/15 text-rose-500' : 'text-muted-foreground hover:bg-primary/10 hover:text-primary'}`}>
+              <Mic className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Results */}

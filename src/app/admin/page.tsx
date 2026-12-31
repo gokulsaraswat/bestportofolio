@@ -160,7 +160,7 @@ function LoginForm({ onSuccess }: { onSuccess: (s: Session) => void }) {
             <Lock className="h-7 w-7 text-primary-foreground" />
           </motion.div>
           <CardTitle className="text-xl">Welcome in ✨</CardTitle>
-          <CardDescription>Anyone can sign in — owner &amp; employees get their tools, customers just look around.</CardDescription>
+          <CardDescription>Anyone can sign in — saved pages, likes, comments &amp; progress follow you everywhere.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4">

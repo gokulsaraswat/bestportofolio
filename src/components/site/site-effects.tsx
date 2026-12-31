@@ -104,7 +104,8 @@ export function CustomCursor() {
   const prefsTick = usePrefsTick()
   const dotRef = useRef<HTMLDivElement>(null)
   const ringRef = useRef<HTMLDivElement>(null)
-  const enabled = settings.enableCustomCursor === true
+  const visitorCursor = loadPrefs().cursorEffect
+  const enabled = visitorCursor !== null && visitorCursor !== undefined ? visitorCursor : settings.enableCustomCursor === true
   const magnetic = settings.cursorMagneticSnap !== false
 
   useEffect(() => {

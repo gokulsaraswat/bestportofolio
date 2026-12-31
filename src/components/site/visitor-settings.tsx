@@ -33,6 +33,10 @@ export interface VisitorPrefs {
   musicExpandSeconds: 0 | 10 | 15 | 20
   /** '' = auto (IP: India -> Hindi, else English). */
   language: string
+  /** '' = admin font; else visitor pick wins. */
+  font: string
+  /** null = follow admin cursor setting. */
+  cursorEffect: boolean | null
 }
 
 export const PREFS_KEY = 'portfolio-visitor-prefs'
@@ -40,7 +44,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green', customColour: '#4caf7d', language: '' }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false, musicExpandSeconds: 0, textScale: 1, colourMode: 'green', customColour: '#4caf7d', language: '', font: '', cursorEffect: null }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -62,6 +66,8 @@ export function loadPrefs(): VisitorPrefs {
       colourMode: (['blue', 'purple', 'rose', 'amber', 'teal', 'cyan', 'lime', 'orange', 'pink', 'indigo', 'custom'] as const).includes(raw.colourMode as never) ? raw.colourMode as VisitorPrefs['colourMode'] : 'green',
       customColour: typeof raw.customColour === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.customColour) ? raw.customColour : '#4caf7d',
       language: typeof raw.language === 'string' && /^[a-z]{2}$/.test(raw.language) ? raw.language : '',
+      font: typeof raw.font === 'string' && ['geist', 'inter', 'system', 'serif', 'mono'].includes(raw.font) ? raw.font : '',
+      cursorEffect: raw.cursorEffect === true ? true : raw.cursorEffect === false ? false : null,
     }
   } catch {
     return DEFAULTS
@@ -360,6 +366,27 @@ export function VisitorSettings() {
         )}
 
         <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Type className="h-4 w-4 text-primary" aria-hidden />Font</span>
+          <div className="filter-row flex max-w-[72%] gap-1.5" role="group" aria-label="Font">
+            <button type="button" aria-pressed={!prefs.font} className={chip(!prefs.font)} onClick={() => update({ ...prefs, font: '' })}>Site</button>
+            {(['geist', 'inter', 'system', 'serif', 'mono'] as const).map((f) => (
+              <button key={f} type="button" aria-pressed={prefs.font === f} className={chip(prefs.font === f)}
+                onClick={() => update({ ...prefs, font: f })}>{f[0].toUpperCase() + f.slice(1)}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Wind className="h-4 w-4 text-primary" aria-hidden />Cursor effect</span>
+          <div className="flex gap-1.5" role="group" aria-label="Cursor effect">
+            {([[null, 'Site'], [true, 'On'], [false, 'Off']] as const).map(([value, label]) => (
+              <button key={label} type="button" aria-pressed={prefs.cursorEffect === value} className={chip(prefs.cursorEffect === value)}
+                onClick={() => update({ ...prefs, cursorEffect: value })}>{label}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className={row}>
           <span className="flex items-center gap-2 text-sm font-medium"><RotateCcw className="h-4 w-4 text-primary" aria-hidden />Reset</span>
           <button type="button" className={chip(false)} onClick={() => { update(DEFAULTS); const d = appSettings.defaultTheme === 'light' || appSettings.defaultTheme === 'system' ? appSettings.defaultTheme : 'dark'; try { localStorage.setItem(THEME_DEFAULT_KEY, d) } catch { /* noop */ } setTheme(d) }}>
             Defaults
@@ -436,7 +463,7 @@ export function SiteSettingsApplier() {
     } else {
       root.style.removeProperty('--accent')
     }
-    const fontKey = String(settings.fontFamily ?? 'geist')
+    const fontKey = loadPrefs().font || String(settings.fontFamily ?? 'geist')
     const stack = Object.hasOwn(FONT_STACKS, fontKey) ? FONT_STACKS[fontKey] : undefined
     if (stack) root.style.setProperty('--site-font', stack)
     else root.style.removeProperty('--site-font')

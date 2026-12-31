@@ -220,15 +220,21 @@ export default function Home() {
   const showHeroGif = heroBgType === 'gif' && !!heroGif
   const showHero3d = heroBgType === '3d' || (heroBgType === 'gif' && !heroGif)
   const hasHeroBg = showHeroPhoto || showHeroVideo || showHeroGif || showHero3d
+  // Admin drag order (Settings > Sections): CSS order on flex column.
+  const sectionOrder = (key: string) => {
+    const list = String(appSettings.homeSectionOrder ?? '').split(',').map((k) => k.trim()).filter(Boolean)
+    const idx = list.indexOf(key)
+    return idx >= 0 ? idx : 50
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar />
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" className="flex flex-1 flex-col">
         {/* HERO — one idea: backend SDE, Java / Spring Boot */}
         {appSettings.showHero !== false && (
-        <section className={`relative overflow-hidden px-4 ${hasHeroBg ? 'flex min-h-[78svh] items-end pb-10 pt-28 sm:items-center sm:pb-14' : 'pb-8 pt-24 sm:pb-12 sm:pt-32'}`}>
+        <section style={{ order: sectionOrder('hero') }} className={`relative overflow-hidden px-4 ${hasHeroBg ? 'flex min-h-[78svh] items-end pb-10 pt-28 sm:items-center sm:pb-14' : 'pb-8 pt-24 sm:pb-12 sm:pt-32'}`}>
           {appSettings.heroReveal !== false && hasHeroBg && !reduceMotion && (
             <motion.div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 bg-background"
               initial={{ clipPath: 'inset(0 0 0 0)' }} animate={{ clipPath: 'inset(0 0 0 100%)' }}
@@ -316,7 +322,7 @@ export default function Home() {
 
         {/* PROOF — verified counts only */}
         {appSettings.showProof !== false && proof.length > 0 && (
-          <section className="overflow-hidden px-4" aria-label="Proof">
+          <section style={{ order: sectionOrder('proof') }} className="overflow-hidden px-4" aria-label="Proof">
             <div className="stats-marquee mx-auto max-w-6xl overflow-x-auto py-4"><div className="stats-track flex w-max gap-10 pr-10">
               {[...proof, ...proof].map((item, i) => (
                 <div key={`${item.label}-${i}`} aria-hidden={i >= proof.length || undefined} className="flex shrink-0 items-baseline gap-2">
@@ -330,7 +336,7 @@ export default function Home() {
 
         {/* FEATURED SYSTEMS — 2–4, one-line filter row */}
         {appSettings.enableProjects !== false && (
-        <section id="projects" className="px-4 py-8 sm:py-12">
+        <section id="projects" style={{ order: sectionOrder('projects') }} className="px-4 py-8 sm:py-12">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="min-w-0">
@@ -397,7 +403,7 @@ export default function Home() {
 
         {/* STACK — grouped once */}
         {appSettings.showStack !== false && (
-        <section className="px-4 py-8 sm:py-12 bg-muted/20">
+        <section style={{ order: sectionOrder('stack') }} className="px-4 py-8 sm:py-12 bg-muted/20">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4">
               <p className="font-mono text-xs uppercase tracking-widest text-primary">02 — Stack</p>
@@ -423,7 +429,7 @@ export default function Home() {
 
         {/* WRITING + COURSES — toggle in header blank space, one rail */}
         {appSettings.showWriting !== false && (appSettings.enableBlog !== false || appSettings.enableCourses !== false) && (recentBlogs.length > 0 || courses.length > 0) && (
-          <section className="px-4 py-8 sm:py-12">
+          <section style={{ order: sectionOrder('writing') }} className="px-4 py-8 sm:py-12">
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div>
@@ -459,7 +465,7 @@ export default function Home() {
 
         {/* SNIPPETS RAIL — code, HLD/LLD, designs */}
         {appSettings.showSnippetsRail !== false && appSettings.enableSnippets !== false && snippets.length > 0 && (
-          <section className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Snippets">
+          <section style={{ order: sectionOrder('snippets') }} className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Snippets">
             <div className="mx-auto max-w-6xl">
               <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
@@ -503,7 +509,7 @@ export default function Home() {
 
         {/* ALSO BUILDING — scrollable app rail, logo click plays preview */}
         {appSettings.showApps !== false && (
-        <section className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Also building">
+        <section style={{ order: sectionOrder('apps') }} className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Also building">
           <div className="mx-auto max-w-6xl">
             <motion.div {...fadeUp} className="mb-4">
               <p className="font-mono text-xs uppercase tracking-widest text-primary">05 — Apps</p>
@@ -543,7 +549,7 @@ export default function Home() {
 
         {/* LATEST VIDEOS — YouTube sync cache */}
         {latestVideos.length > 0 && (
-          <section className="px-4 py-8 sm:py-12" aria-label="Latest videos">
+          <section style={{ order: sectionOrder('videos') }} className="px-4 py-8 sm:py-12" aria-label="Latest videos">
             <div className="mx-auto max-w-6xl">
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Latest videos</h2>
               <div className="mt-6 grid gap-6 sm:grid-cols-3">
@@ -560,7 +566,7 @@ export default function Home() {
 
         {/* CONTACT — one clear close */}
         {appSettings.showHomeContact !== false && appSettings.enableContact !== false && (
-        <section className="px-4 py-8 sm:py-12">
+        <section style={{ order: sectionOrder('contact') }} className="px-4 py-8 sm:py-12">
           <div className="mx-auto max-w-2xl text-center">
             <motion.div {...fadeUp}>
               <h2 className="text-2xl font-bold sm:text-3xl">{str('homeContactHeading', 'Building backend systems that hold up?')}</h2>

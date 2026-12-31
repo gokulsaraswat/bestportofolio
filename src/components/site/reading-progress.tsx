@@ -55,6 +55,6 @@ function ReadingProgressInner() {
 /** Admin toggle: Settings > Content (showReadingProgress). */
 export function ReadingProgress() {
   const settings = useAppSettings()
-  if (settings.showReadingProgress === false) return null
+  if (settings.showReadingProgress !== true) return null
   return <ReadingProgressInner />
 }

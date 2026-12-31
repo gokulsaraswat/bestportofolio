@@ -182,9 +182,6 @@ export async function DELETE(request: NextRequest) {
         entityType: 'ContactMessage',
         details: `Bulk-deleted ${result.count} read message(s).`,
       })
-      console.log(
-        `[messages] Bulk delete read: removed ${result.count} message(s).`
-      )
       return NextResponse.json({ success: true, deletedCount: result.count })
     }
 
