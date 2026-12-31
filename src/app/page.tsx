@@ -86,6 +86,9 @@ export default function Home() {
   const [snippets, setSnippets] = useState<Snippet[]>([])
   const [resumeUrl, setResumeUrl] = useState('')
   const [activeSkill, setActiveSkill] = useState('')
+  const [projectQuery, setProjectQuery] = useState('')
+  const [writingTab, setWritingTab] = useState<'blog' | 'courses'>('blog')
+  const [playingApp, setPlayingApp] = useState('')
   const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(DEFAULT_SKILL_CATEGORIES)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -167,8 +170,11 @@ export default function Home() {
   const rails = appSettings.showcaseLayout !== 'grid'
   const homeProjectCount = typeof appSettings.homeProjectCount === 'number' ? appSettings.homeProjectCount : 4
   const homeBlogCount = typeof appSettings.homeBlogCount === 'number' ? appSettings.homeBlogCount : 3
+  const searchedProjects = projectQuery.trim()
+    ? featuredProjects.filter(p => `${p.title} ${p.shortDesc} ${p.stack}`.toLowerCase().includes(projectQuery.trim().toLowerCase()))
+    : featuredProjects
   const filteredProjects = (activeSkill
-    ? featuredProjects.filter(p => {
+    ? searchedProjects.filter(p => {
         try {
           const parsed: unknown = JSON.parse(p.stack)
           return Array.isArray(parsed) && parsed.some(s =>
@@ -176,7 +182,7 @@ export default function Home() {
           )
         } catch { return false }
       })
-    : featuredProjects).slice(0, rails ? Math.max(homeProjectCount, 8) : homeProjectCount)
+    : searchedProjects).slice(0, rails ? Math.max(homeProjectCount, 8) : homeProjectCount)
 
   // Proof strip: only counts verified from live content. No invented
   // metrics, employer claims or years — a tile with no data is omitted.
@@ -219,7 +225,7 @@ export default function Home() {
       <main id="main-content" className="flex-1">
         {/* HERO — one idea: backend SDE, Java / Spring Boot */}
         {appSettings.showHero !== false && (
-        <section className={`relative overflow-hidden px-4 ${hasHeroBg ? 'flex min-h-[82svh] items-center pb-20 pt-32 sm:pt-36' : 'pb-14 pt-28 sm:pb-20 sm:pt-36'}`}>
+        <section className={`relative overflow-hidden px-4 ${hasHeroBg ? 'flex min-h-[78svh] items-end pb-10 pt-28 sm:items-center sm:pb-14' : 'pb-8 pt-24 sm:pb-12 sm:pt-32'}`}>
           {showHeroPhoto && (
             // eslint-disable-next-line @next/next/no-img-element -- admin photo/upload, full-bleed background
             <img
@@ -267,8 +273,15 @@ export default function Home() {
           )}
           <div className={`relative mx-auto w-full max-w-3xl ${hasHeroBg ? 'text-white [text-shadow:0_1px_12px_rgb(0_0_0/0.45)]' : ''}`}>
             <p className={`text-sm font-medium ${hasHeroBg ? 'text-white/85' : 'text-muted-foreground'}`}>{str('heroGreeting', "Hi, I'm")}</p>
-            <h1 className="mt-1 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl">
-              {siteName}
+            <h1 className="mt-1 text-5xl font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-7xl" aria-label={siteName}>
+              {siteName.split('').map((ch, i) => (
+                <motion.span key={i} aria-hidden="true" className="inline-block"
+                  initial={reduceMotion ? false : { opacity: 0, y: 26, rotate: i % 2 ? 5 : -5 }}
+                  animate={{ opacity: 1, y: 0, rotate: 0 }}
+                  transition={{ delay: 0.04 * i, type: 'spring', stiffness: 320, damping: 17 }}>
+                  {ch === ' ' ? '\u00A0' : ch}
+                </motion.span>
+              ))}
             </h1>
             <p className={`mt-3 text-xl font-medium sm:text-2xl ${hasHeroBg ? 'text-emerald-300' : 'text-primary'}`}>
               {str('title', 'Backend SDE — Java / Spring Boot')}
@@ -277,8 +290,8 @@ export default function Home() {
               {str('description', 'APIs and microservices designed for failure — the systems, writing and courses below are the proof.')}
             </p>
             {appSettings.showResumeButton !== false && resumeUrl && (
-              <div className="mt-8">
-                <Button size="lg" variant={hasHeroBg ? 'secondary' : 'outline'} className="gap-2" asChild>
+              <div className="mt-5">
+                <Button size="lg" className="gap-2 rounded-full border-0 bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform hover:scale-105 active:scale-95" asChild>
                   <a href={resumeUrl} download><FileDown className="h-4 w-4" /> Resume</a>
                 </Button>
               </div>
@@ -289,64 +302,43 @@ export default function Home() {
 
         {/* PROOF — verified counts only */}
         {appSettings.showProof !== false && proof.length > 0 && (
-          <section className="border-y border-border/60 px-4" aria-label="Proof">
-            <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 py-7 text-center md:grid-cols-4">
-              {proof.map(item => (
-                <div key={item.label}>
-                  <div className="text-3xl font-bold text-primary">{item.value}</div>
-                  <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">
-                    {item.label}
-                  </div>
+          <section className="overflow-hidden px-4" aria-label="Proof">
+            <div className="stats-marquee mx-auto max-w-6xl overflow-x-auto py-4"><div className="stats-track flex w-max gap-10 pr-10">
+              {[...proof, ...proof].map((item, i) => (
+                <div key={`${item.label}-${i}`} aria-hidden={i >= proof.length || undefined} className="flex shrink-0 items-baseline gap-2">
+                  <span className="text-3xl font-bold text-primary">{item.value}</span>
+                  <span className="text-xs uppercase tracking-wider text-muted-foreground">{item.label}</span>
                 </div>
               ))}
-            </div>
+            </div></div>
           </section>
         )}
 
         {/* FEATURED SYSTEMS — 2–4, one-line filter row */}
         {appSettings.enableProjects !== false && (
-        <section id="projects" className="px-4 py-16 sm:py-20">
+        <section id="projects" className="px-4 py-8 sm:py-12">
           <div className="mx-auto max-w-6xl">
-            <motion.div {...fadeUp} className="mb-6 flex items-end justify-between gap-4">
-              <div>
+            <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0">
                 <p className="font-mono text-xs uppercase tracking-widest text-primary">01 — Systems</p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('projectsHeading', 'Featured systems')}</h2>
-                <p className="mt-1 text-muted-foreground">{str('projectsSubheading', 'A few systems, explained — not a repo dump.')}</p>
+                <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('projectsHeading', 'Featured systems')}</h2>
+              </div>
+              {/* Filter + search live in the header's blank space — no extra line. */}
+              <div className="filter-row flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter featured systems">
+                <input value={projectQuery} onChange={e => setProjectQuery(e.target.value)} placeholder="Search"
+                  aria-label="Search featured systems"
+                  className="h-11 w-28 shrink-0 rounded-full bg-muted/60 px-3 text-sm outline-none transition-all placeholder:text-muted-foreground focus:w-40 focus:ring-2 focus:ring-primary/40 sm:h-9" />
+                {['', ...filterSkills].map(skill => (
+                  <button key={skill || 'all'} type="button" onClick={() => setActiveSkill(skill)} aria-pressed={activeSkill === skill}
+                    className={`min-h-11 shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-all sm:min-h-9 ${activeSkill === skill ? 'bg-primary text-primary-foreground scale-105' : 'bg-muted/60 hover:bg-primary/15'}`}>
+                    {skill || 'All'}
+                  </button>
+                ))}
               </div>
               <Button variant="ghost" className="shrink-0 gap-1" asChild>
                 <Link href="/projects">View all <ChevronRight className="h-4 w-4" /></Link>
               </Button>
             </motion.div>
-
-            {filterSkills.length > 0 && (
-              <div className="filter-row mb-6 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter featured systems by skill">
-                {['', ...filterSkills].map(skill => (
-                  <button
-                    key={skill || 'all'}
-                    type="button"
-                    onClick={() => setActiveSkill(skill)}
-                    aria-pressed={activeSkill === skill}
-                    className={`min-h-11 shrink-0 rounded-full border px-3 py-1.5 sm:min-h-9 text-xs font-medium transition-colors ${
-                      activeSkill === skill
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'bg-card hover:border-primary/50'
-                    }`}
-                  >
-                    {skill || 'All'}
-                  </button>
-                ))}
-                {activeSkill && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveSkill('')}
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 sm:min-h-9 text-xs text-primary hover:underline"
-                    aria-label="Clear skill filter"
-                  >
-                    <X className="h-3 w-3" /> Clear
-                  </button>
-                )}
-              </div>
-            )}
 
             {loading ? (
               <LoadingCards count={2} />
@@ -391,73 +383,61 @@ export default function Home() {
 
         {/* STACK — grouped once */}
         {appSettings.showStack !== false && (
-        <section className="px-4 py-16 sm:py-20 bg-muted/20">
+        <section className="px-4 py-8 sm:py-12 bg-muted/20">
           <div className="mx-auto max-w-6xl">
-            <motion.div {...fadeUp} className="mb-8">
+            <motion.div {...fadeUp} className="mb-4">
               <p className="font-mono text-xs uppercase tracking-widest text-primary">02 — Stack</p>
               <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('stackHeading', 'Stack')}</h2>
               <p className="mt-1 text-muted-foreground">Grouped by layer, once. Project cards carry their own stack.</p>
             </motion.div>
             {appSettings.enableStackMarquee !== false && (
-              <div className="mb-8">
+              <div>
                 <StackMarquee
                   items={flattenSkills(skillCategories)}
                   label="Tech stack logos"
                   speed={appSettings.stackMarqueeSpeed === 'slow' || appSettings.stackMarqueeSpeed === 'fast' ? appSettings.stackMarqueeSpeed : 'normal'}
+                  onSelect={(name) => { setActiveSkill(name); document.getElementById('projects')?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' }) }}
                 />
               </div>
             )}
-            <SkillsMatrix
-              activeSkills={[]}
-              onSkillToggle={() => {}}
-              categories={skillCategories}
-              interactive={false}
-            />
+            {appSettings.showStackCategories === true && (
+              <SkillsMatrix activeSkills={[]} onSkillToggle={() => {}} categories={skillCategories} interactive={false} />
+            )}
           </div>
         </section>
         )}
 
-        {/* WRITING + COURSES — proof shelf */}
+        {/* WRITING + COURSES — toggle in header blank space, one rail */}
         {appSettings.showWriting !== false && (appSettings.enableBlog !== false || appSettings.enableCourses !== false) && (recentBlogs.length > 0 || courses.length > 0) && (
-          <section className="px-4 py-16 sm:py-20">
+          <section className="px-4 py-8 sm:py-12">
             <div className="mx-auto max-w-6xl">
-              <motion.div {...fadeUp} className="mb-8 flex items-end justify-between gap-4">
+              <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">
                 <div>
                   <p className="font-mono text-xs uppercase tracking-widest text-primary">03 — Writing</p>
-                  <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('writingHeading', 'Writing & courses')}</h2>
-                  <p className="mt-1 text-muted-foreground">Notes and structured paths from what I build.</p>
+                  <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('writingHeading', 'Writing & courses')}</h2>
                 </div>
-                <Button variant="ghost" className="shrink-0 gap-1" asChild>
-                  <Link href="/blog">All posts <ChevronRight className="h-4 w-4" /></Link>
+                <div className="flex items-center gap-1 rounded-full bg-muted/60 p-1" role="group" aria-label="Writing or courses">
+                  {([['blog', 'Writing'], ['courses', 'Courses']] as const).map(([tab, label]) => (
+                    <button key={tab} type="button" aria-pressed={writingTab === tab} onClick={() => setWritingTab(tab)}
+                      className={`min-h-11 rounded-full px-4 text-sm font-medium transition-all sm:min-h-9 ${writingTab === tab ? 'bg-primary text-primary-foreground scale-105' : 'text-muted-foreground'}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <Button variant="ghost" className="ml-auto shrink-0 gap-1" asChild>
+                  <Link href={writingTab === 'blog' ? '/blog' : '/courses'}>
+                    {writingTab === 'blog' ? 'Browse writing' : 'Browse courses'} <ChevronRight className="h-4 w-4" />
+                  </Link>
                 </Button>
               </motion.div>
-              {loading ? (
-                <LoadingCards count={3} />
-              ) : (
-                rails ? (
-                  <ShowcaseRail label="Writing and courses">
-                    {recentBlogs.slice(0, Math.max(homeBlogCount, 8)).map(blog => (
-                      <div key={blog.id} className={railItem}><BlogCard blog={blog} /></div>
-                    ))}
-                    {courses.map(course => (
-                      <div key={course.id} className={railItem}><CourseCard course={course} /></div>
-                    ))}
-                  </ShowcaseRail>
-                ) : (
-                  <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {recentBlogs.slice(0, homeBlogCount).map(blog => <BlogCard key={blog.id} blog={blog} />)}
-                    {courses.slice(0, Math.max(0, homeBlogCount - Math.min(recentBlogs.length, homeBlogCount))).map(course => (
-                      <CourseCard key={course.id} course={course} />
-                    ))}
-                  </div>
-                )
-              )}
-              {courses.length > 0 && (
-                <p className="mt-6 text-sm">
-                  <Link href="/courses" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
-                    Browse courses <ChevronRight className="h-4 w-4" />
-                  </Link>
-                </p>
+              {loading ? <LoadingCards count={3} /> : (
+                <ShowcaseRail label={writingTab === 'blog' ? 'Writing' : 'Courses'}>
+                  {writingTab === 'blog'
+                    ? recentBlogs.slice(0, Math.max(homeBlogCount, 8)).map(blog => (
+                        <div key={blog.id} className={railItem}><BlogCard blog={blog} /></div>))
+                    : courses.map(course => (
+                        <div key={course.id} className={railItem}><CourseCard course={course} /></div>))}
+                </ShowcaseRail>
               )}
             </div>
           </section>
@@ -465,9 +445,9 @@ export default function Home() {
 
         {/* SNIPPETS RAIL — code, HLD/LLD, designs */}
         {appSettings.showSnippetsRail !== false && appSettings.enableSnippets !== false && snippets.length > 0 && (
-          <section className="px-4 py-16 sm:py-20 bg-muted/20" aria-label="Snippets">
+          <section className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Snippets">
             <div className="mx-auto max-w-6xl">
-              <motion.div {...fadeUp} className="mb-8 flex items-end justify-between gap-4">
+              <motion.div {...fadeUp} className="mb-4 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <p className="font-mono text-xs uppercase tracking-widest text-primary">04 — Snippets</p>
                   <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Code &amp; designs</h2>
@@ -507,58 +487,49 @@ export default function Home() {
           </section>
         )}
 
-        {/* ALSO BUILDING — GSpace entry, Markdown Studio link only */}
+        {/* ALSO BUILDING — scrollable app rail, logo click plays preview */}
         {appSettings.showApps !== false && (
-        <section className="px-4 py-16 sm:py-20 bg-muted/20" aria-label="Also building">
+        <section className="px-4 py-8 sm:py-12 bg-muted/20" aria-label="Also building">
           <div className="mx-auto max-w-6xl">
-            <motion.div {...fadeUp} className="mb-8">
+            <motion.div {...fadeUp} className="mb-4">
               <p className="font-mono text-xs uppercase tracking-widest text-primary">05 — Apps</p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{str('appsHeading', 'Also building')}</h2>
-              <p className="mt-1 text-muted-foreground">Companion tools, part of the same system.</p>
+              <h2 className="mt-0.5 text-2xl font-bold tracking-tight sm:text-3xl">{str('appsHeading', 'Also building')}</h2>
             </motion.div>
-            <div className="grid gap-6 sm:grid-cols-2">
-              {appSettings.showGspace !== false && (
-              <a
-                href={url('gspaceUrl', GSPACE_URL)}
-                target="_blank"
-                rel="noreferrer"
-                className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
-              >
-                <span className="inline-flex items-center gap-2 text-sm font-semibold">
-                  <Layers className="h-4 w-4 text-primary" aria-hidden="true" /> GSpace
-                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                </span>
-                <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">
-                  Notes and progress, works offline. Open GSpace.
-                </span>
-                <Badge variant="secondary" className="mt-4 text-[10px]">External app</Badge>
-              </a>
-              )}
-              {appSettings.showMarkdownStudio !== false && (
-              <a
-                href={url('markdownStudioUrl', MARKDOWN_STUDIO_URL)}
-                target="_blank"
-                rel="noreferrer"
-                className="group border-t border-border/60 py-6 transition-colors hover:border-primary/50"
-              >
-                <span className="inline-flex items-center gap-2 text-sm font-semibold">
-                  <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Markdown Studio
-                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-                </span>
-                <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">
-                  Write and preview Markdown (.md / .mdx). Open Markdown Studio.
-                </span>
-                <Badge variant="secondary" className="mt-4 text-[10px]">External app</Badge>
-              </a>
-              )}
-            </div>
+            <ShowcaseRail label="Apps">
+              {([
+                { id: 'gspace', show: appSettings.showGspace !== false, name: 'GSpace', sub: 'Notes & progress, offline-first', mark: 'G', hue: 'from-emerald-400 to-teal-600', href: url('gspaceUrl', GSPACE_URL), video: safeVideoSrc(str('gspaceVideoUrl', '')) },
+                { id: 'inkforge', show: appSettings.showMarkdownStudio !== false, name: str('markdownStudioName', 'InkForge'), sub: 'Markdown Studio — write .md / .mdx beautifully', mark: '✒', hue: 'from-amber-400 to-orange-600', href: url('markdownStudioUrl', MARKDOWN_STUDIO_URL), video: safeVideoSrc(str('inkforgeVideoUrl', '')) },
+                { id: 'gmobilize', show: appSettings.showGmobilize !== false, name: 'G Mobilize', sub: 'Every app, one thumb away', mark: 'GM', hue: 'from-sky-400 to-indigo-600', href: url('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), video: safeVideoSrc(str('gmobilizeVideoUrl', '')) },
+              ]).filter(a => a.show).map(app => (
+                <div key={app.id} className={`${railItem} group`}>
+                  <button type="button" aria-label={`Play ${app.name} preview`}
+                    onClick={() => setPlayingApp(playingApp === app.id ? '' : app.id)}
+                    className="relative block aspect-video w-full overflow-hidden rounded-3xl text-left">
+                    {playingApp === app.id && app.video ? (
+                      <video src={app.video} autoPlay muted loop playsInline className="h-full w-full object-cover" />
+                    ) : (
+                      <span className={`app-logo-tile flex h-full w-full items-center justify-center bg-gradient-to-br ${app.hue} ${playingApp === app.id ? 'is-playing' : ''}`}>
+                        <span className="text-6xl font-black text-white drop-shadow-lg transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{app.mark}</span>
+                        <span className="absolute bottom-3 right-3 grid h-11 w-11 place-items-center rounded-full bg-black/35 text-white backdrop-blur">
+                          {playingApp === app.id ? '❚❚' : '▶'}
+                        </span>
+                      </span>
+                    )}
+                  </button>
+                  <a href={app.href} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 font-semibold hover:text-primary">
+                    {app.name} <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                  </a>
+                  <p className="text-sm text-muted-foreground">{app.sub}</p>
+                </div>
+              ))}
+            </ShowcaseRail>
           </div>
         </section>
         )}
 
         {/* LATEST VIDEOS — YouTube sync cache */}
         {latestVideos.length > 0 && (
-          <section className="px-4 py-16 sm:py-20" aria-label="Latest videos">
+          <section className="px-4 py-8 sm:py-12" aria-label="Latest videos">
             <div className="mx-auto max-w-6xl">
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Latest videos</h2>
               <div className="mt-6 grid gap-6 sm:grid-cols-3">
@@ -575,7 +546,7 @@ export default function Home() {
 
         {/* CONTACT — one clear close */}
         {appSettings.showHomeContact !== false && appSettings.enableContact !== false && (
-        <section className="px-4 py-16 sm:py-20">
+        <section className="px-4 py-8 sm:py-12">
           <div className="mx-auto max-w-2xl text-center">
             <motion.div {...fadeUp}>
               <h2 className="text-2xl font-bold sm:text-3xl">{str('homeContactHeading', 'Building backend systems that hold up?')}</h2>

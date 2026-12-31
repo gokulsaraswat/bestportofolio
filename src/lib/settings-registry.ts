@@ -75,7 +75,7 @@ export const SITE_SETTINGS = {
   // admin upload stored as a capped data: URL); '3d' is a placeholder
   // animated gradient until a real 3D scene lands. Overlay is the
   // scrim strength that keeps hero text readable over media.
-  heroBackgroundType: e('none', ['none', 'photo', 'video', 'both', '3d']),
+  heroBackgroundType: e('3d', ['none', 'photo', 'video', 'both', '3d']),
   heroBackgroundPhotoUrl: s('', true, 900000),
   heroBackgroundVideoUrl: s(''),
   heroBackgroundOverlay: n(0.55, 0, 0.9),
@@ -111,6 +111,21 @@ export const SITE_SETTINGS = {
   gspaceUrl: s('https://g-space-mauve.vercel.app/'),
   showMarkdownStudio: b(true),
   markdownStudioUrl: s('https://gokulsaraswat.github.io/Markdown-studio/'),
+  // Ft round: InkForge is the public name; G Mobilize joins the apps
+  // rail; per-app preview videos (click logo to play); stack category
+  // labels off by default; footer role editable (not "Backend SDE");
+  // discreet admin login (synonym label, toggleable, hidden default
+  // footer link).
+  markdownStudioName: s('InkForge'),
+  showGmobilize: b(true),
+  gmobilizeUrl: s('https://gokulmobilize.vercel.app/apps/'),
+  gspaceVideoUrl: s(''),
+  inkforgeVideoUrl: s(''),
+  gmobilizeVideoUrl: s(''),
+  showStackCategories: b(false),
+  footerRole: s('Developer'),
+  showAdminLogin: b(true),
+  adminLoginLabel: s('✦'),
 
   // ── Appearance / themes ──────────────────────────────────────────
   primaryColor: s('#4caf7d'),
@@ -169,7 +184,7 @@ export const SITE_SETTINGS = {
   showNotifications: b(true),
   showVisitorSettingsButton: b(true),
   showBackToTop: b(true),
-  showAdminLink: b(true),
+  showAdminLink: b(false),
   enableKeyboardShortcuts: b(true),
   showBottomNav: b(true),
   showAnnouncement: b(false),
@@ -417,7 +432,7 @@ export const CONFIRMED_SUFFIX = '__confirmed'
 
 /** Registry keys rendered as public hrefs/srcs — safeHref or unset. */
 export const URL_SETTING_KEYS = new Set([
-  'heroCtaUrl', 'heroSecondaryCtaUrl', 'heroBackgroundVideoUrl', 'gspaceUrl', 'markdownStudioUrl',
+  'heroCtaUrl', 'heroSecondaryCtaUrl', 'heroBackgroundVideoUrl', 'gspaceUrl', 'markdownStudioUrl', 'gmobilizeUrl', 'gspaceVideoUrl', 'inkforgeVideoUrl', 'gmobilizeVideoUrl',
   'siteUrl', 'ogImage', 'favicon', 'announcementUrl', 'musicUrl',
   // Profile-column keys merged into the same record:
   'avatarUrl', 'resumeUrl', 'githubUrl', 'linkedinUrl', 'twitterUrl',

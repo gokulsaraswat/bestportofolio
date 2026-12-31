@@ -528,7 +528,14 @@ export function ProfileSettings() {
             </div>
             <Heading>App cards</Heading>
             <Toggle ctx={ctx} k="showGspace" label="GSpace card" />
-            <Toggle ctx={ctx} k="showMarkdownStudio" label="Markdown Studio card" />
+            <Toggle ctx={ctx} k="showMarkdownStudio" label="InkForge (Markdown Studio) card" />
+            <Text ctx={ctx} k="markdownStudioName" label="Markdown Studio Public Name" />
+            <Toggle ctx={ctx} k="showGmobilize" label="G Mobilize card" />
+            <Text ctx={ctx} k="gmobilizeUrl" label="G Mobilize URL" wide />
+            <Text ctx={ctx} k="gspaceVideoUrl" label="GSpace Preview Video URL (click logo plays)" wide />
+            <Text ctx={ctx} k="inkforgeVideoUrl" label="InkForge Preview Video URL" wide />
+            <Text ctx={ctx} k="gmobilizeVideoUrl" label="G Mobilize Preview Video URL" wide />
+            <Toggle ctx={ctx} k="showStackCategories" label="Stack category labels + grouped matrix" desc="Off = logo marquee only" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Text ctx={ctx} k="gspaceUrl" label="GSpace URL" />
               <Text ctx={ctx} k="markdownStudioUrl" label="Markdown Studio URL" />
@@ -617,7 +624,9 @@ export function ProfileSettings() {
             <Toggle ctx={ctx} k="maintenanceMode" label="Maintenance mode" desc="Visitors see the message below; /admin stays open" />
             <Text ctx={ctx} k="maintenanceMessage" label="Maintenance Message" wide />
             <Heading>Stats & contact email</Heading>
-            <Toggle ctx={ctx} k="showAdminLink" label="Admin link in footer" desc="Off hides the /admin footer link (page stays reachable directly)" />
+            <Toggle ctx={ctx} k="showAdminLink" label="Admin link in footer" desc="Off (default) hides Admin/Super Admin from public footer" />
+            <Toggle ctx={ctx} k="showAdminLogin" label="Discreet admin login" desc="Tiny synonym link: phone More menu + footer, laptop top bar" />
+            <Text ctx={ctx} k="adminLoginLabel" label="Admin Login Label (synonym)" />
             <Toggle ctx={ctx} k="showVisitorCount" label="Visitor counter" desc="Counts sessions, shown in footer" />
             <Toggle ctx={ctx} k="showGithubStats" label="GitHub stats" desc="From Social sync cache, shown in footer" />
             <Toggle ctx={ctx} k="showContactEmail" label="Show contact email" desc="Uses the address below instead of profile email" />
@@ -798,6 +807,7 @@ export function ProfileSettings() {
         {activeTab === "footer" && (
           <div className="space-y-4">
             <Heading>Footer</Heading>
+            <Text ctx={ctx} k="footerRole" label="Footer Role (e.g. Developer)" />
             <Text ctx={ctx} k="footerText" label="Footer Text" wide rows={2} />
             <Text ctx={ctx} k="copyrightName" label="Copyright / Site Name" wide />
           </div>

@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
-import { Menu, X, Sun, Moon, Github, Linkedin, Twitter, Mail, ArrowUpRight, Settings, Home, FolderKanban, Newspaper, GraduationCap } from 'lucide-react'
+import { Menu, Sun, Moon, Github, Linkedin, Twitter, Mail, Settings, Home, FolderKanban, Newspaper, GraduationCap, User, Code2, Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { GlobalSearch } from '@/components/site/global-search'
 import { NotificationBell } from '@/components/site/notification-bell'
@@ -36,6 +36,10 @@ const navLinks = [
 // Phone thumb nav: the four primary destinations + More (full menu).
 // Section toggles still apply; More is always present so every page
 // stays reachable even if an admin hides a section.
+const navIcons: Record<string, typeof Home> = {
+  '/': Home, '/about': User, '/projects': FolderKanban, '/blog': Newspaper,
+  '/courses': GraduationCap, '/snippets': Code2, '/contact': Send,
+}
 const bottomLinks = [
   { href: '/', label: 'Home', icon: Home },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
@@ -45,10 +49,10 @@ const bottomLinks = [
 
 // Fallbacks only; hrefs come from admin settings (githubUrl etc.).
 const socialLinks = [
-  { key: 'githubUrl', href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github, hover: 'hover:text-foreground' },
-  { key: 'linkedinUrl', href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin, hover: 'hover:text-[#0A66C2]' },
-  { key: 'twitterUrl', href: 'https://x.com/gokulsaraswat', label: 'X.com', icon: Twitter, hover: 'hover:text-foreground dark:hover:text-white' },
-  { key: 'email', href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail, hover: 'hover:text-[#EA4335]' },
+  { key: 'githubUrl', href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github, hover: 'text-foreground' },
+  { key: 'linkedinUrl', href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin, hover: 'text-[#0A66C2]' },
+  { key: 'twitterUrl', href: 'https://x.com/gokulsaraswat', label: 'X.com', icon: Twitter, hover: 'text-foreground' },
+  { key: 'email', href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail, hover: 'text-[#EA4335]' },
 ] as const
 
 /**
@@ -246,6 +250,12 @@ export function Navbar() {
             </Button>
             )}
 
+            {appSettings.showAdminLogin !== false && (
+              <Link href="/admin" aria-label="Admin login" title="Admin"
+                className="hidden h-9 w-9 items-center justify-center rounded-full text-xs text-muted-foreground/50 transition-all hover:scale-125 hover:text-primary md:inline-flex">
+                {typeof appSettings.adminLoginLabel === 'string' && appSettings.adminLoginLabel.trim() ? appSettings.adminLoginLabel.trim().slice(0, 4) : '✦'}
+              </Link>
+            )}
             {/* Mobile menu trigger */}
             <Button variant="ghost" size="icon" className="h-11 w-11 md:hidden" onClick={() => setMobileOpen(true)} aria-label="Open menu" aria-expanded={mobileOpen}>
               <Menu className="h-5 w-5" />
@@ -273,18 +283,9 @@ export function Navbar() {
               transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
             />
 
-            {/* Content */}
-            <div className="relative h-full flex flex-col">
-              {/* Top bar */}
-              <div className="flex items-center justify-between px-5 h-16 border-b">
-                <span className="text-lg font-bold tracking-tight">Menu</span>
-                <Button variant="ghost" size="icon" className="h-11 w-11" onClick={() => setMobileOpen(false)} aria-label="Close menu">
-                  <X className="h-5 w-5" />
-                </Button>
-              </div>
-
-              {/* Nav links with staggered entrance */}
-              <nav className="flex-1 overflow-y-auto px-5 py-8 flex flex-col justify-center">
+            {/* Content — tap outside the links to close; no label, no cross, no borders */}
+            <div className="relative h-full flex flex-col" onClick={() => setMobileOpen(false)}>
+              <nav aria-label="More" className="flex-1 overflow-y-auto px-5 py-8 flex flex-col justify-center" onClick={e => e.stopPropagation()}>
                 {visibleLinks.map((link, i) => {
                   const active = isActive(link.href)
                   return (
@@ -297,17 +298,15 @@ export function Navbar() {
                       <Link
                         href={link.href}
                         onClick={() => setMobileOpen(false)}
-                        className="group flex items-center justify-between py-3 border-b border-border/50"
+                        className="group flex min-h-14 items-center gap-4 py-2"
                       >
-                        <div className="flex items-baseline gap-3">
-                          <span className="text-xs font-mono text-muted-foreground/60 tabular-nums">
-                            {String(i + 1).padStart(2, '0')}
-                          </span>
-                          <span className={`text-2xl font-semibold transition-colors ${active ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
-                            {link.label}
-                          </span>
-                        </div>
-                        <ArrowUpRight className="h-5 w-5 text-muted-foreground opacity-0 -translate-x-2 transition-all duration-300 group-hover:opacity-100 group-hover:translate-x-0" />
+                        {(() => { const Icon = navIcons[link.href] ?? Home; return (
+                          <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl transition-transform group-active:scale-90 ${active ? 'bg-primary text-primary-foreground' : 'bg-primary/10 text-primary'}`}>
+                            <Icon className="h-6 w-6" aria-hidden="true" />
+                          </span>) })()}
+                        <span className={`text-2xl font-semibold transition-colors ${active ? 'text-primary' : 'text-foreground group-hover:text-primary'}`}>
+                          {link.label}
+                        </span>
                       </Link>
                     </motion.div>
                   )
@@ -316,20 +315,26 @@ export function Navbar() {
 
               {/* Footer: theme toggle + socials */}
               <motion.div
-                className="px-5 py-6 border-t flex items-center justify-between"
+                className="px-5 py-6 flex items-center justify-between" onClick={e => e.stopPropagation()}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 + visibleLinks.length * 0.06 + 0.1, duration: 0.4 }}
               >
                 <div className="flex items-center gap-3">
                   {resolvedSocials.map((s) => (
-                    <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-primary ${s.hover}`} aria-label={s.label}>
+                    <a key={s.label} href={s.href} target={s.href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition-transform hover:scale-110 ${s.hover}`} aria-label={s.label}>
                       <s.icon className="h-5 w-5" />
                     </a>
                   ))}
                 </div>
+                {appSettings.showAdminLogin !== false && (
+                  <Link href="/admin" onClick={() => setMobileOpen(false)} aria-label="Admin login"
+                    className="inline-flex h-11 w-11 items-center justify-center rounded-full text-sm text-muted-foreground/50">
+                    {typeof appSettings.adminLoginLabel === 'string' && appSettings.adminLoginLabel.trim() ? appSettings.adminLoginLabel.trim().slice(0, 4) : '✦'}
+                  </Link>
+                )}
                 {mounted && (
-                  <Button variant="outline" size="icon" className="h-9 w-9" onClick={toggleTheme} aria-label="Toggle theme">
+                  <Button variant="outline" size="icon" className="h-11 w-11 rounded-full" onClick={toggleTheme} aria-label="Toggle theme">
                     {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   </Button>
                 )}

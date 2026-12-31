@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useAppSettings } from '@/hooks/use-app-settings'
-import { Github, Linkedin, Twitter, Mail } from 'lucide-react'
+import { Github, Linkedin, Twitter, Mail, Youtube } from 'lucide-react'
 import { Footer as SharedFooter, type FooterColumn, type FooterSocial } from '@gokulsaraswat/ui'
 import { safeHref } from '@/lib/safe-url'
 
@@ -29,9 +29,7 @@ const columns: FooterColumn[] = [
     links: [
       { label: 'GSpace', href: 'https://g-space-mauve.vercel.app/' },
       { label: 'G Mobilize', href: 'https://gokulmobilize.vercel.app/apps/' },
-      { label: 'Admin', href: '/admin' },
-      { label: 'Super Admin', href: 'https://admin-eta-six-83.vercel.app/login' },
-      { label: 'Markdown Studio', href: 'https://gokulsaraswat.github.io/Markdown-studio/' },
+      { label: 'InkForge', href: 'https://gokulsaraswat.github.io/Markdown-studio/' },
     ],
   },
 ]
@@ -39,10 +37,11 @@ const columns: FooterColumn[] = [
 const iconClass = 'h-4 w-4'
 // Fallbacks only; hrefs come from admin settings.
 const socialDefs = [
-  { key: 'githubUrl', label: 'GitHub', href: 'https://github.com/gokulsaraswat', icon: <Github className={iconClass} /> },
-  { key: 'linkedinUrl', label: 'LinkedIn', href: 'https://www.linkedin.com/in/gokulsaraswat', icon: <Linkedin className={iconClass} /> },
-  { key: 'twitterUrl', label: 'X.com', href: 'https://x.com/gokulsaraswat', icon: <Twitter className={iconClass} /> },
-  { key: 'email', label: 'Email', href: 'mailto:gokulsaraswat07@gmail.com', icon: <Mail className={iconClass} /> },
+  { key: 'githubUrl', label: 'GitHub', href: 'https://github.com/gokulsaraswat', icon: <Github className={`${iconClass} text-foreground`} /> },
+  { key: 'linkedinUrl', label: 'LinkedIn', href: 'https://www.linkedin.com/in/gokulsaraswat', icon: <Linkedin className={`${iconClass} text-[#0A66C2]`} /> },
+  { key: 'youtube', label: 'YouTube', href: 'https://www.youtube.com/@gokulsaraswat', icon: <Youtube className={`${iconClass} text-[#FF0000]`} /> },
+  { key: 'twitterUrl', label: 'X.com', href: 'https://x.com/gokulsaraswat', icon: <Twitter className={`${iconClass} text-foreground`} /> },
+  { key: 'email', label: 'Email', href: 'mailto:gokulsaraswat07@gmail.com', icon: <Mail className={`${iconClass} text-[#EA4335]`} /> },
 ] as const
 
 const SECTION_SETTING: Record<string, string> = {
@@ -114,10 +113,12 @@ export function Footer() {
       }),
     }))
     .filter((column) => column.links.length > 0)
+  const footerRole =
+    typeof settings.footerRole === 'string' && settings.footerRole.trim() ? settings.footerRole.trim() : 'Developer'
   const footerText =
     typeof settings.footerText === 'string' && settings.footerText.trim()
       ? settings.footerText
-      : "Backend SDE — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down."
+      : `${footerRole} — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down.`
   const copyrightName =
     typeof settings.copyrightName === 'string' && settings.copyrightName.trim()
       ? settings.copyrightName
@@ -131,6 +132,13 @@ export function Footer() {
         socials={socials}
         linkComponent={Link}
       />
+      {settings.showAdminLogin !== false && (
+        <div className="pb-2 text-center">
+          <Link href="/admin" aria-label="Admin login" className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-muted-foreground/40 transition-all hover:scale-125 hover:text-primary">
+            {typeof settings.adminLoginLabel === 'string' && settings.adminLoginLabel.trim() ? settings.adminLoginLabel.trim().slice(0, 4) : '✦'}
+          </Link>
+        </div>
+      )}
       {(visitorCount !== null || githubStats) && (
         <div className="border-t px-4 py-3 text-center text-xs text-muted-foreground">
           {githubStats && (

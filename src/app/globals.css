@@ -442,3 +442,18 @@ html[data-layout='compact'] main section { padding-top: 2.5rem; padding-bottom: 
   h1, h2, h3 { break-after: avoid; }
   @page { margin: 1.6cm; }
 }
+
+/* Ft round: stats marquee (auto-scroll + user swipe), app logo play */
+.stats-marquee { scrollbar-width: none; }
+.stats-marquee::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .stats-track { animation: stats-drift 22s linear infinite; }
+  .stats-marquee:hover .stats-track, .stats-marquee:active .stats-track, .stats-marquee:focus-within .stats-track { animation-play-state: paused; }
+  @keyframes stats-drift { to { transform: translateX(-50%); } }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stats-marquee { mask-image: linear-gradient(to right, transparent, black 6%, black 94%, transparent); }
+  .app-logo-tile { background-size: 180% 180%; animation: app-tile-flow 6s ease infinite; }
+  .app-logo-tile.is-playing { animation-duration: 1.2s; }
+  @keyframes app-tile-flow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+}
