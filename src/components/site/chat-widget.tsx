@@ -22,10 +22,24 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { motion, AnimatePresence } from 'framer-motion'
 
+interface ChatSource {
+  title: string
+  url: string
+  type: string
+}
+
 interface Message {
   role: 'user' | 'assistant'
   content: string
+  sources?: ChatSource[]
 }
+
+const SUGGESTED_QUESTIONS = [
+  'What backend systems has Gokul built?',
+  'What is his Java / Spring Boot experience?',
+  'Show his courses and writing',
+  'How can I contact Gokul?',
+]
 
 // ---------------------------------------------------------------------------
 // Web Speech API typing (not in TS DOM lib by default)
@@ -121,6 +135,13 @@ export function ChatWidget() {
     }
   }, [open, listening])
 
+  // Inline entry points (hero "Ask about my work") open the same panel.
+  useEffect(() => {
+    const openChat = () => setOpen(true)
+    window.addEventListener('open-chat', openChat)
+    return () => window.removeEventListener('open-chat', openChat)
+  }, [])
+
   // ---------------------- Cleanup speech on unmount ----------------------
   useEffect(() => {
     return () => {
@@ -153,10 +174,11 @@ export function ChatWidget() {
     setListening(false)
   }, [])
 
-  const sendMessage = useCallback(async () => {
-    if (!input.trim() || loading) return
+  const sendMessage = useCallback(async (override?: string) => {
+    const text = (override ?? input).trim()
+    if (!text || loading) return
 
-    const userMsg = input.trim()
+    const userMsg = text
     setInput('')
     // Stop listening if user sends while still recording
     if (listening) stopListening()
@@ -178,11 +200,17 @@ export function ChatWidget() {
       }
       if (!res.body) throw new Error('No response body')
 
+      let sources: ChatSource[] = []
+      try {
+        const raw = res.headers.get('X-Chat-Sources')
+        if (raw) sources = JSON.parse(decodeURIComponent(raw)) as ChatSource[]
+      } catch { /* citations are best-effort */ }
+
       const reader = res.body.getReader()
       const decoder = new TextDecoder()
       let assistantContent = ''
 
-      setMessages((prev) => [...prev, { role: 'assistant', content: '' }])
+      setMessages((prev) => [...prev, { role: 'assistant', content: '', sources }])
 
       while (true) {
         const { done, value } = await reader.read()
@@ -196,6 +224,7 @@ export function ChatWidget() {
           updated[updated.length - 1] = {
             role: 'assistant',
             content: assistantContent,
+            sources,
           }
           return updated
         })
@@ -354,10 +383,12 @@ export function ChatWidget() {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-6 right-6 z-50 h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:shadow-xl transition-shadow flex items-center justify-center"
+            className="fixed bottom-5 right-4 z-50 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-primary-foreground shadow-lg transition-shadow hover:shadow-xl sm:bottom-6 sm:right-6"
             title="Chat with AI"
+            aria-label="Open chat — ask about Gokul's work"
           >
-            <MessageCircle className="h-6 w-6" />
+            <MessageCircle className="h-5 w-5" aria-hidden="true" />
+            <span className="text-sm font-medium">Ask AI</span>
           </motion.button>
         )}
       </AnimatePresence>
@@ -370,7 +401,9 @@ export function ChatWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="fixed bottom-6 right-6 z-50 w-[380px] max-w-[calc(100vw-3rem)] h-[520px] max-h-[calc(100vh-6rem)] rounded-2xl border bg-background shadow-2xl flex flex-col overflow-hidden"
+            className="glass fixed bottom-4 right-4 z-50 flex h-[min(560px,calc(100dvh-6rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border shadow-2xl sm:bottom-6 sm:right-6"
+            role="dialog"
+            aria-label="Chat — ask about Gokul's work"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b bg-primary/5 shrink-0">
@@ -390,7 +423,8 @@ export function ChatWidget() {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0"
+                className="h-9 w-9 shrink-0"
+                aria-label="Close chat"
                 onClick={() => {
                   if (listening) stopListening()
                   setOpen(false)
@@ -401,7 +435,7 @@ export function ChatWidget() {
             </div>
 
             {/* Messages - scrollable with native overflow */}
-            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-3">
+            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
               <div className="space-y-3">
                 {messages.map((msg, i) => (
                   <div
@@ -420,9 +454,27 @@ export function ChatWidget() {
                           : 'bg-muted rounded-bl-md'
                       }`}
                     >
-                      {msg.content || (
-                        <span className="flex items-center gap-1.5">
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                      <span className="whitespace-pre-wrap">
+                        {msg.content || (
+                          <span className="flex items-center gap-1.5">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          </span>
+                        )}
+                      </span>
+                      {msg.sources && msg.sources.length > 0 && msg.content && (
+                        <span className="mt-2 block border-t border-border/60 pt-2">
+                          <span className="block text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            Sources
+                          </span>
+                          {msg.sources.map((source) => (
+                            <a
+                              key={`${source.type}-${source.url}`}
+                              href={source.url}
+                              className="mt-1 block truncate text-xs font-medium text-primary hover:underline"
+                            >
+                              {source.title}
+                            </a>
+                          ))}
                         </span>
                       )}
                     </div>
@@ -444,6 +496,20 @@ export function ChatWidget() {
                       </div>
                     </div>
                   )}
+                {messages.length <= 1 && !loading && (
+                  <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label="Suggested questions">
+                    {SUGGESTED_QUESTIONS.map((question) => (
+                      <button
+                        key={question}
+                        type="button"
+                        onClick={() => void sendMessage(question)}
+                        className="min-h-9 rounded-full border bg-background/70 px-3 py-1.5 text-left text-xs font-medium transition-colors hover:border-primary/50"
+                      >
+                        {question}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div ref={messagesEndRef} />
               </div>
             </div>
@@ -525,7 +591,7 @@ export function ChatWidget() {
                 <Button
                   size="icon"
                   className="h-10 w-10 rounded-full shrink-0"
-                  onClick={sendMessage}
+                  onClick={() => void sendMessage()}
                   disabled={!input.trim() || loading}
                   aria-label="Send message"
                 >

@@ -18,6 +18,14 @@ const columns: FooterColumn[] = [
       { label: 'Snippets', href: '/snippets' },
     ],
   },
+  {
+    // Verified from gokulmobilize hub config; Markdown Studio link only (paused).
+    title: 'Apps',
+    links: [
+      { label: 'GSpace', href: 'https://g-space-mauve.vercel.app/' },
+      { label: 'Markdown Studio', href: 'https://gokulsaraswat.github.io/Markdown-studio/' },
+    ],
+  },
 ]
 
 const iconClass = 'h-4 w-4'
@@ -32,7 +40,7 @@ export function Footer() {
   return (
     <SharedFooter
       siteName="Gokul Saraswat"
-      tagline="Backend Engineer architecting high-availability microservices for enterprise banking. Specializing in Java, Spring Boot, and distributed systems."
+      tagline="Backend SDE — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down."
       columns={columns}
       socials={socials}
       linkComponent={Link}

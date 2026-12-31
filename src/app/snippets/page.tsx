@@ -506,7 +506,7 @@ export default function SnippetsPage() {
 
         {/* Active Tag Filters */}
         {tagFilters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 mb-4">
+          <div className="filter-row flex items-center gap-1.5 mb-4 overflow-x-auto pb-1">
             <span className="text-xs text-gray-500 dark:text-gray-400">Filtering by:</span>
             {tagFilters.map((tag) => (
               <button

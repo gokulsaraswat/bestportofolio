@@ -141,11 +141,12 @@ export function GlobalSearch() {
               value={query}
               onChange={e => setQuery(e.target.value)}
               placeholder="Search blogs, projects, courses, snippets..."
+              aria-label="Search blogs, projects, courses, snippets"
               className="flex-1 bg-transparent py-3 px-3 text-sm outline-none placeholder:text-muted-foreground"
               autoFocus
             />
             {query && (
-              <button onClick={() => setQuery('')} className="text-muted-foreground hover:text-foreground">
+              <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="text-muted-foreground hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             )}

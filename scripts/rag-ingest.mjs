@@ -35,6 +35,8 @@ const sbHeaders = {
 function toPlainText(input = '') {
   return String(input)
     .replace(/```[\s\S]*?```/g, ' ')
+    // MDX component tags: keep children/prose, drop tags + JSON props.
+    .replace(/<\/?(Callout|Chart|Code|Video|DataTable|Quiz|Timeline|Calendar)\b[^>]*>/g, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -92,9 +94,12 @@ async function insertChunks(rows) {
 }
 
 /** Embed + replace all chunks for one logical source. */
+const ingestedSources = new Set()
+
 async function ingest({ type, sourceId, sourceTitle, text, metadata = {} }) {
   const parts = chunk(text)
   if (!parts.length) return 0
+  ingestedSources.add(`${type}:${sourceId}`)
 
   await deleteSource(type, sourceId)
 
@@ -206,8 +211,27 @@ async function main() {
       sourceId: s.slug,
       sourceTitle: s.title,
       text: `${s.title}. ${s.description} ${s.comment}`,
-      metadata: { slug: s.slug, language: s.language, url: `/snippets#${s.slug}` },
+      metadata: { slug: s.slug, language: s.language, url: `/snippets?view=${s.slug}` },
     })
+  }
+
+  // Stale cleanup: remove chunks whose source no longer exists or is no
+  // longer published (deleted/renamed/unpublished content must not answer).
+  if (!process.argv.includes('--purge')) {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/documents?select=type,source_id`,
+      { headers: sbHeaders },
+    )
+    if (res.ok) {
+      const existing = await res.json()
+      const stale = [...new Set(existing.map((d) => `${d.type}:${d.source_id}`))]
+        .filter((key) => key.split(':')[1] && !ingestedSources.has(key))
+      for (const key of stale) {
+        const [type, sourceId] = key.split(/:(.*)/s).filter(Boolean)
+        await deleteSource(type, sourceId)
+        console.log(`  stale removed: ${type}/${sourceId}`)
+      }
+    }
   }
 
   console.log(`\nDone. ${total} chunk(s) indexed.`)

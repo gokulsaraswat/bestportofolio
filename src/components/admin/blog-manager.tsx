@@ -65,7 +65,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
-import ReactMarkdown from 'react-markdown'
+import { ContentRenderer } from '@/components/content/content-renderer'
+import { MdxInsertBar } from '@/components/admin/mdx-insert-bar'
 import { SortBar, SortOption } from './sort-bar'
 import { SeoPreview } from "@/components/admin/seo-preview"
 
@@ -1138,7 +1139,7 @@ export function BlogManager() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
-                            onClick={() => setPreviewBlog(blog)}
+                            onClick={() => setPreviewBlog(blog)} aria-label="Preview blog"
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
@@ -1146,7 +1147,7 @@ export function BlogManager() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8"
-                            onClick={() => openEdit(blog)}
+                            onClick={() => openEdit(blog)} aria-label="Edit"
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
@@ -1154,7 +1155,7 @@ export function BlogManager() {
                             variant="ghost"
                             size="icon"
                             className="h-8 w-8 text-destructive hover:text-destructive"
-                            onClick={() => setDeleteTarget(blog)}
+                            onClick={() => setDeleteTarget(blog)} aria-label="Delete"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -1382,7 +1383,8 @@ export function BlogManager() {
 
               {/* Content — full width, taller on lg */}
               <div className="flex flex-col gap-2">
-                <Label htmlFor="blog-content">Content (Markdown)</Label>
+                <Label htmlFor="blog-content">Content (Markdown + MDX components)</Label>
+                <MdxInsertBar textareaId="blog-content" value={form.content} onChange={(content) => setForm((f) => ({ ...f, content }))} />
                 <Textarea
                   id="blog-content"
                   placeholder="Write your blog content in markdown..."
@@ -1443,7 +1445,7 @@ export function BlogManager() {
                 <p className="text-muted-foreground mb-4 italic">{form.excerpt}</p>
               )}
               {form.content ? (
-                <ReactMarkdown>{form.content}</ReactMarkdown>
+                <ContentRenderer content={form.content} />
               ) : (
                 <p className="text-muted-foreground">No content to preview.</p>
               )}
@@ -1476,7 +1478,7 @@ export function BlogManager() {
                 <p className="text-muted-foreground italic mb-4">{previewBlog.excerpt}</p>
               )}
               {previewBlog.content ? (
-                <ReactMarkdown>{previewBlog.content}</ReactMarkdown>
+                <ContentRenderer content={previewBlog.content} />
               ) : (
                 <p className="text-muted-foreground">No content.</p>
               )}

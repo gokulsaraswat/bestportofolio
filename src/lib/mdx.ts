@@ -1,0 +1,354 @@
+/**
+ * Restricted MDX for DB-stored content (blog / course / project bodies).
+ *
+ * Ft decision (2026-12-31): MDX component system, not Markdoc/directives.
+ * Full MDX (`@mdx-js/mdx`, next-mdx-remote) compiles content to JavaScript
+ * and executes it — with bodies stored as strings in the database that is
+ * arbitrary code execution from a DB row, so it is deliberately NOT used.
+ * No MDX package exists in the lockfile either, and adding one without a
+ * verified install would risk the Vercel build.
+ *
+ * What authors write is MDX syntax for the supported subset:
+ *
+ *   <Callout type="tip" title="Note">Markdown **inside** works.</Callout>
+ *   <Chart type="bar" title="Latency" data={[{"label":"p50","value":42}]} />
+ *   <Quiz question="2+2?" options={["3","4"]} answer={1} />
+ *
+ * Props are data only: strings, numbers, booleans and JSON literals in
+ * braces. Expressions, imports/exports and unknown components never
+ * execute — unknown tags render their children as plain markdown.
+ * Everything outside component tags is ordinary markdown, so existing
+ * .md content keeps working unchanged and .mdx files using this subset
+ * are portable to Markdown Studio later (see docs/MDX.md).
+ */
+
+export type MdxPropValue =
+  | string
+  | number
+  | boolean
+  | null
+  | MdxPropValue[]
+  | { [key: string]: MdxPropValue }
+
+export type MdxProps = Record<string, MdxPropValue>
+
+export type MdxSegment =
+  | { kind: 'markdown'; text: string }
+  | { kind: 'component'; name: string; props: MdxProps; children: string }
+
+export const MDX_COMPONENT_NAMES = [
+  'Callout',
+  'Chart',
+  'Code',
+  'Video',
+  'DataTable',
+  'Quiz',
+  'Timeline',
+  'Calendar',
+] as const
+
+export type MdxComponentName = (typeof MDX_COMPONENT_NAMES)[number]
+
+const COMPONENT_SET = new Set<string>(MDX_COMPONENT_NAMES)
+
+/** Components whose children are raw text, not markdown. */
+export const RAW_CHILDREN_COMPONENTS = new Set<string>(['Code'])
+
+/** Insert snippets shown in the admin editor (single source of truth). */
+export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: string }[] = [
+  {
+    name: 'Callout',
+    label: 'Callout',
+    snippet: '<Callout type="tip" title="Note">\nWrite the note here. Markdown works inside.\n</Callout>',
+  },
+  {
+    name: 'Chart',
+    label: 'Chart',
+    snippet:
+      '<Chart type="bar" title="Chart title" unit="ms" data={[{"label":"Before","value":120},{"label":"After","value":45}]} />',
+  },
+  {
+    name: 'Code',
+    label: 'Code',
+    snippet: '<Code language="java" title="Example.java">\n// code here\n</Code>',
+  },
+  {
+    name: 'Video',
+    label: 'Video',
+    snippet: '<Video url="https://www.youtube.com/watch?v=VIDEO_ID" title="Video title" />',
+  },
+  {
+    name: 'DataTable',
+    label: 'Table',
+    snippet:
+      '<DataTable title="Comparison" columns={["Option","Cost"]} rows={[["A","Low"],["B","High"]]} />',
+  },
+  {
+    name: 'Quiz',
+    label: 'Quiz',
+    snippet:
+      '<Quiz question="Question?" options={["Option A","Option B"]} answer={0} explanation="Why A is right." />',
+  },
+  {
+    name: 'Timeline',
+    label: 'Timeline',
+    snippet:
+      '<Timeline items={[{"date":"2026-01","title":"Started","text":"What happened."},{"date":"2026-06","title":"Shipped","text":"Result."}]} />',
+  },
+  {
+    name: 'Calendar',
+    label: 'Calendar',
+    snippet:
+      '<Calendar year={2027} month={1} title="January 2027" events={[{"date":"2027-01-15","label":"Milestone"}]} />',
+  },
+]
+
+/** Parse one attribute value: "str" | 'str' | {JSON / number / boolean} | bare. */
+function parsePropValue(raw: string): MdxPropValue {
+  const value = raw.trim()
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    return value.slice(1, -1)
+  }
+  if (value.startsWith('{') && value.endsWith('}')) {
+    const inner = value.slice(1, -1).trim()
+    if (inner === 'true') return true
+    if (inner === 'false') return false
+    if (inner === 'null') return null
+    if (/^-?\d+(\.\d+)?$/.test(inner)) return Number(inner)
+    try {
+      // JSON only — never eval. Single-quoted JSON from authors is fixed up.
+      return JSON.parse(inner) as MdxPropValue
+    } catch {
+      try {
+        return JSON.parse(inner.replace(/'/g, '"')) as MdxPropValue
+      } catch {
+        return inner
+      }
+    }
+  }
+  return value
+}
+
+/** Parse the attribute string of a tag, respecting quotes and {braces}. */
+export function parseMdxProps(attrText: string): MdxProps {
+  const props: MdxProps = {}
+  let i = 0
+  const n = attrText.length
+  while (i < n) {
+    while (i < n && /\s/.test(attrText[i])) i++
+    if (i >= n) break
+    const nameMatch = /^[A-Za-z][\w-]*/.exec(attrText.slice(i))
+    if (!nameMatch) break
+    const name = nameMatch[0]
+    i += name.length
+    while (i < n && /\s/.test(attrText[i])) i++
+    if (attrText[i] !== '=') {
+      props[name] = true
+      continue
+    }
+    i++
+    while (i < n && /\s/.test(attrText[i])) i++
+    const start = i
+    const ch = attrText[i]
+    if (ch === '"' || ch === "'") {
+      i++
+      while (i < n && attrText[i] !== ch) i++
+      i++
+    } else if (ch === '{') {
+      let depth = 0
+      let inString: string | null = null
+      while (i < n) {
+        const c = attrText[i]
+        if (inString) {
+          if (c === inString && attrText[i - 1] !== '\\') inString = null
+        } else if (c === '"' || c === "'") {
+          inString = c
+        } else if (c === '{' || c === '[') {
+          depth++
+        } else if (c === '}' || c === ']') {
+          depth--
+          if (depth === 0) {
+            i++
+            break
+          }
+        }
+        i++
+      }
+    } else {
+      while (i < n && !/\s/.test(attrText[i])) i++
+    }
+    props[name] = parsePropValue(attrText.slice(start, i))
+  }
+  return props
+}
+
+interface TagMatch {
+  name: string
+  props: MdxProps
+  selfClosing: boolean
+  /** Index just past the opening tag. */
+  end: number
+}
+
+/** Try to read a component opening tag at `index` (which points at '<'). */
+function readOpeningTag(source: string, index: number): TagMatch | null {
+  const head = /^<([A-Z][A-Za-z0-9]*)/.exec(source.slice(index, index + 64))
+  if (!head) return null
+  const name = head[1]
+  if (!COMPONENT_SET.has(name)) return null
+  let i = index + head[0].length
+  const attrStart = i
+  let inString: string | null = null
+  let braceDepth = 0
+  while (i < source.length) {
+    const c = source[i]
+    if (inString) {
+      if (c === inString && source[i - 1] !== '\\') inString = null
+    } else if (c === '"' || c === "'") {
+      inString = c
+    } else if (c === '{') {
+      braceDepth++
+    } else if (c === '}') {
+      braceDepth = Math.max(0, braceDepth - 1)
+    } else if (c === '>' && braceDepth === 0) {
+      const attrText = source.slice(attrStart, i)
+      const selfClosing = /\/\s*$/.test(attrText)
+      return {
+        name,
+        props: parseMdxProps(selfClosing ? attrText.replace(/\/\s*$/, '') : attrText),
+        selfClosing,
+        end: i + 1,
+      }
+    }
+    i++
+  }
+  return null
+}
+
+/** Find the matching close tag, counting nested tags of the same name. */
+function findCloseTag(
+  source: string,
+  name: string,
+  from: number,
+): { childrenEnd: number; end: number } | null {
+  const pattern = new RegExp(`</?${name}(?=[\\s/>])`, 'g')
+  pattern.lastIndex = from
+  let depth = 1
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(source)) !== null) {
+    const isClose = source[match.index + 1] === '/'
+    if (isClose) {
+      depth--
+      if (depth === 0) {
+        const gt = source.indexOf('>', match.index)
+        if (gt === -1) return null
+        return { childrenEnd: match.index, end: gt + 1 }
+      }
+    } else {
+      const tag = readOpeningTag(source, match.index)
+      if (tag && !tag.selfClosing) depth++
+    }
+  }
+  return null
+}
+
+/**
+ * Split content into markdown and component segments. Component tags
+ * inside fenced code blocks are left alone (they are examples, not UI).
+ */
+export function parseMdxSegments(source: string): MdxSegment[] {
+  if (!source) return []
+  const segments: MdxSegment[] = []
+  let buffer = ''
+  let i = 0
+  let inFence = false
+
+  const flush = () => {
+    if (buffer) segments.push({ kind: 'markdown', text: buffer })
+    buffer = ''
+  }
+
+  while (i < source.length) {
+    if (source.startsWith('```', i) && (i === 0 || source[i - 1] === '\n')) {
+      inFence = !inFence
+      buffer += '```'
+      i += 3
+      continue
+    }
+    if (!inFence && source[i] === '<') {
+      const tag = readOpeningTag(source, i)
+      if (tag) {
+        if (tag.selfClosing) {
+          flush()
+          segments.push({ kind: 'component', name: tag.name, props: tag.props, children: '' })
+          i = tag.end
+          continue
+        }
+        const close = findCloseTag(source, tag.name, tag.end)
+        if (close) {
+          flush()
+          segments.push({
+            kind: 'component',
+            name: tag.name,
+            props: tag.props,
+            children: source.slice(tag.end, close.childrenEnd).trim(),
+          })
+          i = close.end
+          continue
+        }
+      }
+    }
+    buffer += source[i]
+    i++
+  }
+  flush()
+  return segments
+}
+
+function propText(value: MdxPropValue): string {
+  if (typeof value === 'string') return value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return value.map(propText).filter(Boolean).join(' ')
+  if (value && typeof value === 'object') {
+    return Object.values(value).map(propText).filter(Boolean).join(' ')
+  }
+  return ''
+}
+
+/**
+ * Plain text for RAG / reading time / search: component tags are removed,
+ * their human-readable prop values and children are kept, markdown syntax
+ * and raw HTML are stripped. Never returns markup.
+ */
+export function contentToPlainText(source: string): string {
+  if (!source) return ''
+  const parts: string[] = []
+  for (const segment of parseMdxSegments(source)) {
+    if (segment.kind === 'markdown') {
+      parts.push(segment.text)
+    } else {
+      const props = Object.entries(segment.props)
+        .filter(([key]) => key !== 'url' && key !== 'answer')
+        .map(([, value]) => propText(value))
+        .filter(Boolean)
+        .join(' ')
+      const children = RAW_CHILDREN_COMPONENTS.has(segment.name)
+        ? ''
+        : contentToPlainText(segment.children)
+      parts.push([props, children].filter(Boolean).join(' '))
+    }
+  }
+  return parts
+    .join('\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/[#*_>`|~-]{2,}/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}

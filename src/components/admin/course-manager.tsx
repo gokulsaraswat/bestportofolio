@@ -51,7 +51,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useToast } from '@/hooks/use-toast'
 import { format } from 'date-fns'
-import ReactMarkdown from 'react-markdown'
+import { ContentRenderer } from '@/components/content/content-renderer'
+import { MdxInsertBar } from '@/components/admin/mdx-insert-bar'
 import { SortBar, SortOption } from './sort-bar'
 
 interface Chapter {
@@ -1129,6 +1130,7 @@ useEffect(() => {
                     </span>
                   )}
                 </Label>
+                <MdxInsertBar textareaId="ch-content" value={chapterForm.content} disabled={contentMode !== 'custom'} onChange={(content) => setChapterForm((f) => ({ ...f, content }))} />
                 <Textarea
                   id="ch-content"
                   placeholder={
@@ -1180,7 +1182,7 @@ useEffect(() => {
                   Snippet code will be rendered on the course detail page.
                 </p>
               ) : chapterForm.content ? (
-                <ReactMarkdown>{chapterForm.content}</ReactMarkdown>
+                <ContentRenderer content={chapterForm.content} />
               ) : (
                 <p className="text-muted-foreground">No content to preview.</p>
               )}
@@ -1210,7 +1212,7 @@ useEffect(() => {
           {previewChapter && (
             <div className="prose prose-sm dark:prose-invert max-w-none">
               {previewChapter.content ? (
-                <ReactMarkdown>{previewChapter.content}</ReactMarkdown>
+                <ContentRenderer content={previewChapter.content} />
               ) : (
                 <p className="text-muted-foreground">No content.</p>
               )}

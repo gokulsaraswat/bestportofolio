@@ -605,13 +605,13 @@ useEffect(() => {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openPreview(s)} title="Preview">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openPreview(s)} title="Preview" aria-label="Preview">
                         <Eye className="w-3.5 h-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(s)} title="Edit">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(s)} title="Edit" aria-label="Edit">
                         <Edit3 className="w-3.5 h-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600" onClick={() => openDelete(s)} title="Delete">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600" onClick={() => openDelete(s)} title="Delete" aria-label="Delete">
                         <Trash2 className="w-3.5 h-3.5" />
                       </Button>
                     </div>
@@ -836,7 +836,7 @@ useEffect(() => {
                 <div key={i} className="rounded-lg border border-gray-200 dark:border-gray-700 p-3 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Tab {i + 1}</span>
-                    <Button type="button" variant="ghost" size="icon" className="h-6 w-6 text-red-500" onClick={() => removeTab(i)}>
+                    <Button type="button" variant="ghost" size="icon" className="h-6 w-6 text-red-500" onClick={() => removeTab(i)} aria-label="Remove tab">
                       <X className="w-3 h-3" />
                     </Button>
                   </div>

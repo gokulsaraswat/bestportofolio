@@ -267,6 +267,7 @@ export async function POST(request: NextRequest) {
     //---------------------------------------------------
 
     let context = ''
+    let sources: { title: string; url: string; type: string }[] = []
 
     const responseText = await rpcResponse.text()
 
@@ -281,12 +282,36 @@ export async function POST(request: NextRequest) {
         `[SUPABASE] Retrieved ${docs.length} matching documents`
       )
 
-      context = docs
+      // De-duplicate stale/duplicate chunks of the same source so one
+      // document cannot crowd out the rest of the context or citations.
+      const seen = new Set<string>()
+      const uniqueDocs = (docs as any[]).filter((doc) => {
+        const key = `${doc.type}:${doc.source_id || doc.source_title || ''}`
+        if (seen.has(key)) return false
+        seen.add(key)
+        return true
+      })
+      context = uniqueDocs
         .map(
           (doc: any) =>
             `[${doc.source_title || doc.type}]\n${doc.content}`
         )
         .join("\n\n")
+      const urlFor = (doc: any): string => {
+        const metaUrl = doc.metadata?.url
+        if (typeof metaUrl === 'string' && metaUrl.startsWith('/')) return metaUrl
+        const slug = doc.source_id || ''
+        if (doc.type === 'blog' && slug) return `/blog/${slug}`
+        if (doc.type === 'project' && slug) return `/projects/${slug}`
+        if (doc.type === 'course' && slug) return `/courses/${slug}`
+        if (doc.type === 'snippet' && slug) return `/snippets?view=${slug}`
+        return '/about'
+      }
+      sources = uniqueDocs.map((doc: any) => ({
+        title: String(doc.source_title || doc.type || 'Source'),
+        url: urlFor(doc),
+        type: String(doc.type || 'general'),
+      }))
     }
 
     //---------------------------------------------------
@@ -414,6 +439,8 @@ Use bullet points where appropriate.
         'Content-Type': 'text/plain; charset=utf-8',
         'Cache-Control': 'no-cache',
         Connection: 'keep-alive',
+        // Citations for the widget; titles/URLs only, no content.
+        'X-Chat-Sources': encodeURIComponent(JSON.stringify(sources)),
       },
     })
   } catch (error) {

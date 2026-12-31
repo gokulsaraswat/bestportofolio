@@ -62,8 +62,8 @@ export default function ProjectsPage() {
           <div className="mb-4">
             <div className="relative max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search projects..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
-              {search && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
+              <Input placeholder="Search projects..." aria-label="Search projects" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+              {search && <button type="button" aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
             </div>
           </div>
 
@@ -77,11 +77,11 @@ export default function ProjectsPage() {
             </div>
             {/* Selected skills badges */}
             {selectedSkills.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="filter-row flex items-center gap-1.5 overflow-x-auto pb-1">
                 {selectedSkills.map(skill => (
                   <Badge key={skill} variant="default" className="gap-1 pr-1 text-xs">
                     {skill}
-                    <button onClick={() => handleSkillToggle(skill)} className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary-foreground/20 transition-colors">
+                    <button type="button" aria-label={`Remove skill filter ${skill}`} onClick={() => handleSkillToggle(skill)} className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary-foreground/20 transition-colors">
                       <X className="h-2.5 w-2.5" />
                     </button>
                   </Badge>
@@ -91,7 +91,7 @@ export default function ProjectsPage() {
               </div>
             )}
             {/* All skill chips */}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="filter-row flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter by skills">
               {allSkills.map(skill => {
                 const isSelected = selectedSkills.includes(skill)
                 return (
@@ -99,7 +99,8 @@ export default function ProjectsPage() {
                     key={skill}
                     onClick={() => handleSkillToggle(skill)}
                     disabled={!isSelected && selectedSkills.length >= 5}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    aria-pressed={isSelected}
+                    className={`min-h-9 shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                       isSelected
                         ? 'border-primary bg-primary text-primary-foreground'
                         : selectedSkills.length >= 5

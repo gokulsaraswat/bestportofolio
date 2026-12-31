@@ -687,7 +687,7 @@ export function MessageManager() {
                   variant="outline"
                   size="sm"
                   className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/10 border-red-200 dark:border-red-800/30"
-                  onClick={() => setDeleteTarget(selectedMessage)}
+                  onClick={() => setDeleteTarget(selectedMessage)} aria-label="Delete"
                 >
                   <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete
                 </Button>

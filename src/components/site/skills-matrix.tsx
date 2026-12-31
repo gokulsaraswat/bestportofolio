@@ -76,11 +76,14 @@ export function SkillsMatrix({
   onSkillToggle,
   maxSkills = 5,
   categories = DEFAULT_SKILL_CATEGORIES,
+  interactive = true,
 }: {
   activeSkills: string[]
   onSkillToggle: (skill: string) => void
   maxSkills?: number
   categories?: SkillCategory[]
+  /** Landing shows the grouped stack once as plain chips; filtering lives on the project row. */
+  interactive?: boolean
 }) {
   return (
     <motion.div
@@ -97,6 +100,16 @@ export function SkillsMatrix({
           </h3>
           <div className="flex flex-wrap gap-2">
             {cat.items.map((skill) => {
+              if (!interactive) {
+                return (
+                  <span
+                    key={skill}
+                    className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium"
+                  >
+                    {skill}
+                  </span>
+                )
+              }
               const isActive = activeSkills.includes(skill)
               const isMaxed = activeSkills.length >= maxSkills && !isActive
               return (

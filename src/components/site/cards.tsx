@@ -45,7 +45,7 @@ export function BlogCard({ blog }: { blog: Blog }) {
         </div>
       ) : (
         <div className="aspect-video overflow-hidden bg-muted">
-          <div className="h-full w-full bg-gradient-to-br from-muted to-muted/50 flex items-center justify-center">
+          <div className="h-full w-full bg-muted flex items-center justify-center">
             <Play className="h-8 w-8 text-muted-foreground/30" />
           </div>
         </div>
@@ -102,15 +102,13 @@ export function ProjectCard({ project }: { project: Project }) {
           <video
             src={project.videoUrl}
             muted
-            loop
             playsInline
-            autoPlay
+            preload="none"
             className="h-full w-full object-cover"
-            onMouseEnter={e => (e.target as HTMLVideoElement).play()}
-            onMouseLeave={e => { (e.target as HTMLVideoElement).pause(); (e.target as HTMLVideoElement).currentTime = 0 }}
+            aria-label={`${project.title} preview video`}
           />
         ) : (
-          <div className="h-full w-full bg-gradient-to-br from-primary/5 to-primary/10 flex items-center justify-center">
+          <div className="h-full w-full bg-primary/5 flex items-center justify-center">
             <span className="text-4xl font-bold text-primary/20">{project.title.charAt(0)}</span>
           </div>
         )}
@@ -197,8 +195,8 @@ export function CourseCard({ course }: { course: Course }) {
         </div>
       ) : (
         <div className="aspect-video overflow-hidden bg-muted">
-          <div className="h-full w-full bg-gradient-to-br from-violet-500/10 to-violet-500/5 flex items-center justify-center">
-            <span className="text-3xl font-bold text-violet-500/20">{course.title.charAt(0)}</span>
+          <div className="h-full w-full bg-primary/5 flex items-center justify-center">
+            <span className="text-3xl font-bold text-primary/25">{course.title.charAt(0)}</span>
           </div>
         </div>
       )}

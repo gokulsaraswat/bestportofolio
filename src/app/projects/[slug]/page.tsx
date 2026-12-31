@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
+import { ContentRenderer } from '@/components/content/content-renderer'
 import { ThemedCodeBlock } from '@/components/site/themed-code-block'
 import { CommentSection } from '@/components/site/comment-section'
 import {
@@ -137,7 +137,7 @@ function MarkdownBlock({ title, content, icon: Icon }: { title: string; content:
           </CardTitle>
         </CardHeader>
         <CardContent className="prose prose-sm prose-neutral dark:prose-invert max-w-none">
-          <ReactMarkdown>{content}</ReactMarkdown>
+          <ContentRenderer content={content} />
         </CardContent>
       </Card>
     </motion.div>
@@ -447,7 +447,7 @@ export default function ProjectDetailPage() {
             {activeTab === 'overview' && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
                 <div className="prose prose-neutral dark:prose-invert max-w-none">
-                  <ReactMarkdown>{project.description}</ReactMarkdown>
+                  <ContentRenderer content={project.description} />
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Calendar className="h-4 w-4" />

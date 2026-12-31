@@ -69,7 +69,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'bg-background/80 backdrop-blur-md border-b shadow-sm' : 'bg-transparent'}`}>
+      <header className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${scrolled ? 'glass border-b shadow-sm' : 'bg-transparent'}`}>
         <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="text-lg font-bold tracking-tight hover:opacity-80 transition-opacity">
             Gokul Saraswat
@@ -124,7 +124,7 @@ export function Navbar() {
           >
             {/* Backdrop */}
             <motion.div
-              className="absolute inset-0 bg-background/95 backdrop-blur-xl"
+              className="glass absolute inset-0"
               initial={{ clipPath: 'circle(0% at 100% 0%)' }}
               animate={{ clipPath: 'circle(150% at 100% 0%)' }}
               exit={{ clipPath: 'circle(0% at 100% 0%)' }}

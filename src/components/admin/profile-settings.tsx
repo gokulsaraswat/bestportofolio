@@ -29,11 +29,11 @@ interface SiteSettings {
 }
 
 const DEFAULT_SETTINGS: SiteSettings = {
-  name: "Gokul Saraswat", title: "Full Stack Developer", description: "", email: "",
+  name: "Gokul Saraswat", title: "Backend SDE — Java / Spring Boot", description: "", email: "",
   location: "", avatarUrl: "", resumeUrl: "", githubUrl: "", linkedinUrl: "",
   twitterUrl: "", websiteUrl: "", heroGreeting: "Hi, I'm",
-  heroTypingLines: '["Full Stack Developer","Problem Solver"]', heroCtaText: "Get in Touch",
-  heroCtaUrl: "/contact", primaryColor: "#3b82f6", accentColor: "#8b5cf6",
+  heroTypingLines: '["Backend SDE","Java / Spring Boot"]', heroCtaText: "Get in Touch",
+  heroCtaUrl: "/contact", primaryColor: "#4caf7d", accentColor: "#7fc8a9",
   fontFamily: "Inter", layoutStyle: "modern", enableAnimations: true, enableParticles: false,
   roundedCorners: true, siteUrl: "", ogImage: "", favicon: "", enableComments: true,
   enableRag: false, enableContact: true, enableBlog: true, enableProjects: true,

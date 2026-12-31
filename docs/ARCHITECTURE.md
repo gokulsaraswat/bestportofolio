@@ -46,7 +46,16 @@ public/             robots.txt, logo.svg, resume PDF, background music mp3s
   usable session (`requireAdmin`). A new sign-in method only has to issue the same `admin_session` payload with the
   AdminUser `role`; the checks read nothing else.
 - Chat: `POST /api/chat` embeds the question (`gemini-embedding-001`), searches Supabase vectors, streams a
-  `gemini-2.5-flash` answer as `text/plain`. Enabled by `Profile.chatBotEnabled` (`/api/chat-status`).
+  `gemini-2.5-flash` answer as `text/plain` with deduped source citations in `X-Chat-Sources`. Enabled by
+  `Profile.chatBotEnabled` (`/api/chat-status`). Widget + music player mount in the root layout on every page,
+  code-split via `src/components/site/lazy-widgets.tsx` (ssr false) so they do not block LCP. Music is opt-in
+  only, defaults to `/background-music.mp3`, Media Session + pause-on-hidden.
+- Content: blog/course/project bodies are markdown + restricted MDX components (`src/lib/mdx.ts` parser,
+  `src/components/content/content-renderer.tsx` registry; docs/MDX.md). Data-only props, no JS execution from
+  DB content. RAG ingest strips markdown/MDX to plain text, chunks and replaces per (type, source_id).
+- Landing: one-idea hero (Backend SDE, Java/Spring Boot), proof from live content counts only, 2-4 featured
+  systems, grouped stack once, GSpace/Markdown Studio tiles. Dark-main soft-green tokens in `globals.css`;
+  glass only on nav/overlays. Stored `siteSettings.primaryColor` is not consumed publicly.
 - Settings: `Profile` row holds profile fields plus a `siteSettings` JSON string; `/api/settings` merges both for the client.
 
 ## Data model (prisma/schema.prisma)

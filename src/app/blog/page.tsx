@@ -76,12 +76,12 @@ export default function BlogPage() {
           <div className="flex flex-col sm:flex-row gap-3 mb-6">
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input placeholder="Search posts..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
-              {search && <button className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
+              <Input placeholder="Search posts..." aria-label="Search posts" value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
+              {search && <button type="button" aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" onClick={() => setSearch('')}><X className="h-3 w-3" /></button>}
             </div>
-            <div className="flex gap-1.5">
+            <div className="filter-row flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter by type">
               {types.map(t => (
-                <button key={t} onClick={() => setTypeFilter(t)} className={`flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${typeFilter === t ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/50'}`}>
+                <button key={t} type="button" aria-pressed={typeFilter === t} onClick={() => setTypeFilter(t)} className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${typeFilter === t ? 'border-primary bg-primary text-primary-foreground' : 'hover:border-primary/50'}`}>
                   {t !== 'all' && t === 'article' && <FileText className="h-3 w-3" />}
                   {t !== 'all' && t === 'youtube' && <Play className="h-3 w-3" />}
                   {t !== 'all' && t === 'spotify' && <Music className="h-3 w-3" />}
@@ -98,12 +98,13 @@ export default function BlogPage() {
               <div className='flex items-center gap-2 text-sm text-muted-foreground mb-2'>
                 <span>Filter by category</span>
               </div>
-              <div className='flex flex-wrap gap-1.5'>
+              <div className='filter-row flex gap-1.5 overflow-x-auto pb-1' role="group" aria-label="Filter by category">
                 {allCategories.map(cat => (
                   <button
                     key={cat}
                     onClick={() => setCategoryFilter(prev => prev === cat ? '' : cat)}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    aria-pressed={categoryFilter === cat}
+                    className={`min-h-8 shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       categoryFilter === cat
                         ? 'border-primary bg-primary/10 text-primary'
                         : 'hover:border-primary/50'
@@ -124,11 +125,11 @@ export default function BlogPage() {
                 {selectedTags.length > 0 && <span className="text-xs">({selectedTags.length}/5)</span>}
               </div>
               {selectedTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="filter-row flex items-center gap-1.5 overflow-x-auto pb-1">
                   {selectedTags.map(tag => (
                     <Badge key={tag} variant="default" className="gap-1 pr-1 text-xs">
                       {tag}
-                      <button onClick={() => handleTagToggle(tag)} className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary-foreground/20">
+                      <button type="button" aria-label={`Remove tag filter ${tag}`} onClick={() => handleTagToggle(tag)} className="ml-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded-full hover:bg-primary-foreground/20">
                         <X className="h-2.5 w-2.5" />
                       </button>
                     </Badge>
@@ -136,7 +137,7 @@ export default function BlogPage() {
                   <button onClick={() => setSelectedTags([])} className="text-xs text-primary hover:underline ml-1">Clear all</button>
                 </div>
               )}
-              <div className="flex flex-wrap gap-1.5">
+              <div className="filter-row flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter by tags">
                 {allTags.map(tag => {
                   const isSelected = selectedTags.includes(tag)
                   return (
@@ -144,7 +145,8 @@ export default function BlogPage() {
                       key={tag}
                       onClick={() => handleTagToggle(tag)}
                       disabled={!isSelected && selectedTags.length >= 5}
-                      className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      aria-pressed={isSelected}
+                      className={`min-h-8 shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                         isSelected
                           ? 'border-primary bg-primary text-primary-foreground'
                           : selectedTags.length >= 5

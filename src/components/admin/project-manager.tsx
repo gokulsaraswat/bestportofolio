@@ -599,10 +599,10 @@ export function ProjectManager() {
                                 </a>
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(project)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(project)} aria-label="Edit">
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(project)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(project)} aria-label="Delete">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>

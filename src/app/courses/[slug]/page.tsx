@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
+import { ContentRenderer } from '@/components/content/content-renderer'
 import { ThemedCodeBlock } from '@/components/site/themed-code-block'
 import {
   ArrowLeft, ChevronRight, ChevronDown, BookOpen,
@@ -262,21 +262,7 @@ export default function CourseDetailPage() {
           {linkedBlog.excerpt && (
             <p className="lead text-muted-foreground">{linkedBlog.excerpt}</p>
           )}
-          <ReactMarkdown
-            components={{
-              code({ className, children, ...props }) {
-                const match = /language-(\w+)/.exec(className || '')
-                const inline = !match
-                return inline ? (
-                  <code className={className} {...props}>{children}</code>
-                ) : (
-                  <ThemedCodeBlock language={match[1]}>{String(children)}</ThemedCodeBlock>
-                )
-              },
-            }}
-          >
-            {linkedBlog.content || ''}
-          </ReactMarkdown>
+          <ContentRenderer content={linkedBlog.content || ''} />
         </motion.article>
       )
     }
@@ -315,21 +301,7 @@ export default function CourseDetailPage() {
           prose-pre:bg-transparent prose-pre:p-0
           prose-img:rounded-xl"
       >
-        <ReactMarkdown
-          components={{
-            code({ className, children, ...props }) {
-              const match = /language-(\w+)/.exec(className || '')
-              const inline = !match
-              return inline ? (
-                <code className={className} {...props}>{children}</code>
-              ) : (
-                <ThemedCodeBlock language={match[1]}>{String(children)}</ThemedCodeBlock>
-              )
-            },
-          }}
-        >
-          {activeChapter.content}
-        </ReactMarkdown>
+        <ContentRenderer content={activeChapter.content} />
       </motion.article>
     )
   }

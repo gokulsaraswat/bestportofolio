@@ -31,6 +31,7 @@ const typeOptions = [
   { value: 'project', label: 'Project', color: 'bg-purple-500/10 text-purple-500' },
   { value: 'course', label: 'Course', color: 'bg-amber-500/10 text-amber-500' },
   { value: 'profile', label: 'Profile', color: 'bg-pink-500/10 text-pink-500' },
+  { value: 'snippet', label: 'Snippet', color: 'bg-teal-500/10 text-teal-500' },
   { value: 'general', label: 'General', color: 'bg-zinc-500/10 text-zinc-500' },
 ]
 
@@ -52,8 +53,8 @@ export function RagSettings() {
   const [configStatus, setConfigStatus] = useState<'checking' | 'ok' | 'missing'>('checking')
 
   // Batch ingest from existing content
-  const [batchType, setBatchType] = useState<'all' | 'blogs' | 'projects' | 'profile'>('all')
-  const [batchMode, setBatchMode] = useState<'replace' | 'add'>('add')
+  const [batchType, setBatchType] = useState<'all' | 'blogs' | 'projects' | 'courses' | 'snippets' | 'profile'>('all')
+  const [batchMode, setBatchMode] = useState<'replace' | 'add'>('replace')
   const [batching, setBatching] = useState(false)
   const [batchProgress, setBatchProgress] = useState('')
 
@@ -144,8 +145,8 @@ useEffect(() => {
 
     try {
       const typesToIngest = batchType === 'all'
-        ? ['profile', 'blogs', 'projects'] as const
-        : [batchType] as ('profile' | 'blogs' | 'projects')[]
+        ? ['profile', 'blogs', 'projects', 'courses', 'snippets'] as const
+        : [batchType] as ('profile' | 'blogs' | 'projects' | 'courses' | 'snippets')[]
 
       for (const bt of typesToIngest) {
         setBatchProgress(`Fetching ${bt}...`)
@@ -153,6 +154,8 @@ useEffect(() => {
         let type = 'profile'
         if (bt === 'blogs') { endpoint = '/api/blogs?published=true'; type = 'blog' }
         else if (bt === 'projects') { endpoint = '/api/projects'; type = 'project' }
+        else if (bt === 'courses') { endpoint = '/api/courses'; type = 'course' }
+        else if (bt === 'snippets') { endpoint = '/api/snippets?published=true'; type = 'snippet' }
 
         const res = await fetch(endpoint)
         if (!res.ok) throw new Error(`Failed to fetch ${bt}`)
@@ -194,6 +197,22 @@ useEffect(() => {
             text = `Title: ${item.title}\nDescription: ${item.shortDesc}\nFull Description: ${item.description}\nRole: ${item.role}\nStack: ${item.stack}\nResults: ${item.results}\nComplexity: ${item.complexity || 1}`
             sourceId = item.slug
             sourceTitle = item.title
+          } else if (bt === 'courses') {
+            // Chapter bodies come from the single-course endpoint.
+            let chaptersText = ''
+            try {
+              const detailRes = await fetch(`/api/courses?slug=${encodeURIComponent(item.slug)}`)
+              const detail = detailRes.ok ? await detailRes.json() : null
+              const chapters = Array.isArray(detail?.chapters) ? detail.chapters : []
+              chaptersText = chapters.map((ch: { title: string; content: string }) => `${ch.title}. ${ch.content}`).join('\n')
+            } catch { /* course summary still ingests */ }
+            text = `Title: ${item.title}\nDescription: ${item.description}\n${chaptersText}`
+            sourceId = item.slug
+            sourceTitle = item.title
+          } else if (bt === 'snippets') {
+            text = `Title: ${item.title}\nDescription: ${item.description || ''}\nLanguage: ${item.language || ''}\n${item.comment || ''}`
+            sourceId = item.slug
+            sourceTitle = item.title
           }
 
           setBatchProgress(`[${bt}] Ingesting ${i + 1}/${items.length}: ${sourceTitle}`)
@@ -202,7 +221,10 @@ useEffect(() => {
             const ingestRes = await fetch('/api/ingest', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text, type, sourceId, sourceTitle }),
+              body: JSON.stringify({
+                text, type, sourceId, sourceTitle,
+                metadata: { slug: sourceId, url: type === 'blog' ? `/blog/${sourceId}` : type === 'project' ? `/projects/${sourceId}` : type === 'course' ? `/courses/${sourceId}` : type === 'snippet' ? `/snippets?view=${sourceId}` : '/about' },
+              }),
             })
             if (ingestRes.ok) success++
             else fail++
@@ -363,11 +385,11 @@ useEffect(() => {
         </CardHeader>
         <CardContent className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Automatically ingest all your existing website content (blogs, projects, profile) into the RAG system.
+            Automatically ingest all your existing website content (profile, blogs, projects, courses, snippets) into the RAG system. Replace mode (default) removes stale chunks for each source first; the server also replaces per source and strips markdown/MDX to plain text.
             This will embed them so the chatbot can answer questions about them.
           </p>
           <div className="flex flex-wrap gap-2">
-            {(['all', 'profile', 'blogs', 'projects'] as const).map(t => (
+            {(['all', 'profile', 'blogs', 'projects', 'courses', 'snippets'] as const).map(t => (
               <button
                 key={t}
                 onClick={() => setBatchType(t)}
@@ -381,6 +403,8 @@ useEffect(() => {
                 {t === 'profile' && 'Profile & Resume'}
                 {t === 'blogs' && 'All Blog Posts'}
                 {t === 'projects' && 'All Projects'}
+                {t === 'courses' && 'All Courses'}
+                {t === 'snippets' && 'All Snippets'}
               </button>
             ))}
           </div>

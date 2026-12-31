@@ -4,8 +4,7 @@ import { useState, useEffect, useRef, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
-import ReactMarkdown from 'react-markdown'
-import { ThemedCodeBlock } from '@/components/site/themed-code-block'
+import { ContentRenderer } from '@/components/content/content-renderer'
 import { ArrowLeft, Calendar, Tag, Play, Music, MessageCircle, Share2, FileText, ExternalLink, Link2, Clock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -300,21 +299,7 @@ export default function BlogDetailPage() {
                 prose-img:rounded-xl
                 mb-8"
             >
-              <ReactMarkdown
-                components={{
-                  code({ className, children, ...props }) {
-                    const match = /language-(\w+)/.exec(className || '')
-                    const inline = !match
-                    return inline ? (
-                      <code className={className} {...props}>{children}</code>
-                    ) : (
-                      <ThemedCodeBlock language={match[1]}>{String(children)}</ThemedCodeBlock>
-                    )
-                  },
-                }}
-              >
-                {blog.content}
-              </ReactMarkdown>
+              <ContentRenderer content={blog.content} />
             </motion.div>
           )}
 
@@ -328,7 +313,7 @@ export default function BlogDetailPage() {
             >
               <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Behind the Scenes</h3>
               <div className="prose prose-sm prose-neutral dark:prose-invert max-w-none">
-                <ReactMarkdown>{blog.behindTheScenes}</ReactMarkdown>
+                <ContentRenderer content={blog.behindTheScenes} />
               </div>
             </motion.div>
           )}

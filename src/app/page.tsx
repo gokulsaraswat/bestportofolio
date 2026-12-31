@@ -2,8 +2,20 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { ArrowDown, ArrowRight, Github, Linkedin, Mail, ChevronRight, X } from 'lucide-react'
+import { motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowRight,
+  Github,
+  Linkedin,
+  Mail,
+  ChevronRight,
+  X,
+  MessageCircle,
+  FileDown,
+  ArrowUpRight,
+  Layers,
+  PenLine,
+} from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Navbar, Footer } from '@/components/site/navbar'
@@ -11,39 +23,28 @@ import { BlogCard, ProjectCard, CourseCard, LoadingCards } from '@/components/si
 import {
   SkillsMatrix,
   parseSkillCategories,
-  flattenSkills,
   DEFAULT_SKILL_CATEGORIES,
   type SkillCategory,
 } from '@/components/site/skills-matrix'
-import { TechMarquee } from '@/components/site/tech-marquee'
-import { AboutSection, type AboutProfile } from '@/components/site/about-section'
-import { HeroCarousel } from '@/components/site/hero-carousel'
-import { TypingAnimation } from '@/components/site/typing-animation'
-import { AnimatedCounter } from '@/components/site/animated-counter'
 
 interface Project { id: string; title: string; slug: string; shortDesc: string; banner: string; website: string; downloadLink: string; repository: string; stack: string; videoUrl: string; featured: boolean; createdAt: string }
 interface Blog { id: string; title: string; slug: string; excerpt: string; coverImage: string; tags: string; type: string; embedUrl: string; published: boolean; createdAt: string; writtenBy: string; acceptedBy: string }
 interface Course { id: string; title: string; slug: string; description: string; banner: string; _count?: { chapters: number } }
 
-const DEFAULT_TYPING_LINES = [
-  "Backend Engineer",
-  "Microservices Architect",
-  "Java & Spring Boot Specialist",
-  "Distributed Systems Designer",
-  "Cloud-Native Builder",
-  "Problem Solver",
-]
+/** Verified from gokulmobilize hub config (public/config.mock.json). */
+const GSPACE_URL = 'https://g-space-mauve.vercel.app/'
+const MARKDOWN_STUDIO_URL = 'https://gokulsaraswat.github.io/Markdown-studio/'
 
 export default function Home() {
   const [featuredProjects, setFeaturedProjects] = useState<Project[]>([])
   const [recentBlogs, setRecentBlogs] = useState<Blog[]>([])
+  const [blogCount, setBlogCount] = useState(0)
   const [courses, setCourses] = useState<Course[]>([])
-  const [carouselImages, setCarouselImages] = useState<string[]>([])
-  const [typingLines, setTypingLines] = useState<string[]>(DEFAULT_TYPING_LINES)
-  const [activeSkills, setActiveSkills] = useState<string[]>([])
+  const [resumeUrl, setResumeUrl] = useState('')
+  const [activeSkill, setActiveSkill] = useState('')
   const [skillCategories, setSkillCategories] = useState<SkillCategory[]>(DEFAULT_SKILL_CATEGORIES)
-  const [about, setAbout] = useState<AboutProfile | null>(null)
   const [loading, setLoading] = useState(true)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     Promise.all([
@@ -51,359 +52,338 @@ export default function Home() {
       fetch('/api/blogs?published=true').then(r => r.json()),
       fetch('/api/courses').then(r => r.json()),
     ]).then(([proj, blogs, crs]) => {
-      setFeaturedProjects(proj)
-      setRecentBlogs(blogs.slice(0, 3))
-      setCourses(crs)
+      setFeaturedProjects(Array.isArray(proj) ? proj.slice(0, 4) : [])
+      setBlogCount(Array.isArray(blogs) ? blogs.length : 0)
+      setRecentBlogs(Array.isArray(blogs) ? blogs.slice(0, 3) : [])
+      setCourses(Array.isArray(crs) ? crs : [])
       setLoading(false)
     }).catch(() => setLoading(false))
 
     fetch('/api/profile').then(r => r.json()).then(data => {
-      try {
-        const imgs = JSON.parse(data.carouselImages || '[]')
-        setCarouselImages(imgs.filter(Boolean).slice(0, 5))
-      } catch { /* ignore */ }
-      try {
-        const lines = JSON.parse(data.typingLines || '[]')
-        if (Array.isArray(lines) && lines.length > 0) {
-          setTypingLines(lines.filter((l: string) => l.trim()).slice(0, 10))
-        }
-      } catch { /* ignore */ }
-
-      // Skills drive both the marquee and the category grid below it.
       setSkillCategories(parseSkillCategories(data.skills))
-
-      let certifications: string[] = []
-      try {
-        const parsed = JSON.parse(data.certifications || '[]')
-        if (Array.isArray(parsed)) certifications = parsed.map(String).filter(Boolean)
-      } catch { /* ignore */ }
-
-      setAbout({
-        name: data.name,
-        occupation: data.occupation,
-        company: data.company,
-        location: data.location,
-        bio: data.bio,
-        tagline: data.tagline,
-        avatar: data.avatar,
-        resumeUrl: data.resumeUrl,
-        certifications,
-      })
+      if (typeof data.resumeUrl === 'string') setResumeUrl(data.resumeUrl)
     }).catch(() => {})
   }, [])
 
-  const allTech = useMemo(() => flattenSkills(skillCategories), [skillCategories])
+  const filterSkills = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const project of featuredProjects) {
+      try {
+        for (const skill of JSON.parse(project.stack) as string[]) {
+          counts.set(skill, (counts.get(skill) ?? 0) + 1)
+        }
+      } catch { /* stack is optional JSON */ }
+    }
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([skill]) => skill).slice(0, 10)
+  }, [featuredProjects])
 
-  const handleSkillToggle = (skill: string) => {
-    setActiveSkills(prev => {
-      if (prev.includes(skill)) {
-        return prev.filter(s => s !== skill)
-      }
-      if (prev.length >= 5) return prev
-      return [...prev, skill]
-    })
-  }
-
-  const filteredProjects = activeSkills.length > 0
+  const filteredProjects = activeSkill
     ? featuredProjects.filter(p => {
         try {
-          const stack: string[] = JSON.parse(p.stack)
-          return activeSkills.every(sel =>
-            stack.some(s => s.toLowerCase().includes(sel.toLowerCase()))
+          return (JSON.parse(p.stack) as string[]).some(s =>
+            s.toLowerCase().includes(activeSkill.toLowerCase()),
           )
         } catch { return false }
       })
     : featuredProjects
+
+  // Proof strip: only counts verified from live content. No invented
+  // metrics, employer claims or years — a tile with no data is omitted.
+  const proof = [
+    { value: featuredProjects.length, label: 'Featured systems' },
+    { value: blogCount, label: 'Articles published' },
+    { value: courses.length, label: 'Courses' },
+    {
+      value: courses.reduce((sum, course) => sum + (course._count?.chapters ?? 0), 0),
+      label: 'Course chapters',
+    },
+  ].filter(item => item.value > 0)
+
+  const fadeUp = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 16 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true },
+        transition: { duration: 0.45, ease: 'easeOut' as const },
+      }
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <Navbar />
 
       <main id="main-content" className="flex-1">
-        {/* HERO */}
-        <section className="relative flex min-h-screen items-center justify-center px-4 overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-transparent to-primary/5" />
-          <div className="absolute top-1/4 -left-32 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
-          <div className="absolute bottom-1/4 -right-32 h-72 w-72 rounded-full bg-primary/5 blur-3xl" />
-
-          {/* Carousel - PC only */}
-          {carouselImages.length > 0 && (
-            <div className="absolute inset-0 hidden lg:block">
-              <HeroCarousel images={carouselImages} intervalMs={3000} />
-            </div>
-          )}
-
-          <motion.div
-            className="relative z-10 max-w-3xl text-center"
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: 'easeOut' }}
-          >
-            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
-              Hi, I&apos;m <span className="text-primary">Gokul Saraswat</span>
-            </h1>
-
-            <motion.div
-              className="mt-4 text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed h-8"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3, duration: 0.6 }}
-            >
-              <TypingAnimation lines={typingLines} />
-            </motion.div>
-
-            <motion.div
-              className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6, duration: 0.5 }}
-            >
-              <Button size="lg" className="gap-2" asChild>
-                <Link href="/projects">View My Work <ArrowRight className="h-4 w-4" /></Link>
-              </Button>
-              <Button size="lg" variant="outline" className="gap-2" asChild>
-                <Link href="/contact">Get in Touch <Mail className="h-4 w-4" /></Link>
-              </Button>
-            </motion.div>
-
-            <motion.div
-              className="mt-6 flex items-center justify-center gap-4"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.8 }}
-            >
-              <a href="https://github.com/gokulsaraswat" target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground transition-all duration-300 hover:scale-125 hover:rotate-3" aria-label="GitHub"><Github className="h-5 w-5" /></a>
-              <a href="https://www.linkedin.com/in/gokulsaraswat" target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-[#0A66C2] transition-all duration-300 hover:scale-125" aria-label="LinkedIn"><Linkedin className="h-5 w-5" /></a>
-              <a href="mailto:gokulsaraswat07@gmail.com" className="text-muted-foreground hover:text-[#EA4335] transition-all duration-300 hover:scale-125" aria-label="Email"><Mail className="h-5 w-5" /></a>
-            </motion.div>
-
-            <motion.div
-              className="mt-12"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 1.2 }}
-            >
-              <a href="#projects" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors">
-                Scroll to explore <ArrowDown className="h-4 w-4 animate-bounce" />
-              </a>
-            </motion.div>
-          </motion.div>
-        </section>
-
-        {/* STATS BAND */}
-        <section className="border-y border-border bg-card/30">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
-            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-              <div className="text-3xl font-bold text-primary">
-                <AnimatedCounter value={3} suffix="+" />
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground uppercase tracking-wider">Years Experience</div>
-            </motion.div>
-            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }}>
-              <div className="text-3xl font-bold text-primary">
-                <AnimatedCounter value={30} suffix="+" />
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground uppercase tracking-wider">REST APIs Built</div>
-            </motion.div>
-            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }}>
-              <div className="text-3xl font-bold text-primary">
-                <AnimatedCounter value={98} suffix="%" />
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground uppercase tracking-wider">System Uptime</div>
-            </motion.div>
-            <motion.div initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.3 }}>
-              <div className="text-3xl font-bold text-primary">
-                <AnimatedCounter value={30} suffix="%" />
-              </div>
-              <div className="mt-1 text-xs text-muted-foreground uppercase tracking-wider">Latency Reduced</div>
-            </motion.div>
-          </div>
-        </section>
-
-        {/* ABOUT — DB-driven, mirrors the /about page */}
-        {about && <AboutSection profile={about} />}
-
-        {/* SKILLS & TECHNOLOGIES — before Featured Work */}
-        <section className="py-20 px-4">
-          <div className="mx-auto max-w-6xl">
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }} className="mb-8">
-              <h2 className="text-2xl font-bold sm:text-3xl">Skills &amp; Technologies</h2>
-              <p className="text-muted-foreground mt-1">
-                Click any technology to filter the featured projects below
-                {activeSkills.length > 0 && (
-                  <span className="text-xs ml-2">
-                    ({activeSkills.length}/5 selected)
-                  </span>
-                )}
+        {/* HERO — one idea: backend SDE, Java / Spring Boot */}
+        <section className="px-4 pt-28 pb-14 sm:pt-36 sm:pb-20">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+                <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+                Java · Spring Boot · Distributed systems
               </p>
-            </motion.div>
-          </div>
+              <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+                Gokul Saraswat
+              </h1>
+              <p className="mt-3 text-xl font-medium text-primary sm:text-2xl">
+                Backend SDE — Java / Spring Boot
+              </p>
+              <p className="mt-4 max-w-xl leading-relaxed text-muted-foreground">
+                I build APIs and services that stay up when traffic doesn&apos;t stay
+                down — microservices, data and messaging, designed for failure.
+              </p>
 
-          {/* Tech I work with — full-bleed so the marquee runs edge to edge */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.5 }}
-            className="-mx-4 mb-12"
-          >
-            <h3 className="mx-auto max-w-6xl px-4 mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Tech I work with
-            </h3>
-            <TechMarquee
-              items={allTech}
-              activeSkills={activeSkills}
-              onSkillToggle={handleSkillToggle}
-              maxSkills={5}
-            />
-          </motion.div>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button size="lg" className="gap-2" asChild>
+                  <Link href="/projects">View systems <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+                <Button size="lg" variant="outline" className="gap-2" asChild>
+                  <Link href="/contact"><Mail className="h-4 w-4" /> Contact</Link>
+                </Button>
+                <Button
+                  size="lg"
+                  variant="ghost"
+                  className="gap-2"
+                  onClick={() => window.dispatchEvent(new CustomEvent('open-chat'))}
+                >
+                  <MessageCircle className="h-4 w-4" /> Ask about my work
+                </Button>
+                {resumeUrl && (
+                  <Button size="lg" variant="ghost" className="gap-2" asChild>
+                    <a href={resumeUrl} download><FileDown className="h-4 w-4" /> Resume</a>
+                  </Button>
+                )}
+              </div>
 
-          <div className="mx-auto max-w-6xl">
-            <SkillsMatrix
-              activeSkills={activeSkills}
-              onSkillToggle={handleSkillToggle}
-              maxSkills={5}
-              categories={skillCategories}
-            />
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                {[
+                  { href: 'https://github.com/gokulsaraswat', label: 'GitHub', icon: Github },
+                  { href: 'https://www.linkedin.com/in/gokulsaraswat', label: 'LinkedIn', icon: Linkedin },
+                  { href: 'mailto:gokulsaraswat07@gmail.com', label: 'Email', icon: Mail },
+                ].map(({ href, label, icon: Icon }) => (
+                  <a
+                    key={label}
+                    href={href}
+                    {...(href.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" /> {label}
+                  </a>
+                ))}
+              </div>
+            </div>
+
+            {/* Compact profile panel — the one creative hero element */}
+            <div className="rounded-2xl border bg-card p-5 font-mono text-sm shadow-sm" aria-label="Profile summary">
+              <p className="text-muted-foreground">$ whoami</p>
+              <dl className="mt-3 space-y-2.5">
+                {[
+                  ['role', 'Backend SDE'],
+                  ['stack', 'Java · Spring Boot'],
+                  ['focus', 'APIs · Microservices · Data'],
+                  ['also', 'Kafka · Redis · System design'],
+                ].map(([key, value]) => (
+                  <div key={key} className="flex gap-3">
+                    <dt className="w-14 shrink-0 text-primary">{key}</dt>
+                    <dd className="text-foreground/90">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">
+                Systems, writing and courses below are the proof.
+              </p>
+            </div>
           </div>
         </section>
 
-        {/* FEATURED PROJECTS — after Skills */}
-        <section id="projects" className="py-20 px-4">
-          <div className="mx-auto max-w-6xl">
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
-              <div className="flex items-center justify-between mb-8">
-                <div>
-                  <h2 className="text-2xl font-bold sm:text-3xl">Featured Work</h2>
-                  <p className="text-muted-foreground mt-1">Projects I&apos;m most proud of</p>
+        {/* PROOF — verified counts only */}
+        {proof.length > 0 && (
+          <section className="border-y border-border bg-card/40 px-4" aria-label="Proof">
+            <div className="mx-auto grid max-w-6xl grid-cols-2 gap-6 py-7 text-center md:grid-cols-4">
+              {proof.map(item => (
+                <div key={item.label}>
+                  <div className="text-3xl font-bold text-primary">{item.value}</div>
+                  <div className="mt-1 text-xs uppercase tracking-wider text-muted-foreground">
+                    {item.label}
+                  </div>
                 </div>
-                <Button variant="ghost" className="gap-1" asChild>
-                  <Link href="/projects">View All <ChevronRight className="h-4 w-4" /></Link>
-                </Button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* FEATURED SYSTEMS — 2–4, one-line filter row */}
+        <section id="projects" className="px-4 py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl">
+            <motion.div {...fadeUp} className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                <h2 className="text-2xl font-bold sm:text-3xl">Featured systems</h2>
+                <p className="mt-1 text-muted-foreground">A few systems, explained — not a repo dump.</p>
               </div>
+              <Button variant="ghost" className="shrink-0 gap-1" asChild>
+                <Link href="/projects">View all <ChevronRight className="h-4 w-4" /></Link>
+              </Button>
             </motion.div>
 
-            {/* Active skill filters */}
-            {activeSkills.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: -5 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mb-6 flex flex-wrap items-center gap-2"
-              >
-                <span className="text-sm text-muted-foreground">Filtered by:</span>
-                {activeSkills.map(skill => (
-                  <Badge key={skill} variant="default" className="gap-1 pr-1">
-                    {skill}
-                    <button
-                      onClick={() => handleSkillToggle(skill)}
-                      className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full hover:bg-primary-foreground/20 transition-colors"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </Badge>
+            {filterSkills.length > 0 && (
+              <div className="filter-row mb-6 flex gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter featured systems by skill">
+                {['', ...filterSkills].map(skill => (
+                  <button
+                    key={skill || 'all'}
+                    type="button"
+                    onClick={() => setActiveSkill(skill)}
+                    aria-pressed={activeSkill === skill}
+                    className={`min-h-9 shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                      activeSkill === skill
+                        ? 'border-primary bg-primary text-primary-foreground'
+                        : 'bg-card hover:border-primary/50'
+                    }`}
+                  >
+                    {skill || 'All'}
+                  </button>
                 ))}
-                <button
-                  onClick={() => setActiveSkills([])}
-                  className="text-xs text-primary hover:underline ml-1"
-                >
-                  Clear all
-                </button>
-                <span className="text-xs text-muted-foreground ml-auto">
-                  {filteredProjects.length} project{filteredProjects.length !== 1 ? 's' : ''} found
-                </span>
-              </motion.div>
+                {activeSkill && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveSkill('')}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs text-primary hover:underline"
+                    aria-label="Clear skill filter"
+                  >
+                    <X className="h-3 w-3" /> Clear
+                  </button>
+                )}
+              </div>
             )}
 
             {loading ? (
               <LoadingCards count={2} />
             ) : filteredProjects.length > 0 ? (
               <div className="grid gap-6 md:grid-cols-2">
-                {filteredProjects.map((project, i) => (
-                  <motion.div key={project.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1, duration: 0.5 }}>
-                    <ProjectCard project={project} />
-                  </motion.div>
+                {filteredProjects.map(project => (
+                  <ProjectCard key={project.id} project={project} />
                 ))}
-              </div>
-            ) : activeSkills.length > 0 ? (
-              <div className="rounded-xl border-2 border-dashed p-12 text-center">
-                <p className="text-muted-foreground">No projects match all selected skills.</p>
-                <button onClick={() => setActiveSkills([])} className="mt-2 text-sm text-primary hover:underline">Clear filters</button>
               </div>
             ) : (
               <div className="rounded-xl border-2 border-dashed p-12 text-center">
-                <p className="text-muted-foreground">No featured projects yet. They&apos;re on the way!</p>
-                <Button variant="link" className="mt-2" asChild><Link href="/admin">Add projects &rarr;</Link></Button>
+                <p className="text-muted-foreground">
+                  {activeSkill ? 'No featured system matches that skill.' : 'Featured systems are on the way.'}
+                </p>
+                {activeSkill && (
+                  <button onClick={() => setActiveSkill('')} className="mt-2 text-sm text-primary hover:underline">
+                    Clear filter
+                  </button>
+                )}
               </div>
             )}
           </div>
         </section>
 
-        {/* RECENT BLOGS */}
-        <section className="py-20 px-4">
+        {/* STACK — grouped once */}
+        <section className="px-4 py-16 sm:py-20 bg-muted/20">
           <div className="mx-auto max-w-6xl">
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
-              <div className="flex items-center justify-between mb-8">
-                <div>
-                  <h2 className="text-2xl font-bold sm:text-3xl">Latest Posts</h2>
-                  <p className="text-muted-foreground mt-1">Thoughts on engineering, architecture, and more</p>
-                </div>
-                <Button variant="ghost" className="gap-1" asChild>
-                  <Link href="/blog">All Posts <ChevronRight className="h-4 w-4" /></Link>
-                </Button>
-              </div>
+            <motion.div {...fadeUp} className="mb-8">
+              <h2 className="text-2xl font-bold sm:text-3xl">Stack</h2>
+              <p className="mt-1 text-muted-foreground">Grouped by layer, once. Project cards carry their own stack.</p>
             </motion.div>
-
-            {loading ? (
-              <LoadingCards count={3} />
-            ) : recentBlogs.length > 0 ? (
-              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {recentBlogs.map((blog, i) => (
-                  <motion.div key={blog.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1, duration: 0.5 }}>
-                    <BlogCard blog={blog} />
-                  </motion.div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-center text-muted-foreground py-12">No blog posts yet.</p>
-            )}
+            <SkillsMatrix
+              activeSkills={[]}
+              onSkillToggle={() => {}}
+              categories={skillCategories}
+              interactive={false}
+            />
           </div>
         </section>
 
-        {/* COURSES */}
-        {courses.length > 0 && (
-          <section className="py-20 px-4 bg-muted/30">
+        {/* WRITING + COURSES — proof shelf */}
+        {(recentBlogs.length > 0 || courses.length > 0) && (
+          <section className="px-4 py-16 sm:py-20">
             <div className="mx-auto max-w-6xl">
-              <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
-                <div className="flex items-center justify-between mb-8">
-                  <div>
-                    <h2 className="text-2xl font-bold sm:text-3xl">Courses</h2>
-                    <p className="text-muted-foreground mt-1">Structured learning paths I&apos;ve created</p>
-                  </div>
-                  <Button variant="ghost" className="gap-1" asChild>
-                    <Link href="/courses">View All <ChevronRight className="h-4 w-4" /></Link>
-                  </Button>
+              <motion.div {...fadeUp} className="mb-8 flex items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-bold sm:text-3xl">Writing &amp; courses</h2>
+                  <p className="mt-1 text-muted-foreground">Notes and structured paths from what I build.</p>
                 </div>
+                <Button variant="ghost" className="shrink-0 gap-1" asChild>
+                  <Link href="/blog">All posts <ChevronRight className="h-4 w-4" /></Link>
+                </Button>
               </motion.div>
-              <div className="grid gap-6 sm:grid-cols-2">
-                {courses.slice(0, 2).map((course, i) => (
-                  <motion.div key={course.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1, duration: 0.5 }}>
-                    <CourseCard course={course} />
-                  </motion.div>
-                ))}
-              </div>
+              {loading ? (
+                <LoadingCards count={3} />
+              ) : (
+                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {recentBlogs.map(blog => <BlogCard key={blog.id} blog={blog} />)}
+                  {courses.slice(0, Math.max(0, 3 - recentBlogs.length)).map(course => (
+                    <CourseCard key={course.id} course={course} />
+                  ))}
+                </div>
+              )}
+              {courses.length > 0 && (
+                <p className="mt-6 text-sm">
+                  <Link href="/courses" className="inline-flex items-center gap-1 font-medium text-primary hover:underline">
+                    Browse courses <ChevronRight className="h-4 w-4" />
+                  </Link>
+                </p>
+              )}
             </div>
           </section>
         )}
 
-        {/* CTA */}
-        <section className="py-20 px-4">
+        {/* ALSO BUILDING — GSpace entry, Markdown Studio link only */}
+        <section className="px-4 py-16 sm:py-20 bg-muted/20" aria-label="Also building">
+          <div className="mx-auto max-w-6xl">
+            <motion.div {...fadeUp} className="mb-8">
+              <h2 className="text-2xl font-bold sm:text-3xl">Also building</h2>
+              <p className="mt-1 text-muted-foreground">Companion tools, part of the same system.</p>
+            </motion.div>
+            <div className="grid gap-6 sm:grid-cols-2">
+              <a
+                href={GSPACE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="group rounded-2xl border bg-card p-6 transition-colors hover:border-primary/50"
+              >
+                <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <Layers className="h-4 w-4 text-primary" aria-hidden="true" /> GSpace
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                </span>
+                <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">
+                  Notes and progress, works offline. Open GSpace.
+                </span>
+                <Badge variant="secondary" className="mt-4 text-[10px]">External app</Badge>
+              </a>
+              <a
+                href={MARKDOWN_STUDIO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="group rounded-2xl border bg-card p-6 transition-colors hover:border-primary/50"
+              >
+                <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                  <PenLine className="h-4 w-4 text-primary" aria-hidden="true" /> Markdown Studio
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
+                </span>
+                <span className="mt-2 block text-sm leading-relaxed text-muted-foreground">
+                  Write and preview Markdown (.md / .mdx). Open Markdown Studio.
+                </span>
+                <Badge variant="secondary" className="mt-4 text-[10px]">External app</Badge>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        {/* CONTACT — one clear close */}
+        <section className="px-4 py-16 sm:py-20">
           <div className="mx-auto max-w-2xl text-center">
-            <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5 }}>
-              <h2 className="text-2xl font-bold sm:text-3xl">Let&apos;s Work Together</h2>
-              <p className="mt-3 text-muted-foreground">I&apos;m always open to discussing new projects, creative ideas, or opportunities to be part of your vision.</p>
-              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-                <Button size="lg" asChild><Link href="/contact" className="gap-2">Get in Touch <ArrowRight className="h-4 w-4" /></Link></Button>
-                <Button size="lg" variant="outline" asChild><a href="mailto:gokulsaraswat07@gmail.com" className="gap-2"><Mail className="h-4 w-4" />Email Me</a></Button>
+            <motion.div {...fadeUp}>
+              <h2 className="text-2xl font-bold sm:text-3xl">Building backend systems that hold up?</h2>
+              <p className="mt-3 text-muted-foreground">Let&apos;s talk about the system, the trade-offs, and what ships.</p>
+              <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <Button size="lg" asChild>
+                  <Link href="/contact" className="gap-2">Get in touch <ArrowRight className="h-4 w-4" /></Link>
+                </Button>
+                <Button size="lg" variant="outline" asChild>
+                  <a href="mailto:gokulsaraswat07@gmail.com" className="gap-2">
+                    <Mail className="h-4 w-4" /> Email me
+                  </a>
+                </Button>
               </div>
             </motion.div>
           </div>

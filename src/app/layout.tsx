@@ -5,44 +5,42 @@ import "@gokulsaraswat/ui/styles.css";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { ThemeProvider } from "next-themes";
-import { ChatBotWrapper } from "@/components/site/chat-bot-wrapper";
-import { MusicPlayer } from "@/components/site/music-player";
-import { GlobalKeyboardShortcuts } from "@/components/global-keyboard-shortcuts";
-import { SettingsAwareCursor } from "@/components/settings-aware-cursor"
-import { GlobalLoader } from "@/components/site/global-loader";
-import { BackToTop } from "@/components/site/back-to-top";
 import { SkipToContent } from "@/components/site/skip-to-content";
-import { KeyboardShortcutsOverlay } from "@/components/site/keyboard-shortcuts-overlay";
+import { LazyWidgets } from "@/components/site/lazy-widgets";
 import { JsonLd } from "@/components/site/jsonld";
 import { getPersonJsonLd } from "@/lib/jsonld";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
+// No unverified employer/metric claims in metadata: employer is Ft-confirmed
+// content (profile DB) or absent, never a hardcoded fallback.
 export const metadata: Metadata = {
+  metadataBase: new URL("https://gokulsaraswat.com"),
   title: {
-    default: "Gokul Saraswat | Backend Engineer",
+    default: "Gokul Saraswat | Backend SDE — Java / Spring Boot",
     template: "%s | Gokul Saraswat",
   },
   description:
-    "Backend Engineer with 3 years of experience architecting high-availability microservices for enterprise banking. Specializing in Java, Spring Boot, and distributed systems.",
+    "Backend SDE — Java / Spring Boot. APIs and services that stay up when traffic doesn't stay down: microservices, Kafka, Redis and system design.",
   keywords: [
     "Gokul Saraswat",
-    "Backend Engineer",
+    "Backend SDE",
     "Java",
     "Spring Boot",
     "Microservices",
-    "Oracle",
-    "Software Engineer",
+    "Kafka",
+    "Redis",
+    "System Design",
     "Portfolio",
-    "Bangalore",
   ],
   authors: [{ name: "Gokul Saraswat" }],
   creator: "Gokul Saraswat",
+  alternates: { canonical: "/" },
   openGraph: {
-    title: "Gokul Saraswat | Backend Engineer",
+    title: "Gokul Saraswat | Backend SDE — Java / Spring Boot",
     description:
-      "Backend Engineer architecting high-availability microservices for enterprise banking.",
+      "APIs and services that stay up when traffic doesn't stay down.",
     url: "https://gokulsaraswat.com",
     siteName: "Gokul Saraswat",
     type: "website",
@@ -50,9 +48,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Gokul Saraswat | Backend Engineer",
+    title: "Gokul Saraswat | Backend SDE — Java / Spring Boot",
     description:
-      "Backend Engineer architecting high-availability microservices for enterprise banking.",
+      "APIs and services that stay up when traffic doesn't stay down.",
     creator: "@gokulsaraswat",
   },
   robots: { index: true, follow: true },
@@ -62,7 +60,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: dark)", color: "#101613" },
   ],
 };
 
@@ -81,14 +79,9 @@ export default async function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
               <SkipToContent />
               {children}
-              <GlobalLoader />
-              <ChatBotWrapper />
               <Toaster />
-              <KeyboardShortcutsOverlay />
-              <MusicPlayer />
-              <BackToTop />
+              <LazyWidgets />
         </ThemeProvider>
-             <SettingsAwareCursor />
       </body>
     </html>
   );

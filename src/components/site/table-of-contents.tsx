@@ -209,7 +209,7 @@ export function TableOfContents({ containerRef }: { containerRef: React.RefObjec
       </aside>
 
       {/* Mobile: drawer trigger button */}
-      <div className="lg:hidden fixed bottom-6 right-6 z-40">
+      <div className="lg:hidden fixed bottom-24 right-6 z-40">
         <Drawer open={mobileOpen} onOpenChange={setMobileOpen}>
           <DrawerTrigger asChild>
             <Button
