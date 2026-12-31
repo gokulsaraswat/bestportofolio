@@ -12,6 +12,11 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2027-01-01 Ft asks verify + filter dropdown clip fix (main)
+- Verified in code: hero de-dupe/no View systems, Ask-about-my-work plain floating text above Ask AI, music arrival expand (settings seconds, auto-collapse, click/play-pause reopen), hero photo/video/both/3d bg settings, one-line dropdown filters + pagination (blog/projects/courses/snippets/saved), animated logo marquee home+About, labelled sample System Design content, contact form/materials, nav full-name -> jumping GS off-home, horizontal showcase rails.
+- Fixes: MultiFilter panel was absolute inside overflow-x-auto FilterBar (clipped/unreachable) -> position:fixed viewport-clamped, flips up near bottom, closes on outside scroll, Escape returns focus, listbox semantics. Ask hint pulse 1.6s -> 2s and now shows static under prefers-reduced-motion (was hidden). Rail arrow scroll honours reduced motion; hero bg video tabIndex -1 + no PiP/remote playback.
+- Verified: TS transpile 3/3 changed files. No Next build (no node_modules; private @gokulsaraswat/ui needs NODE_AUTH_TOKEN).
+
 ## 2026-12-31 push + build fix + JSON Feed/health (main)
 - Snapshot push 2eb704d (110 files, local 65c3377) deployed ERROR: TS2345 global-search unknown[] maps + TS2339 settings-registry json def min/max/maxLength. Fixed by typed item() helper + SettingDef cast.
 - New features, both admin-toggleable in Settings > SEO: JSON Feed /feed.json (enableJsonFeed, layout alternate + llms.txt link) and public /api/health status+feature flags (enableHealthEndpoint, 404 when off, no private data).

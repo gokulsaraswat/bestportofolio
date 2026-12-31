@@ -101,26 +101,55 @@ export function MultiFilter({
   max?: number
 }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null)
   const ref = useRef<HTMLSpanElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+
+  // Panel is position:fixed — the one-line FilterBar is overflow-x-auto,
+  // which clips absolutely-positioned children vertically, so an absolute
+  // dropdown inside it was cut off / unreachable.
+  const place = useCallback(() => {
+    const r = btnRef.current?.getBoundingClientRect()
+    if (!r) return
+    const width = Math.min(256, window.innerWidth - 16)
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - width - 8))
+    const panelH = Math.min(256, window.innerHeight * 0.6)
+    const top = r.bottom + 4 + panelH > window.innerHeight && r.top - panelH - 4 > 8
+      ? r.top - panelH - 4
+      : r.bottom + 4
+    setPos({ top, left, width })
+  }, [])
 
   useEffect(() => {
     if (!open) return
+    place()
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
     }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); btnRef.current?.focus() }
+    }
+    const onScroll = (e: Event) => {
+      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', place)
     return () => {
       document.removeEventListener('pointerdown', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, place])
 
   if (options.length === 0) return null
   return (
     <span ref={ref} className="relative shrink-0">
       <button
+        ref={btnRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -135,8 +164,14 @@ export function MultiFilter({
         {selected.length > 0 && <span className="text-xs">({selected.length}/{max})</span>}
         <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
       </button>
-      {open && (
-        <span className="absolute left-0 top-full z-50 mt-1 block max-h-[min(16rem,60dvh)] w-[min(16rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg">
+      {open && pos && (
+        <span
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label={label}
+          style={{ top: pos.top, left: pos.left, width: pos.width }}
+          className="fixed z-50 block max-h-[min(16rem,60dvh)] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+        >
           <span className="flex items-center justify-between px-2.5 py-1.5 text-xs text-muted-foreground">
             <span>Up to {max}</span>
             {selected.length > 0 && (

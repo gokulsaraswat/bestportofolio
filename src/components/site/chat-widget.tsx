@@ -109,12 +109,12 @@ export function ChatWidget() {
   const [open, setOpen] = useState(false)
   // Floating hint text above the launcher (plain text, no bubble):
   // shows 2s, repeats every ~12s, pauses while chat is open / tab
-  // hidden / reduced motion.
+  // hidden; reduced motion gets the same text, static (no pulse).
   const reduceMotion = useReducedMotion()
   const [bubble, setBubble] = useState(false)
   const [bubbleDismissed, setBubbleDismissed] = useState(false)
   useEffect(() => {
-    if (open || bubbleDismissed || reduceMotion) { setBubble(false); return }
+    if (open || bubbleDismissed) { setBubble(false); return }
     let hide: ReturnType<typeof setTimeout> | undefined
     const show = () => {
       if (document.visibilityState !== 'visible') return
@@ -126,7 +126,7 @@ export function ChatWidget() {
     const onVis = () => { if (document.visibilityState !== 'visible') setBubble(false) }
     document.addEventListener('visibilitychange', onVis)
     return () => { clearTimeout(first); clearInterval(cycle); if (hide) clearTimeout(hide); document.removeEventListener('visibilitychange', onVis) }
-  }, [open, bubbleDismissed, reduceMotion])
+  }, [open, bubbleDismissed])
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', content: chatWelcome },
   ])
@@ -530,7 +530,7 @@ export function ChatWidget() {
                 x: [0, -3, 3, 0],
                 fontWeight: [400, 700, 400],
               }}
-              transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+              transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
             >
               Ask about my work
             </motion.span>

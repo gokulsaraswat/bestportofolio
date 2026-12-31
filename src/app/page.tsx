@@ -49,7 +49,7 @@ function ShowcaseRail({ label, children }: { label: string; children: React.Reac
   const ref = useRef<HTMLDivElement>(null)
   const scrollBy = (dir: 1 | -1) => {
     const el = ref.current
-    if (el) el.scrollBy({ left: dir * Math.min(el.clientWidth * 0.85, 440), behavior: 'smooth' })
+    if (el) el.scrollBy({ left: dir * Math.min(el.clientWidth * 0.85, 440), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   return (
     <div className="relative">
@@ -242,6 +242,9 @@ export default function Home() {
               loop
               playsInline
               preload="metadata"
+              tabIndex={-1}
+              disablePictureInPicture
+              disableRemotePlayback
               aria-hidden="true"
               className="absolute inset-0 h-full w-full object-cover"
               style={{ objectPosition: heroPosition }}
