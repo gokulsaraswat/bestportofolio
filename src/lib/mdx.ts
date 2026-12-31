@@ -36,15 +36,39 @@ export type MdxSegment =
   | { kind: 'markdown'; text: string }
   | { kind: 'component'; name: string; props: MdxProps; children: string }
 
+/**
+ * Unified with the platform registry (@gokulsaraswat/mdx, 17 names):
+ * every registry name renders here, with BOTH prop shapes accepted —
+ * registry string props (data="Java:80", options="a|b", answer="a",
+ * line children) and this site's original JSON props. Code/Video/DataTable
+ * are kept as legacy aliases (Code ~ fenced block, Video ~ YouTube/Spotify/
+ * Tweet by URL, DataTable ~ Table) so existing DB content never breaks.
+ * Adding the published package as a dependency still needs NODE_AUTH_TOKEN
+ * for the lockfile; until then this list mirrors the registry exactly.
+ */
 export const MDX_COMPONENT_NAMES = [
+  // Platform registry (17)
   'Callout',
+  'YouTube',
+  'Spotify',
+  'Tweet',
+  'CodePen',
+  'Mermaid',
+  'Image',
+  'Table',
+  'Calendar',
   'Chart',
+  'Quiz',
+  'Calculator',
+  'Accordion',
+  'Steps',
+  'Badge',
+  'Progress',
+  'Timeline',
+  // Legacy aliases (existing DB content)
   'Code',
   'Video',
   'DataTable',
-  'Quiz',
-  'Timeline',
-  'Calendar',
 ] as const
 
 export type MdxComponentName = (typeof MDX_COMPONENT_NAMES)[number]
@@ -52,7 +76,7 @@ export type MdxComponentName = (typeof MDX_COMPONENT_NAMES)[number]
 const COMPONENT_SET = new Set<string>(MDX_COMPONENT_NAMES)
 
 /** Components whose children are raw text, not markdown. */
-export const RAW_CHILDREN_COMPONENTS = new Set<string>(['Code'])
+export const RAW_CHILDREN_COMPONENTS = new Set<string>(['Code', 'Mermaid'])
 
 /** Insert snippets shown in the admin editor (single source of truth). */
 export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: string }[] = [
@@ -100,6 +124,66 @@ export const MDX_SNIPPETS: { name: MdxComponentName; label: string; snippet: str
     label: 'Calendar',
     snippet:
       '<Calendar year={2027} month={1} title="January 2027" events={[{"date":"2027-01-15","label":"Milestone"}]} />',
+  },
+  {
+    name: 'YouTube',
+    label: 'YouTube',
+    snippet: '<YouTube id="VIDEO_ID" title="Video title" />',
+  },
+  {
+    name: 'Spotify',
+    label: 'Spotify',
+    snippet: '<Spotify url="https://open.spotify.com/track/TRACK_ID" title="Track title" />',
+  },
+  {
+    name: 'Tweet',
+    label: 'Tweet / X',
+    snippet: '<Tweet url="https://x.com/user/status/1234567890" />',
+  },
+  {
+    name: 'CodePen',
+    label: 'CodePen',
+    snippet: '<CodePen url="https://codepen.io/user/pen/PEN_ID" title="Pen title" />',
+  },
+  {
+    name: 'Mermaid',
+    label: 'Mermaid',
+    snippet: '<Mermaid title="Flow">\ngraph TD\n  A[Start] --> B[Done]\n</Mermaid>',
+  },
+  {
+    name: 'Image',
+    label: 'Image',
+    snippet: '<Image src="https://example.com/image.png" alt="Describe the image" caption="Caption" />',
+  },
+  {
+    name: 'Table',
+    label: 'MD Table',
+    snippet: '<Table caption="Results">\n\n| Column | Value |\n| --- | --- |\n| Row | 1 |\n\n</Table>',
+  },
+  {
+    name: 'Calculator',
+    label: 'Calculator',
+    snippet: '<Calculator title="Calculator" />',
+  },
+  {
+    name: 'Accordion',
+    label: 'Accordion',
+    snippet: '<Accordion title="More detail">\nHidden until opened. Markdown works.\n</Accordion>',
+  },
+  {
+    name: 'Steps',
+    label: 'Steps',
+    snippet: '<Steps title="How to">\nFirst step\nSecond step\n</Steps>',
+  },
+  {
+    name: 'Badge',
+    label: 'Badge',
+    snippet: '<Badge label="Intermediate" tone="tip" />',
+  },
+  {
+    name: 'Progress',
+    label: 'Progress',
+    snippet: '<Progress label="Course progress" value="40" />',
   },
 ]
 
@@ -331,7 +415,7 @@ export function contentToPlainText(source: string): string {
       parts.push(segment.text)
     } else {
       const props = Object.entries(segment.props)
-        .filter(([key]) => key !== 'url' && key !== 'answer')
+        .filter(([key]) => !['url', 'answer', 'id', 'src', 'value'].includes(key))
         .map(([, value]) => propText(value))
         .filter(Boolean)
         .join(' ')

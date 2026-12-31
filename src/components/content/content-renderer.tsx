@@ -145,9 +145,12 @@ function Markdown({ text }: { text: string }) {
 
 const CALLOUT_STYLES: Record<string, { icon: typeof Info; classes: string }> = {
   info: { icon: Info, classes: 'border-primary/40 bg-primary/5' },
+  note: { icon: Info, classes: 'border-primary/40 bg-primary/5' },
   tip: { icon: Lightbulb, classes: 'border-primary/40 bg-primary/5' },
   success: { icon: CheckCircle2, classes: 'border-primary/40 bg-primary/5' },
+  important: { icon: AlertTriangle, classes: 'border-amber-500/40 bg-amber-500/5' },
   warning: { icon: AlertTriangle, classes: 'border-amber-500/40 bg-amber-500/5' },
+  caution: { icon: AlertTriangle, classes: 'border-destructive/40 bg-destructive/5' },
 }
 
 function Callout({ props, children }: { props: MdxProps; children: ReactNode }) {
@@ -174,7 +177,19 @@ interface ChartPoint {
 
 /** Dependency-free SVG chart: no bundle cost, works at every width. */
 function Chart({ props }: { props: MdxProps }) {
-  const points: ChartPoint[] = arr(props, 'data')
+  // Registry shape: data="Java:80,Spring:90". Legacy: JSON array.
+  const stringData = str(props, 'data')
+  const points: ChartPoint[] = stringData
+    ? stringData
+        .split(',')
+        .map((pair) => {
+          const idx = pair.lastIndexOf(':')
+          return idx > 0
+            ? { label: pair.slice(0, idx).trim(), value: Number(pair.slice(idx + 1)) || 0 }
+            : { label: '', value: 0 }
+        })
+        .filter((point) => point.label)
+    : arr(props, 'data')
     .map((item) => {
       const row = record(item)
       return {
@@ -335,8 +350,13 @@ function DataTable({ props }: { props: MdxProps }) {
 
 function Quiz({ props }: { props: MdxProps }) {
   const question = str(props, 'question')
-  const options = arr(props, 'options').map(String)
-  const answer = num(props, 'answer', -1)
+  // Registry shape: options="a|b|c" answer="b". Legacy: JSON + index.
+  const optionsString = str(props, 'options')
+  const options = optionsString
+    ? optionsString.split('|').map((o) => o.trim()).filter(Boolean)
+    : arr(props, 'options').map(String)
+  const answerText = str(props, 'answer')
+  const answer = answerText ? options.indexOf(answerText) : num(props, 'answer', -1)
   const explanation = str(props, 'explanation')
   const [picked, setPicked] = useState<number | null>(null)
   if (!question || options.length === 0) return null
@@ -381,7 +401,7 @@ function Quiz({ props }: { props: MdxProps }) {
   )
 }
 
-function Timeline({ props, children }: { props: MdxProps; children: ReactNode }) {
+function Timeline({ props, children, rawChildren }: { props: MdxProps; children: ReactNode; rawChildren: string }) {
   const items = arr(props, 'items').map((item) => {
     const row = record(item)
     return {
@@ -390,10 +410,24 @@ function Timeline({ props, children }: { props: MdxProps; children: ReactNode })
       text: typeof row.text === 'string' ? row.text : '',
     }
   })
-  if (items.length === 0) return <div className="my-5">{children}</div>
+  // Registry shape: one milestone per line, e.g. "2024 — Started".
+  const lineItems =
+    items.length === 0
+      ? rawChildren
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .map((line) => {
+            const match = /^(.+?)\s+[—-]\s+(.+)$/.exec(line)
+            return match
+              ? { date: match[1], title: match[2], text: '' }
+              : { date: '', title: line, text: '' }
+          })
+      : items
+  if (lineItems.length === 0) return <div className="my-5">{children}</div>
   return (
     <ol className="not-prose my-5 space-y-0 border-l border-border pl-0">
-      {items.map((item, index) => (
+      {lineItems.map((item, index) => (
         <li key={`${item.date}-${index}`} className="relative pb-5 pl-6 last:pb-0">
           <span
             className="absolute -left-[5px] top-1.5 h-2.5 w-2.5 rounded-full bg-primary"
@@ -412,7 +446,31 @@ function Timeline({ props, children }: { props: MdxProps; children: ReactNode })
   )
 }
 
-function Calendar({ props }: { props: MdxProps }) {
+function Calendar({ props, children }: { props: MdxProps; children?: ReactNode }) {
+  // Registry shape: <Calendar date="2027-01-15" title description /> event card.
+  const singleDate = str(props, 'date')
+  if (singleDate && !arr(props, 'events').length) {
+    const parsed = /^(\d{4})-(\d{2})-(\d{2})$/.exec(singleDate)
+    const label = parsed
+      ? new Date(Number(parsed[1]), Number(parsed[2]) - 1, Number(parsed[3])).toLocaleDateString(
+          'en',
+          { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' },
+        )
+      : singleDate
+    return (
+      <aside className="not-prose my-5 flex items-start gap-3 rounded-xl border bg-card p-4 sm:p-5">
+        <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 text-sm">
+          <p className="font-mono text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+          {str(props, 'title') && <p className="font-semibold">{str(props, 'title')}</p>}
+          {str(props, 'description') && (
+            <p className="mt-0.5 text-muted-foreground">{str(props, 'description')}</p>
+          )}
+          {children}
+        </div>
+      </aside>
+    )
+  }
   const now = new Date()
   const year = num(props, 'year', now.getFullYear())
   const month = Math.min(12, Math.max(1, num(props, 'month', now.getMonth() + 1)))
@@ -486,6 +544,205 @@ function Calendar({ props }: { props: MdxProps }) {
   )
 }
 
+
+/* ---- Platform-registry components (17-name unification) ---- */
+
+function EmbedByUrl({ url, title }: { url: string; title?: string }) {
+  if (!/^https:\/\//.test(url)) return null
+  return (
+    <div className="not-prose my-5">
+      <EmbedRenderer url={url} title={title || undefined} />
+    </div>
+  )
+}
+
+function YouTube({ props }: { props: MdxProps }) {
+  const id = str(props, 'id')
+  const url = str(props, 'url') || (/^[\w-]{6,}$/.test(id) ? `https://www.youtube.com/watch?v=${id}` : '')
+  return <EmbedByUrl url={url} title={str(props, 'title')} />
+}
+
+function Mermaid({ props, rawChildren }: { props: MdxProps; rawChildren: string }) {
+  // No mermaid dependency (bundle/CSP): render the diagram source as a
+  // labelled code card instead of executing a diagram engine on DB text.
+  return <Code props={{ title: str(props, 'title') || 'Mermaid diagram', language: 'text' }} rawChildren={rawChildren} />
+}
+
+function MdxImage({ props }: { props: MdxProps }) {
+  const src = str(props, 'src')
+  if (!/^https:\/\//.test(src)) return null
+  const caption = str(props, 'caption')
+  return (
+    <figure className="not-prose my-5">
+      {/* eslint-disable-next-line @next/next/no-img-element -- author URL, unknown dimensions */}
+      <img src={src} alt={str(props, 'alt')} loading="lazy" decoding="async" className="h-auto w-full rounded-xl border" />
+      {caption && <figcaption className="mt-1.5 text-center text-xs text-muted-foreground">{caption}</figcaption>}
+    </figure>
+  )
+}
+
+function MdxTable({ props, children }: { props: MdxProps; children: ReactNode }) {
+  const caption = str(props, 'caption') || str(props, 'title')
+  return (
+    <figure className="not-prose my-5">
+      {caption && <figcaption className="mb-1.5 text-sm font-semibold">{caption}</figcaption>}
+      {children}
+    </figure>
+  )
+}
+
+function Accordion({ props, children }: { props: MdxProps; children: ReactNode }) {
+  return (
+    <details className="not-prose group my-5 rounded-xl border bg-card px-4 py-3 sm:px-5">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+        {str(props, 'title') || 'More detail'}
+        <span aria-hidden="true" className="text-primary transition-transform group-open:rotate-45">+</span>
+      </summary>
+      <div className="pb-2 text-sm leading-relaxed text-muted-foreground [&_p]:my-2">{children}</div>
+    </details>
+  )
+}
+
+function Steps({ props, rawChildren }: { props: MdxProps; rawChildren: string }) {
+  const lines = rawChildren.split('\n').map((l) => l.replace(/^\d+[.)]\s*/, '').trim()).filter(Boolean)
+  if (lines.length === 0) return null
+  return (
+    <section className="not-prose my-5" aria-label={str(props, 'title') || 'Steps'}>
+      {str(props, 'title') && <p className="mb-2 text-sm font-semibold">{str(props, 'title')}</p>}
+      <ol className="space-y-2">
+        {lines.map((line, i) => (
+          <li key={i} className="flex items-start gap-3 text-sm leading-relaxed">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-semibold text-primary">{i + 1}</span>
+            <span className="pt-0.5 text-muted-foreground">{line}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+function MdxBadge({ props }: { props: MdxProps }) {
+  const label = str(props, 'label')
+  if (!label) return null
+  const tone = str(props, 'tone')
+  const classes =
+    tone === 'warning' || tone === 'important'
+      ? 'border-amber-500/40 bg-amber-500/5 text-amber-600 dark:text-amber-400'
+      : tone === 'caution'
+        ? 'border-destructive/40 bg-destructive/5 text-destructive'
+        : 'border-primary/40 bg-primary/5 text-primary'
+  return (
+    <span className={`not-prose my-2 inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ${classes}`}>
+      {label}
+    </span>
+  )
+}
+
+function MdxProgress({ props }: { props: MdxProps }) {
+  const raw = props['value']
+  const value = Math.min(100, Math.max(0, typeof raw === 'number' ? raw : Number(str(props, 'value')) || 0))
+  const label = str(props, 'label')
+  return (
+    <div className="not-prose my-5">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+        {label && <span className="font-medium">{label}</span>}
+        <span className="font-mono text-xs text-muted-foreground">{value}%</span>
+      </div>
+      <div role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100} aria-label={label || 'Progress'} className="h-2 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full bg-primary" style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/** Safe arithmetic: recursive descent over digits and + - * / ( ) . % only. */
+function evaluateExpression(raw: string): number | null {
+  const input = raw.replace(/\s+/g, '').replace(/×/g, '*').replace(/÷/g, '/')
+  if (!input || input.length > 100 || /[^0-9+\-*/().%]/.test(input)) return null
+  let i = 0
+  const peek = () => input[i]
+  function parseExpr(): number {
+    let value = parseTerm()
+    while (peek() === '+' || peek() === '-') {
+      const op = input[i++]
+      const rhs = parseTerm()
+      value = op === '+' ? value + rhs : value - rhs
+    }
+    return value
+  }
+  function parseTerm(): number {
+    let value = parseFactor()
+    while (peek() === '*' || peek() === '/' || peek() === '%') {
+      const op = input[i++]
+      const rhs = parseFactor()
+      value = op === '*' ? value * rhs : op === '/' ? value / rhs : value % rhs
+    }
+    return value
+  }
+  function parseFactor(): number {
+    if (peek() === '(') {
+      i++
+      const value = parseExpr()
+      if (peek() !== ')') throw new Error('paren')
+      i++
+      return value
+    }
+    if (peek() === '-') { i++; return -parseFactor() }
+    if (peek() === '+') { i++; return parseFactor() }
+    const match = /^\d*\.?\d+/.exec(input.slice(i))
+    if (!match) throw new Error('number')
+    i += match[0].length
+    return Number(match[0])
+  }
+  try {
+    const value = parseExpr()
+    return i === input.length ? value : null
+  } catch {
+    return null
+  }
+}
+
+function Calculator({ props }: { props: MdxProps }) {
+  const [expr, setExpr] = useState('')
+  const [result, setResult] = useState<string>('')
+  const run = () => {
+    const value = evaluateExpression(expr)
+    setResult(value === null || !Number.isFinite(value) ? 'Invalid expression' : String(Math.round(value * 1e10) / 1e10))
+  }
+  return (
+    <section className="not-prose my-5 rounded-xl border bg-card p-4 sm:p-5" aria-label={str(props, 'title') || 'Calculator'}>
+      <p className="mb-3 text-sm font-semibold">{str(props, 'title') || 'Calculator'}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={expr}
+          onChange={(e) => setExpr(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') run() }}
+          inputMode="decimal"
+          aria-label="Expression, for example (1200 * 18) / 100"
+          placeholder="(1200 * 18) / 100"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border bg-background px-3 font-mono text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        <button type="button" onClick={run} className="min-h-11 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">=</button>
+      </div>
+      {result && <p className="mt-2 font-mono text-sm" role="status">{result}</p>}
+    </section>
+  )
+}
+
+function CodePen({ props }: { props: MdxProps }) {
+  const url = str(props, 'url')
+  if (!/^https:\/\/codepen\.io\/[\w-]+\/pen\/[\w-]+/.test(url)) return null
+  // Link card, not an iframe: CSP frame-src does not allow codepen.io.
+  return (
+    <p className="not-prose my-5">
+      <a href={url} target="_blank" rel="noreferrer" className="flex min-h-11 items-center gap-2 rounded-xl border bg-card px-4 py-3 text-sm font-medium hover:border-primary/50">
+        {str(props, 'title') || 'Open CodePen demo'}
+        <span aria-hidden="true" className="ml-auto text-primary">↗</span>
+      </a>
+    </p>
+  )
+}
+
 /** Shared component registry: name -> renderer. Admin preview uses this too. */
 export const MDX_COMPONENTS: Record<
   string,
@@ -497,8 +754,22 @@ export const MDX_COMPONENTS: Record<
   Video: ({ props }) => <Video props={props} />,
   DataTable: ({ props }) => <DataTable props={props} />,
   Quiz: ({ props }) => <Quiz props={props} />,
-  Timeline: ({ props, children }) => <Timeline props={props} children={children} />,
-  Calendar: ({ props }) => <Calendar props={props} />,
+  Timeline: ({ props, children, rawChildren }) => (
+    <Timeline props={props} children={children} rawChildren={rawChildren} />
+  ),
+  Calendar: ({ props, children }) => <Calendar props={props} children={children} />,
+  YouTube: ({ props }) => <YouTube props={props} />,
+  Spotify: ({ props }) => <EmbedByUrl url={str(props, 'url')} title={str(props, 'title')} />,
+  Tweet: ({ props }) => <EmbedByUrl url={str(props, 'url')} title={str(props, 'title')} />,
+  CodePen: ({ props }) => <CodePen props={props} />,
+  Mermaid: ({ props, rawChildren }) => <Mermaid props={props} rawChildren={rawChildren} />,
+  Image: ({ props }) => <MdxImage props={props} />,
+  Table: ({ props, children }) => <MdxTable props={props} children={children} />,
+  Calculator: ({ props }) => <Calculator props={props} />,
+  Accordion: ({ props, children }) => <Accordion props={props} children={children} />,
+  Steps: ({ props, rawChildren }) => <Steps props={props} rawChildren={rawChildren} />,
+  Badge: ({ props }) => <MdxBadge props={props} />,
+  Progress: ({ props }) => <MdxProgress props={props} />,
 }
 
 export function ContentRenderer({ content }: { content: string }) {

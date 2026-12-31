@@ -21,10 +21,20 @@ Restricted MDX over the existing stack — no new dependency:
   (`src/components/admin/mdx-insert-bar.tsx`): one-line scrollable row,
   inserts the snippet at the cursor.
 
-Components: `Callout`, `Chart` (bar/line, dependency-free SVG + sr-only
-data table), `Code`, `Video`, `DataTable`, `Quiz` (interactive),
-`Timeline`, `Calendar` (month grid + event list). All are responsive
+Components (2026-12-31 unification): all 17 platform-registry names
+(`@gokulsaraswat/mdx`) render here — `Callout`, `YouTube`, `Spotify`,
+`Tweet`, `CodePen` (link card; CSP blocks its iframe), `Mermaid` (labelled
+source card; no diagram engine on DB text), `Image`, `Table`, `Calendar`
+(month grid, or single-event card from `date`/`title`/`description`),
+`Chart`, `Quiz`, `Calculator` (safe recursive-descent evaluator, no eval),
+`Accordion` (native details/summary), `Steps`, `Badge`, `Progress`,
+`Timeline` — plus legacy aliases `Code`, `Video`, `DataTable` so existing
+DB content keeps working. Both prop shapes are accepted: registry string
+props (`data="Java:80,Spring:90"`, `options="a|b"`, `answer="b"`, line
+children for Steps/Timeline) and the original JSON props. All responsive
 (phone/tablet/laptop), solid cards, soft-green accent, icon + label.
+Adopting the published package itself still needs `NODE_AUTH_TOKEN` to
+update the lockfile; `src/lib/mdx.ts` mirrors the registry until then.
 
 Author syntax is MDX with data-only props:
 
@@ -72,8 +82,8 @@ the portfolio. Compatibility contract for when it resumes:
    shared source), preview with the same registry semantics.
 3. Round-trip rule: Studio must not rewrite component tags or reorder
    props; export is the stored string verbatim.
-4. Shared registry later: move `MDX_COMPONENTS` + snippets into the
-   platform package when it publishes one; portfolio and Studio then
-   import the same registry (preview = real page in both).
+4. Shared registry: platform package published (`@gokulsaraswat/mdx@0.1.0`);
+   portfolio mirrors its 17 names + string-prop shapes locally until a
+   `NODE_AUTH_TOKEN` install can add the dependency and lockfile entry.
 5. Full-MDX expressions stay out of both editors unless content moves
    to trusted repo files with a build-time compile step.
