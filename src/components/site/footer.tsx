@@ -114,7 +114,11 @@ export function Footer() {
       links: column.links.filter((link) => {
         if (link.href === '/admin' && settings.showAdminLink === false) return false
         const key = SECTION_SETTING[link.href]
-        return !key || settings[key] !== false
+        if (key && settings[key] === false) return false
+        // GATE app link defaults to the project detail: hide it with
+        // Projects off (an external live-Space URL stays).
+        if (link.href.startsWith('/projects/') && settings.enableProjects === false) return false
+        return true
       }),
     }))
     .filter((column) => column.links.length > 0)

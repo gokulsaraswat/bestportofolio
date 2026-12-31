@@ -9,6 +9,7 @@ import { useAppSettings } from '@/hooks/use-app-settings'
 import { paginate } from '@/lib/pagination'
 import { mergeSample, SAMPLE_PROJECTS } from '@/lib/sample-content'
 import { projectType, sortProjects } from '@/lib/project-type'
+import { mergeGateProject } from '@/lib/gate-project'
 
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
@@ -36,8 +37,12 @@ export default function ProjectsPage() {
   }, [reloadKey])
 
   const allProjects = useMemo(
-    () => mergeSample(projects, SAMPLE_PROJECTS, settings.showSampleContent !== false) as Project[],
-    [projects, settings.showSampleContent],
+    () => mergeSample(
+      // API down: built-in GATE still lists (detail page already
+      // falls back); never when Projects section is switched off.
+      loadError && settings.enableProjects !== false ? mergeGateProject(projects) : projects,
+      SAMPLE_PROJECTS, settings.showSampleContent !== false) as Project[],
+    [projects, settings.showSampleContent, settings.enableProjects, loadError],
   )
 
   const allSkills = useMemo(() =>
@@ -133,7 +138,7 @@ export default function ProjectsPage() {
             <>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {paged.items.map((project, i) => (
-                  <motion.div key={project.id} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>
+                  <motion.div key={project.id} className="min-w-0" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05, duration: 0.4 }}>
                     <ProjectCard project={project} />
                   </motion.div>
                 ))}

@@ -143,7 +143,7 @@ export function MusicSettings({
           <div>
             <div className="text-sm font-semibold text-gray-900 dark:text-white">Background Music</div>
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              Playlist player on every public page. On the landing page it expands and tries to play (browsers may block autoplay — then it honestly shows Play), then collapses to the compact bar.
+              Playlist player on every public page. Arrival shows only the play orb and tries to play (browsers may block autoplay — then it honestly shows Play); tapping the orb opens the horizontal mini player, its background opens the full player above, and it auto-collapses after the seconds below.
             </p>
           </div>
         </div>

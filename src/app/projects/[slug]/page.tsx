@@ -406,7 +406,7 @@ export default function ProjectDetailPage() {
         <div className="mx-auto max-w-6xl lg:grid lg:grid-cols-[1fr_200px] lg:gap-8">
         <motion.div
           ref={contentRef}
-          className="max-w-4xl mx-auto lg:max-w-none"
+          className="mx-auto min-w-0 max-w-4xl lg:max-w-none"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
@@ -419,9 +419,9 @@ export default function ProjectDetailPage() {
 
           {/* Hero */}
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mb-8">
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight">{project.title}</h1>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight [overflow-wrap:anywhere]">{project.title}</h1>
             {project.isSample && <p className="mt-2"><SampleBadge /></p>}
-            {project.shortDesc && <p className="mt-2 text-lg text-muted-foreground">{project.shortDesc}</p>}
+            {project.shortDesc && <p className="mt-2 text-lg text-muted-foreground [overflow-wrap:anywhere]">{project.shortDesc}</p>}
             <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
               <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white ${/\boffice\b|\bwork\b|\bcompany\b/i.test(project.role || '') ? 'bg-indigo-600' : 'bg-emerald-600'}`}>
                 {/\boffice\b|\bwork\b|\bcompany\b/i.test(project.role || '') ? 'Office' : 'Personal'}
@@ -486,12 +486,13 @@ export default function ProjectDetailPage() {
           )}
 
           {/* Tabs */}
-          <div className="flex gap-1 border-b mb-8">
+          <div className="filter-row mb-8 flex gap-1 overflow-x-auto border-b" role="tablist" aria-label="Project sections">
             {tabs.map(tab => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
+                role="tab" aria-selected={activeTab === tab.id}
+                className={`min-h-11 shrink-0 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 transition-colors ${
                   activeTab === tab.id
                     ? 'border-primary text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -511,7 +512,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Calendar className="h-4 w-4" />
-                  {format(new Date(project.createdAt), 'MMMM yyyy')}
+                  {Number.isNaN(Date.parse(project.createdAt)) ? '' : format(new Date(project.createdAt), 'MMMM yyyy')}
                 </div>
 
                 {/* Embeds */}

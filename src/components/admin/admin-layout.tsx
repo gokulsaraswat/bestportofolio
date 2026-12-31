@@ -115,18 +115,22 @@ function ThemeToggle() {
 
 function SidebarContent({
   activeSection, onNavigate, onLogout, items, rail = false,
+  initialSearchOpen = false, onClose,
 }: {
   activeSection: Section
   onNavigate: (section: Section) => void
   onLogout: () => void
   items: NavItem[]
   rail?: boolean
+  /** Only after an explicit search tap (tablet rail overlay). */
+  initialSearchOpen?: boolean
+  onClose?: () => void
 }) {
   // Search is opt-in only: never rendered (hence never auto-focused by
   // the drawer) until the admin taps the search icon. Ft bug: opening
   // nav auto-opened search/keyboard because Radix focuses the first
   // focusable element, which was this input.
-  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(initialSearchOpen)
   const [filter, setFilter] = useState('')
   const [pins, setPins] = useState<Section[]>([])
   React.useEffect(() => {
@@ -137,14 +141,21 @@ function SidebarContent({
         setPins(raw.filter((id): id is Section => typeof id === 'string' && valid.has(id as Section)))
       }
     } catch { /* storage blocked */ }
+    // Rail + laptop + drawer instances are all mounted: a pin in one
+    // must reorder the others now, not after reload.
+    const onPins = (e: Event) => {
+      const next = (e as CustomEvent<Section[]>).detail
+      if (Array.isArray(next)) setPins(next)
+    }
+    window.addEventListener('portfolio-admin-pins', onPins)
+    return () => window.removeEventListener('portfolio-admin-pins', onPins)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const togglePin = (id: Section) => {
-    setPins((prev) => {
-      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
-      try { localStorage.setItem('portfolio-admin-pins', JSON.stringify(next)) } catch { /* noop */ }
-      return next
-    })
+    const next = pins.includes(id) ? pins.filter((p) => p !== id) : [...pins, id]
+    setPins(next)
+    try { localStorage.setItem('portfolio-admin-pins', JSON.stringify(next)) } catch { /* noop */ }
+    window.dispatchEvent(new CustomEvent('portfolio-admin-pins', { detail: next }))
   }
   const orderedItems = [
     ...pins.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i)),
@@ -153,7 +164,7 @@ function SidebarContent({
   const visibleItems = orderedItems.filter((item) =>
     item.label.toLowerCase().includes(filter.trim().toLowerCase()),
   )
-  return (
+  const content = (
     <div className="glass flex h-full min-h-0 flex-col text-card-foreground">
       <div className={`flex items-center gap-2.5 px-3 py-3 ${rail ? 'justify-center px-2' : ''}`}>
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
@@ -165,6 +176,12 @@ function SidebarContent({
             <span className="block truncate text-[11px] text-muted-foreground">Gokul Saraswat</span>
           </div>
         )}
+        {onClose && (
+          <button type="button" aria-label="Close section search" onClick={onClose}
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-accent">
+            <X className="h-4 w-4" aria-hidden />
+          </button>
+        )}
         {!rail && (
           <button type="button" aria-label={searchOpen ? 'Hide section search' : 'Search sections'}
             aria-expanded={searchOpen}
@@ -174,6 +191,13 @@ function SidebarContent({
           </button>
         )}
       </div>
+      {rail && (
+        <button type="button" aria-label="Search sections" aria-expanded={searchOpen}
+          onClick={() => setSearchOpen(true)}
+          className="mx-auto mb-1 grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground">
+          <Search className="h-[18px] w-[18px]" aria-hidden />
+        </button>
+      )}
       <Separator />
       {!rail && searchOpen && (
         <div className="px-2.5 pt-2.5">
@@ -247,6 +271,26 @@ function SidebarContent({
       </div>
     </div>
   )
+  // Tablet rail has no room for a search field: explicit tap opens a
+  // full sidebar overlay (search already open from that tap, never
+  // auto-opened on arrival); navigating or X/Escape closes it.
+  if (rail && searchOpen) {
+    return (
+      <>
+        {content}
+        <button type="button" aria-label="Close section search" onClick={() => setSearchOpen(false)}
+          className="fixed inset-0 z-40 cursor-default bg-black/30" />
+        <div className="fixed inset-y-0 left-14 z-50 w-[min(17rem,calc(100vw-3.5rem))] border-r shadow-2xl"
+          role="dialog" aria-label="Search sections"
+          onKeyDown={(e) => { if (e.key === 'Escape') setSearchOpen(false) }}>
+          <SidebarContent activeSection={activeSection} items={items} onLogout={onLogout}
+            initialSearchOpen onClose={() => setSearchOpen(false)}
+            onNavigate={(s) => { setSearchOpen(false); onNavigate(s) }} />
+        </div>
+      </>
+    )
+  }
+  return content
 }
 
 const pageVariants = {

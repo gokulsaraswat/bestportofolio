@@ -292,9 +292,9 @@ export function VisitorSettings() {
         </div>
 
         {appSettings.enableMusic !== false && !prefs.hideMusic && (
-        <div className={row}>
-          <span className="flex items-center gap-2 text-sm font-medium"><Music className="h-4 w-4 text-primary" aria-hidden />Player stays open</span>
-          <div className="flex gap-1.5" role="group" aria-label="Music player expanded seconds">
+        <div className={`${row} flex-wrap`}>
+          <span className="flex items-center gap-2 text-sm font-medium"><Music className="h-4 w-4 shrink-0 text-primary" aria-hidden />Player stays open</span>
+          <div className="filter-row flex max-w-full gap-1.5" role="group" aria-label="Music player expanded seconds">
             {([0, 10, 15, 20] as const).map((value) => (
               <button key={value} type="button" aria-pressed={prefs.musicExpandSeconds === value} className={chip(prefs.musicExpandSeconds === value)} onClick={() => update({ ...prefs, musicExpandSeconds: value })}>
                 {value === 0 ? 'Default' : `${value}s`}

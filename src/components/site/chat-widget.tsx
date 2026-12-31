@@ -416,7 +416,7 @@ export function ChatWidget() {
     if (listening || recognitionRef.current) return
 
     const recognition = new recognitionCtor()
-    recognition.lang = 'en-US'
+    recognition.lang = document.documentElement.lang || 'en-US'
     recognition.continuous = true
     recognition.interimResults = true
     recognition.maxAlternatives = 1
@@ -538,11 +538,11 @@ export function ChatWidget() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25, ease: 'easeOut' }}
-            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 flex min-h-11 items-center bg-transparent px-1 text-[13px] text-primary [text-shadow:0_1px_10px_var(--background),0_0_2px_var(--background)] md:bottom-[4.75rem] md:right-7"
+            className="fixed bottom-[calc(8rem+env(safe-area-inset-bottom))] right-5 z-50 flex min-h-11 max-w-[calc(100vw-2.5rem)] items-center bg-transparent px-1 text-[13px] text-primary [text-shadow:0_1px_10px_var(--background),0_0_2px_var(--background)] md:bottom-[4.75rem] md:right-7"
             aria-label="Ask about my work — open chat"
           >
             <motion.span
-              className="inline-block whitespace-nowrap"
+              className="inline-block min-w-0 max-w-full truncate whitespace-nowrap"
               animate={reduceMotion ? undefined : {
                 x: [0, -3, 3, 0],
                 fontWeight: [400, 700, 400],
@@ -566,12 +566,12 @@ export function ChatWidget() {
             whileHover={{ scale: 1.1 }}
             whileTap={{ scale: 0.9 }}
             onClick={() => setOpen(true)}
-            className="glass-mirror fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 items-center gap-2 rounded-full px-4 text-foreground md:bottom-6 md:right-6"
+            className="glass-mirror fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-50 flex h-12 max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full px-4 text-foreground md:bottom-6 md:right-6"
             title="Chat with AI"
             aria-label="Open chat — ask about Gokul's work"
           >
-            <MessageCircle className="h-5 w-5 text-primary" aria-hidden="true" />
-            <span className="text-sm font-medium">{typeof appSettings.chatLauncherLabel === 'string' && appSettings.chatLauncherLabel.trim() ? appSettings.chatLauncherLabel.trim().slice(0, 24) : 'Ask AI'}</span>
+            <MessageCircle className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <span className="min-w-0 truncate text-sm font-medium">{typeof appSettings.chatLauncherLabel === 'string' && appSettings.chatLauncherLabel.trim() ? appSettings.chatLauncherLabel.trim().slice(0, 24) : 'Ask AI'}</span>
           </motion.button>
         )}
       </AnimatePresence>
@@ -590,15 +590,15 @@ export function ChatWidget() {
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="h-8 w-8 shrink-0 rounded-full bg-primary flex items-center justify-center">
                   <Sparkles className="h-4 w-4 text-primary-foreground" />
                 </div>
-                <div>
-                  <p className="text-sm font-semibold leading-tight">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold leading-tight">
                     {chatTitle}
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="truncate text-[10px] text-muted-foreground">
                     AI-powered portfolio assistant
                   </p>
                 </div>

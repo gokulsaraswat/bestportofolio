@@ -204,12 +204,20 @@ export function MusicPlayer() {
     requestAnimationFrame(() => miniExpandRef.current?.focus())
   }, [scheduleCollapse])
   useEffect(() => () => { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current) }, [])
+  // Visitor/admin changing 10/15/20 while expanded re-times the
+  // already-running collapse instead of keeping the old deadline.
+  const viewRef = useRef(view)
+  useEffect(() => { viewRef.current = view })
+  useEffect(() => { if (viewRef.current !== 'orb') scheduleCollapse() }, [expandSeconds, scheduleCollapse])
 
   // Escape collapses the expanded panel (keyboard parity with chat/search).
   useEffect(() => {
     if (!expanded) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      // Only when focus is in the player: a global handler collapsed it
+      // (and yanked focus to the orb) when Escape closed chat/search.
+      if (!containerRef.current?.contains(document.activeElement)) return
       if (view === 'full') { setView('mini'); scheduleCollapse(); requestAnimationFrame(() => miniExpandRef.current?.focus()) }
       else { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current); setView('orb'); requestAnimationFrame(() => orbRef.current?.focus()) }
     }
@@ -609,7 +617,7 @@ export function MusicPlayer() {
       {view === 'full' && (
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 16, width: '10rem' }}
-          animate={{ opacity: 1, y: 0, width: 'min(20rem, calc(100vw - 2rem))' }}
+          animate={{ opacity: 1, y: 0, width: 'min(19rem, calc(100vw - 2rem))' }}
           exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16, width: '10rem' }}
           transition={{ duration: 0.4, ease: 'easeOut' }}
           className="glass-mirror mb-[2.25rem] max-h-[calc(100dvh-12rem)] overflow-y-auto overflow-x-hidden rounded-3xl p-3 shadow-2xl md:mb-0 md:max-h-[calc(100dvh-8rem)]"
@@ -633,6 +641,10 @@ export function MusicPlayer() {
             if (!m) return null
             return (
               <iframe title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                onPointerEnter={() => { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current) }}
+                onPointerLeave={() => scheduleCollapse()}
+                onFocus={() => { if (collapseTimerRef.current) clearTimeout(collapseTimerRef.current) }}
+                onBlur={() => scheduleCollapse()}
                 src={`https://open.spotify.com/embed/${m[1]}/${m[2]}?utm_source=generator&theme=0`}
                 className="mt-2 h-[152px] w-full rounded-2xl border-0" />
             )

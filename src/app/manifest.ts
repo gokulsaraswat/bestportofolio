@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getSiteSettings } from '@/lib/site-settings'
-import { stringSetting } from '@/lib/settings-registry'
+import { boolSetting, stringSetting } from '@/lib/settings-registry'
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const settings = await getSiteSettings()
@@ -30,13 +30,16 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
       { src: '/icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
     ],
+    // Section toggles hide their shortcut too (admin-hideable A-Z).
     shortcuts: [
-      { name: 'Projects', short_name: 'Projects', url: '/projects', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'GATE 2027 CS + DA', short_name: 'GATE 2027', url: '/projects/gate-2027-cs-da', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Blog', short_name: 'Blog', url: '/blog', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Courses', short_name: 'Courses', url: '/courses', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      ...(boolSetting(settings, 'enableProjects') ? [
+        { name: 'Projects', short_name: 'Projects', url: '/projects', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+        { name: 'GATE 2027 CS + DA', short_name: 'GATE 2027', url: '/projects/gate-2027-cs-da', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      ] : []),
+      ...(boolSetting(settings, 'enableBlog') ? [{ name: 'Blog', short_name: 'Blog', url: '/blog', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] }] : []),
+      ...(boolSetting(settings, 'enableCourses') ? [{ name: 'Courses', short_name: 'Courses', url: '/courses', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] }] : []),
       { name: 'Saved', short_name: 'Saved', url: '/saved', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
-      { name: 'Contact', short_name: 'Contact', url: '/contact', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+      ...(boolSetting(settings, 'enableContact') ? [{ name: 'Contact', short_name: 'Contact', url: '/contact', icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }] }] : []),
     ],
   }
 }

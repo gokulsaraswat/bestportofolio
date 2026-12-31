@@ -8,7 +8,8 @@ const WIDTHS: Record<PreviewDevice, number> = { phone: 390, tablet: 768, laptop:
 const PATHS = [
   { label: 'Home', path: '/' }, { label: 'Projects', path: '/projects' },
   { label: 'Blog', path: '/blog' }, { label: 'Courses', path: '/courses' },
-  { label: 'Snippets', path: '/snippets' }, { label: 'About', path: '/about' },
+  { label: 'Snippets', path: '/snippets' }, { label: 'GATE 2027', path: '/projects/gate-2027-cs-da' },
+  { label: 'About', path: '/about' }, { label: 'Saved', path: '/saved' },
   { label: 'Contact', path: '/contact' },
 ] as const
 
@@ -66,18 +67,18 @@ export function SitePreview({
   ]
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="filter-row flex items-center gap-1.5 px-2 py-2">
-        <MonitorSmartphone className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      <div className="flex items-center gap-1.5 px-2 py-2">
+        <MonitorSmartphone className="hidden h-4 w-4 shrink-0 text-primary min-[400px]:block" aria-hidden />
         <div className="flex shrink-0 rounded-full bg-muted p-0.5" role="group" aria-label="Preview device">
           {devices.map((d) => (
             <button key={d.id} type="button" aria-pressed={device === d.id} onClick={() => setDevice(d.id)}
-              className={`inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${device === d.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              className={`inline-flex h-9 items-center gap-1 rounded-full px-2 text-xs font-medium sm:px-2.5 ${device === d.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
               <d.icon className="h-3.5 w-3.5" aria-hidden /><span className="max-sm:sr-only">{d.label}</span>
             </button>
           ))}
         </div>
         <select aria-label="Preview page" value={path} onChange={(e) => setPath(e.target.value)}
-          className="h-9 min-w-0 max-w-[6.5rem] shrink rounded-full border border-border bg-background px-2 text-xs sm:max-w-none">
+          className="h-9 min-w-0 flex-1 rounded-full border border-border bg-background px-2 text-xs sm:max-w-[10rem]">
           {PATHS.map((p) => <option key={p.path} value={p.path}>{p.label}</option>)}
         </select>
         <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground max-sm:hidden">{w}px{settings ? ' · live edits' : ''}</span>

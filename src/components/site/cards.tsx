@@ -220,7 +220,7 @@ export function ProjectCard({ project }: { project: Project }) {
       <CardContent className="px-0 py-3">
         {/* Real link: the card click alone left keyboard/screen-reader
             users with no way to open the project at all. */}
-        <h3 className="text-lg font-semibold mb-1.5 group-hover:text-primary transition-colors">
+        <h3 className="text-lg font-semibold mb-1.5 [overflow-wrap:anywhere] group-hover:text-primary transition-colors">
           <Link href={`/projects/${encodeURIComponent(project.slug)}`} onClick={e => e.stopPropagation()} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{project.title}</Link>
         </h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{project.shortDesc}</p>
@@ -249,7 +249,7 @@ export function ProjectCard({ project }: { project: Project }) {
         {stack.length === 0 && project.isSample && (
           <div className="mb-3"><SampleBadge /></div>
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {safeHref(project.website) && (
             <a
               href={safeHref(project.website)!}

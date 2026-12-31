@@ -56,15 +56,21 @@ export async function GET(request: NextRequest) {
     }
 
     const limit = parseListLimit(searchParams.get('limit'))
-    const projects = await db.project.findMany({
-      where: Object.keys(where).length > 0 ? where : undefined,
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    })
+    const [projects, gateRow] = await Promise.all([
+      db.project.findMany({
+        where: Object.keys(where).length > 0 ? where : undefined,
+        orderBy: { createdAt: 'desc' },
+        take: limit,
+      }),
+      // DB row wins even when this query filters/limits it out
+      // (featured=false, beyond limit): checking only the returned
+      // page resurrected the built-in GATE as a duplicate.
+      gateIncluded ? db.project.count({ where: { slug: GATE_SLUG } }) : Promise.resolve(1),
+    ])
 
     // Admin sees DB rows only (edit/delete need real ids); the
     // public list merges the built-in GATE entry when unimported.
-    const out = gateIncluded ? mergeGateProject(projects).slice(0, limit) : projects
+    const out = gateIncluded && gateRow === 0 ? mergeGateProject(projects).slice(0, limit) : projects
     return NextResponse.json(out, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get projects error:', error)
