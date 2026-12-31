@@ -27,6 +27,7 @@ import { ShareButtons } from '@/components/site/share-buttons'
 import { RelatedContent } from '@/components/site/related-content'
 import { ImageGallery, ImageLightbox } from '@/components/site/image-lightbox'
 import { ViewCounter } from '@/components/site/view-counter'
+import { RecentViewTracker } from '@/components/site/recently-viewed'
 
 interface Project {
   id: string; title: string; slug: string; description: string
@@ -406,6 +407,7 @@ export default function ProjectDetailPage() {
               <p className="mt-1 text-sm text-primary font-medium">Role: {project.role}</p>
             )}
             <div className="mt-2"><ViewCounter id={`project:${project.slug}`} label="views" /></div>
+            <RecentViewTracker kind="project" slug={project.slug} title={project.title} note={project.shortDesc} />
             <div className="flex flex-wrap gap-2 mt-4">
               {stack.map(s => (
                 <Badge key={s} variant="secondary" className="text-xs">{s}</Badge>

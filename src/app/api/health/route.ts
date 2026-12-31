@@ -35,6 +35,10 @@ export async function GET() {
       rss: boolSetting(settings, 'enableRss'),
       jsonFeed: boolSetting(settings, 'enableJsonFeed'),
       pwa: boolSetting(settings, 'enablePwa'),
+      readingList: boolSetting(settings, 'enableReadingList'),
+      listen: boolSetting(settings, 'enableListen'),
+      savedExport: boolSetting(settings, 'enableSavedExport'),
+      recentlyViewed: boolSetting(settings, 'enableRecentlyViewed'),
     },
     time: new Date().toISOString(),
   }

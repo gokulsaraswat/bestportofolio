@@ -161,6 +161,17 @@ export const SITE_SETTINGS = {
   enableListen: b(true),
   listenLabel: s('Listen'),
   listenDefaultRate: n(1, 0.5, 2),
+  // Saved-list export: download/copy the reading list as Markdown
+  // from /saved. Off hides only the export actions; the list stays.
+  enableSavedExport: b(true),
+  savedExportLabel: s('Export list'),
+  // Recently viewed ("Continue exploring"): per-device history of
+  // opened posts/projects/courses, shown on /saved
+  // (src/lib/recently-viewed.ts). Off stops recording and hides the
+  // row; title/max are admin-editable, visitors can hide per-device.
+  enableRecentlyViewed: b(true),
+  recentlyViewedTitle: s('Continue exploring'),
+  recentlyViewedMax: n(6, 1, 12),
 
   // ── Stats ────────────────────────────────────────────────────────
   showVisitorCount: b(false),

@@ -110,3 +110,29 @@ export function toggleSaved(
   const cap = Math.max(1, Math.floor(max) || 50)
   return { items: [item, ...items].slice(0, cap), saved: true }
 }
+
+/** Escape text that lands inside a Markdown link label / heading. */
+function mdText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/([\[\]])/g, '\\$1').replace(/\s+/g, ' ').trim()
+}
+
+/**
+ * Export the reading list as portable Markdown (download/copy on
+ * /saved). Only the rebuilt same-site hrefs are used, prefixed with
+ * `origin` when it is a plain http(s) origin; anything else stays
+ * relative so a tampered value cannot inject foreign links.
+ */
+export function readingListMarkdown(
+  items: readonly SavedItem[],
+  title: string,
+  origin = '',
+): string {
+  const base = /^https?:\/\/[^\s/]+$/.test(origin) ? origin : ''
+  const lines = [`# ${mdText(title) || 'Saved for later'}`, '']
+  for (const item of items) {
+    const note = item.note ? ` — ${mdText(item.note)}` : ''
+    lines.push(`- [${mdText(item.title)}](${base}${item.href})${note}`)
+  }
+  if (items.length === 0) lines.push('_Nothing saved yet._')
+  return `${lines.join('\n')}\n`
+}

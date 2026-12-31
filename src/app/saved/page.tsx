@@ -7,11 +7,12 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, Bookmark, Code2, FileText, FolderKanban, GraduationCap, Trash2, X } from 'lucide-react'
+import { ArrowRight, Bookmark, ClipboardCopy, Code2, Download, FileText, FolderKanban, GraduationCap, Trash2, X } from 'lucide-react'
 import { Navbar, Footer } from '@/components/site/navbar'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { useReadingList } from '@/components/site/save-button'
-import { READING_LIST_EVENT, READING_LIST_KEY, type SavedKind } from '@/lib/reading-list'
+import { readingListMarkdown, READING_LIST_EVENT, READING_LIST_KEY, type SavedKind } from '@/lib/reading-list'
+import { RecentlyViewedList } from '@/components/site/recently-viewed'
 
 const KIND_META: Record<SavedKind, { label: string; icon: typeof FileText }> = {
   blog: { label: 'Post', icon: FileText },
@@ -27,11 +28,36 @@ export default function SavedPage() {
       : 50
   const items = useReadingList(max)
   const [confirmingClear, setConfirmingClear] = useState(false)
+  const [exportStatus, setExportStatus] = useState('')
 
   const title =
     typeof settings.readingListTitle === 'string' && settings.readingListTitle.trim()
       ? settings.readingListTitle.trim().slice(0, 60)
       : 'Saved for later'
+
+  const exportLabel =
+    typeof settings.savedExportLabel === 'string' && settings.savedExportLabel.trim()
+      ? settings.savedExportLabel.trim().slice(0, 40)
+      : 'Export list'
+  const exportMarkdown = () =>
+    readingListMarkdown(items, title, typeof window !== 'undefined' ? window.location.origin : '')
+  const downloadExport = () => {
+    const url = URL.createObjectURL(new Blob([exportMarkdown()], { type: 'text/markdown' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'saved-for-later.md'
+    a.click()
+    URL.revokeObjectURL(url)
+    setExportStatus('Markdown file downloaded.')
+  }
+  const copyExport = async () => {
+    try {
+      await navigator.clipboard.writeText(exportMarkdown())
+      setExportStatus('Markdown copied to clipboard.')
+    } catch {
+      setExportStatus('Copy failed — use the download instead.')
+    }
+  }
 
   const persist = (next: typeof items) => {
     try {
@@ -114,9 +140,33 @@ export default function SavedPage() {
             </div>
           ) : (
             <>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {items.length} saved · newest first · up to {max} kept on this device
-              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <p className="text-sm text-muted-foreground">
+                  {items.length} saved · newest first · up to {max} kept on this device
+                </p>
+                {settings.enableSavedExport !== false && (
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={downloadExport}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+                    >
+                      <Download className="h-4 w-4" aria-hidden /> {exportLabel}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={copyExport}
+                      aria-label={`Copy ${title} as Markdown`}
+                      className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-primary"
+                    >
+                      <ClipboardCopy className="h-4 w-4" aria-hidden />
+                    </button>
+                  </span>
+                )}
+              </div>
+              {exportStatus && (
+                <p role="status" className="mt-1 text-xs text-muted-foreground">{exportStatus}</p>
+              )}
               <ul className="mt-6 divide-y divide-border border-y border-border">
                 {items.map((item) => {
                   const meta = KIND_META[item.kind]
@@ -153,6 +203,7 @@ export default function SavedPage() {
               </ul>
             </>
           )}
+          <RecentlyViewedList />
         </div>
       </main>
       <Footer />

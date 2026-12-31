@@ -13,7 +13,7 @@ import { useState, useEffect } from "react";
 import {
   Save, RotateCcw, Loader2, User, Palette, Layout, Type, Zap, Globe,
   MousePointer2, Music, Smartphone, Share2, Blocks, Database, RefreshCw,
-  Plus, Trash2, AlertCircle, CheckCircle2, Monitor, Moon, Sun,
+  Plus, Trash2, AlertCircle, CheckCircle2, Monitor, Moon, Sun, ClipboardCopy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -298,6 +298,22 @@ export function ProfileSettings() {
     us("mdxDisabledComponents", [...next].join(","));
   };
 
+  const changedKeys = Object.keys(settings).filter(
+    (k) => JSON.stringify(settings[k]) !== JSON.stringify(originalSettings[k]),
+  );
+  const copySettingsJson = async () => {
+    // Private fields never leave in a copy-paste export.
+    const safe = Object.fromEntries(
+      Object.entries(settings).filter(([k]) => !["phone", "contactEmail", "chatSystemPromptExtra"].includes(k)),
+    );
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(safe, null, 2));
+      showMessage("success", "Settings JSON copied (phone, contact email and chat prompt excluded).");
+    } catch {
+      showMessage("error", "Copy failed — clipboard unavailable in this browser.");
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -316,7 +332,15 @@ export function ProfileSettings() {
             Every setting here is live on the public site after Save.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {changedKeys.length > 0 && (
+            <span role="status" className="text-xs text-gray-500 dark:text-gray-400">
+              {changedKeys.length} unsaved change{changedKeys.length === 1 ? "" : "s"}
+            </span>
+          )}
+          <Button variant="outline" size="sm" onClick={copySettingsJson}>
+            <ClipboardCopy className="mr-1 h-3.5 w-3.5" />Copy JSON
+          </Button>
           {hasChanges && (
             <Button variant="outline" size="sm" onClick={handleReset}>
               <RotateCcw className="mr-1 h-3.5 w-3.5" />Undo
@@ -576,6 +600,14 @@ export function ProfileSettings() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Text ctx={ctx} k="listenLabel" label="Listen Button Label" />
               <Num ctx={ctx} k="listenDefaultRate" label="Default Listen Speed (0.5-2)" min={0.5} max={2} step={0.05} />
+            </div>
+            <Heading>Saved export &amp; continue exploring</Heading>
+            <Toggle ctx={ctx} k="enableSavedExport" label="Export saved list" desc="Download / copy the reading list as Markdown from /saved" />
+            <Text ctx={ctx} k="savedExportLabel" label="Export Button Label" />
+            <Toggle ctx={ctx} k="enableRecentlyViewed" label="Continue exploring" desc="Per-device recently opened posts/projects/courses on /saved; off stops recording" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Text ctx={ctx} k="recentlyViewedTitle" label="Continue Exploring Title" />
+              <Num ctx={ctx} k="recentlyViewedMax" label="Max Recent Items (per device)" min={1} max={12} />
             </div>
           </div>
         )}

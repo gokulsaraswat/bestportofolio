@@ -24,6 +24,7 @@ import {
   Lightbulb,
   MessageSquare,
   Search,
+  Star,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -130,7 +131,31 @@ function SidebarContent({
   items: NavItem[]
 }) {
   const [filter, setFilter] = useState('')
-  const visibleItems = items.filter((item) =>
+  // Pinned sections (device-local, star toggles): pinned float to the
+  // top in pin order; every section stays listed and reachable.
+  const [pins, setPins] = useState<Section[]>([])
+  React.useEffect(() => {
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem('portfolio-admin-pins') || '[]')
+      if (Array.isArray(raw)) {
+        const valid = new Set(items.map((i) => i.id))
+        setPins(raw.filter((id): id is Section => typeof id === 'string' && valid.has(id as Section)))
+      }
+    } catch { /* storage blocked */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const togglePin = (id: Section) => {
+    setPins((prev) => {
+      const next = prev.includes(id) ? prev.filter((p) => p !== id) : [...prev, id]
+      try { localStorage.setItem('portfolio-admin-pins', JSON.stringify(next)) } catch { /* noop */ }
+      return next
+    })
+  }
+  const orderedItems = [
+    ...pins.map((id) => items.find((i) => i.id === id)).filter((i): i is NavItem => Boolean(i)),
+    ...items.filter((i) => !pins.includes(i.id)),
+  ]
+  const visibleItems = orderedItems.filter((item) =>
     item.label.toLowerCase().includes(filter.trim().toLowerCase()),
   )
   return (
@@ -179,28 +204,34 @@ function SidebarContent({
           )}
           {visibleItems.map((item) => {
             const isActive = activeSection === item.id
+            const pinned = pins.includes(item.id)
             return (
-              <TooltipProvider key={item.id} delayDuration={0}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      onClick={() => onNavigate(item.id)}
-                      aria-current={isActive ? 'page' : undefined}
-                      className={`flex min-h-11 w-full items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'bg-primary text-primary-foreground'
-                          : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-                      }`}
-                    >
-                      <item.icon className="h-4 w-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    <p>{item.label}</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <div key={item.id} className="flex items-center gap-0.5">
+                <button
+                  onClick={() => onNavigate(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                  }`}
+                >
+                  <item.icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => togglePin(item.id)}
+                  aria-pressed={pinned}
+                  aria-label={pinned ? `Unpin ${item.label}` : `Pin ${item.label} to top`}
+                  title={pinned ? 'Unpin section' : 'Pin section to top'}
+                  className={`grid h-11 w-9 shrink-0 place-items-center rounded-full transition-colors hover:bg-accent ${
+                    pinned ? 'text-primary' : 'text-muted-foreground/50 hover:text-primary'
+                  }`}
+                >
+                  <Star className="h-4 w-4" fill={pinned ? 'currentColor' : 'none'} aria-hidden />
+                </button>
+              </div>
             )
           })}
         </nav>

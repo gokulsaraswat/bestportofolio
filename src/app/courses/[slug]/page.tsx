@@ -18,6 +18,7 @@ import { Navbar, Footer } from '@/components/site/navbar'
 import { EmbedList } from "@/components/embed-renderer"
 import { Breadcrumbs } from '@/components/site/breadcrumbs'
 import { CommentSection } from '@/components/site/comment-section'
+import { RecentViewTracker } from '@/components/site/recently-viewed'
 
 interface Chapter {
   id: string; title: string; slug: string; content: string
@@ -329,6 +330,7 @@ export default function CourseDetailPage() {
               <Link href="/courses"><ArrowLeft className="h-4 w-4" />Back to Courses</Link>
             </Button>
             <Breadcrumbs items={[{ label: 'Courses', href: '/courses' }, { label: course.title }]} />
+            <RecentViewTracker kind="course" slug={course.slug} title={course.title} note={course.description} />
             <div className="flex items-start justify-between">
               <div>
                 <h1 className="text-3xl font-bold tracking-tight">{course.title}</h1>

@@ -88,6 +88,13 @@ enableListen + listenLabel + listenDefaultRate: on-device
 text-to-speech on blog posts (`src/lib/listen-text.ts`, speed chips
 0.9/1/1.15/1.3×); off hides the button. Visitors can hide either
 per-device in display settings (`hideSaved`/`hideListen`).
+enableSavedExport + savedExportLabel: download/copy the reading list
+as Markdown from `/saved`; off hides only the export actions.
+enableRecentlyViewed + recentlyViewedTitle + recentlyViewedMax:
+per-device "Continue exploring" history of opened
+posts/projects/courses on `/saved` (`src/lib/recently-viewed.ts`);
+off stops recording and hides the row; visitors can hide it
+per-device (`hideRecent`) and clear it on `/saved`.
 
 ## SEO
 siteUrl (https canonical origin; else live origin), ogImage, favicon,

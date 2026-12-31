@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import { Bookmark, Contrast, Headphones, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
+import { Bookmark, Contrast, Headphones, History, MessageCircle, Music, RotateCcw, Type, Wind, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppSettings } from '@/hooks/use-app-settings'
 
@@ -22,6 +22,7 @@ export interface VisitorPrefs {
   hideChat: boolean
   hideSaved: boolean
   hideListen: boolean
+  hideRecent: boolean
   highContrast: boolean
 }
 
@@ -30,7 +31,7 @@ export const PREFS_EVENT = 'visitor-prefs-changed'
 /** Marks a theme the admin default applied, vs one the visitor picked. */
 export const THEME_DEFAULT_KEY = 'portfolio-theme-from-default'
 
-const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, highContrast: false }
+const DEFAULTS: VisitorPrefs = { textSize: 'medium', reduceMotion: false, hideMusic: false, hideChat: false, hideSaved: false, hideListen: false, hideRecent: false, highContrast: false }
 
 export function loadPrefs(): VisitorPrefs {
   try {
@@ -45,6 +46,7 @@ export function loadPrefs(): VisitorPrefs {
       hideChat: raw.hideChat === true,
       hideSaved: raw.hideSaved === true,
       hideListen: raw.hideListen === true,
+      hideRecent: raw.hideRecent === true,
       highContrast: raw.highContrast === true,
     }
   } catch {
@@ -244,6 +246,15 @@ export function VisitorSettings() {
           <span className="flex items-center gap-2 text-sm font-medium"><Headphones className="h-4 w-4 text-primary" aria-hidden />Listen to posts</span>
           <button type="button" role="switch" aria-label="Listen to posts" aria-checked={!prefs.hideListen} className={chip(!prefs.hideListen)} onClick={() => update({ ...prefs, hideListen: !prefs.hideListen })}>
             {prefs.hideListen ? 'Hidden' : 'Shown'}
+          </button>
+        </div>
+        )}
+
+        {appSettings.enableRecentlyViewed !== false && (
+        <div className={row}>
+          <span className="flex items-center gap-2 text-sm font-medium"><History className="h-4 w-4 text-primary" aria-hidden />{typeof appSettings.recentlyViewedTitle === 'string' && appSettings.recentlyViewedTitle.trim() ? appSettings.recentlyViewedTitle.slice(0, 40) : 'Continue exploring'}</span>
+          <button type="button" role="switch" aria-label="Continue exploring" aria-checked={!prefs.hideRecent} className={chip(!prefs.hideRecent)} onClick={() => update({ ...prefs, hideRecent: !prefs.hideRecent })}>
+            {prefs.hideRecent ? 'Hidden' : 'Shown'}
           </button>
         </div>
         )}
