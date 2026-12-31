@@ -25,6 +25,7 @@ function buildColumns(s: Record<string, unknown>): FooterColumn[] {
   ]
   if (s.showFooterApps !== false) {
     const apps: Record<string, { label: string; href: string; show: boolean }> = {
+      gate: { label: str('gateName', 'GATE 2027 CS + DA'), href: href('gateUrl', '/projects/gate-2027-cs-da'), show: s.showGate !== false },
       gspace: { label: str('gspaceName', 'GSpace'), href: href('gspaceUrl', 'https://g-space-mauve.vercel.app/'), show: s.showGspace !== false },
       gmobilize: { label: str('gmobilizeName', 'G Mobilize'), href: href('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), show: s.showGmobilize !== false },
       inkforge: { label: str('markdownStudioName', 'InkForge'), href: href('markdownStudioUrl', 'https://gokulsaraswat.github.io/Markdown-studio/'), show: s.showMarkdownStudio !== false },

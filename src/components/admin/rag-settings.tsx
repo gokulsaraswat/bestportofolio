@@ -13,6 +13,7 @@ import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { InfoTip } from '@/components/admin/info-tip'
+import { GATE_PROJECT, GATE_KNOWLEDGE } from '@/lib/gate-project'
 
 interface ProfileData {
   chatBotEnabled: boolean
@@ -201,6 +202,11 @@ useEffect(() => {
         const fetched = await res.json()
         // /api/profile returns one object; blogs/projects return arrays.
         const items = Array.isArray(fetched) ? fetched : [fetched]
+        // Admin list is DB-only; add built-in GATE so batch ingest
+        // covers it before its row is imported (DB row wins after).
+        if (bt === 'projects' && !items.some((i: { slug?: string }) => i.slug === GATE_PROJECT.slug)) {
+          items.unshift({ ...GATE_PROJECT, description: `${GATE_PROJECT.description}\n${GATE_KNOWLEDGE}` })
+        }
 
         // If replace mode, delete existing docs for this type first
         if (batchMode === 'replace') {

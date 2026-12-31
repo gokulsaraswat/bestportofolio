@@ -113,6 +113,10 @@ export const SITE_SETTINGS = {
   homeBlogCount: n(3, 0, 12),
   showGspace: b(true),
   gspaceUrl: s('https://g-space-mauve.vercel.app/'),
+  // GATE 2027 CS + DA app card (like InkForge): demo detail page by
+  // default; admin pastes the live Space URL here when ready.
+  showGate: b(true),
+  gateUrl: s('/projects/gate-2027-cs-da'),
   showMarkdownStudio: b(true),
   markdownStudioUrl: s('https://gokulsaraswat.github.io/Markdown-studio/'),
   // Ft round: InkForge is the public name; G Mobilize joins the apps
@@ -126,6 +130,7 @@ export const SITE_SETTINGS = {
   gspaceVideoUrl: s(''),
   inkforgeVideoUrl: s(''),
   gmobilizeVideoUrl: s(''),
+  gateVideoUrl: s(''),
   showStackCategories: b(false),
   // Ft: office projects first, then personal (admin reorderable order).
   projectOrder: e('office-first', ['office-first', 'personal-first', 'featured', 'newest']),
@@ -393,10 +398,13 @@ export const SITE_SETTINGS = {
   inkforgeDesc: s("Markdown Studio — write .md / .mdx beautifully", true, 2000),
   gmobilizeName: s("G Mobilize", true, 2000),
   gmobilizeDesc: s("Every app, one thumb away", true, 2000),
+  gateName: s("GATE 2027 CS + DA", true, 2000),
+  gateDesc: s("GATE prep tracker — syllabus, PYQs, tests, progress", true, 2000),
   gspaceLogoUrl: s("", true, 2000),
   inkforgeLogoUrl: s("", true, 2000),
   gmobilizeLogoUrl: s("", true, 2000),
-  appsOrder: s("gspace,inkforge,gmobilize", true, 2000),
+  gateLogoUrl: s("", true, 2000),
+  appsOrder: s("gate,gspace,inkforge,gmobilize", true, 2000),
   blogPageHeading: s("Blog", true, 2000),
   blogPageSubheading: s("Articles, videos, playlists, and thoughts", true, 2000),
   blogSearchPlaceholder: s("Search posts...", true, 2000),
@@ -536,10 +544,13 @@ export const SITE_COPY_FIELDS: readonly { group: string; key: SiteSettingKey; la
   { group: "Home", key: "inkforgeDesc", label: "InkForge description", rows: 0 },
   { group: "Home", key: "gmobilizeName", label: "G Mobilize name", rows: 0 },
   { group: "Home", key: "gmobilizeDesc", label: "G Mobilize description", rows: 0 },
+  { group: "Home", key: "gateName", label: "GATE name", rows: 0 },
+  { group: "Home", key: "gateDesc", label: "GATE description", rows: 0 },
   { group: "Home", key: "gspaceLogoUrl", label: "GSpace logo URL", rows: 0 },
   { group: "Home", key: "inkforgeLogoUrl", label: "InkForge logo URL", rows: 0 },
   { group: "Home", key: "gmobilizeLogoUrl", label: "G Mobilize logo URL", rows: 0 },
-  { group: "Home", key: "appsOrder", label: "Apps order (gspace,inkforge,gmobilize)", rows: 0 },
+  { group: "Home", key: "gateLogoUrl", label: "GATE logo URL", rows: 0 },
+  { group: "Home", key: "appsOrder", label: "Apps order (gate,gspace,inkforge,gmobilize)", rows: 0 },
   { group: "Pages", key: "blogPageHeading", label: "Blog heading", rows: 0 },
   { group: "Pages", key: "blogPageSubheading", label: "Blog subheading", rows: 0 },
   { group: "Pages", key: "blogSearchPlaceholder", label: "Blog search placeholder", rows: 0 },
@@ -740,9 +751,9 @@ export const CONFIRMED_SUFFIX = '__confirmed'
 
 /** Registry keys rendered as public hrefs/srcs — safeHref or unset. */
 export const URL_SETTING_KEYS = new Set([
-  'heroCtaUrl', 'heroSecondaryCtaUrl', 'heroBackgroundVideoUrl', 'gspaceUrl', 'markdownStudioUrl', 'gmobilizeUrl', 'gspaceVideoUrl', 'inkforgeVideoUrl', 'gmobilizeVideoUrl',
+  'heroCtaUrl', 'heroSecondaryCtaUrl', 'heroBackgroundVideoUrl', 'gspaceUrl', 'markdownStudioUrl', 'gmobilizeUrl', 'gateUrl', 'gspaceVideoUrl', 'inkforgeVideoUrl', 'gmobilizeVideoUrl', 'gateVideoUrl',
   'siteUrl', 'ogImage', 'favicon', 'announcementUrl', 'musicUrl', 'logoUrl',
-  'gspaceLogoUrl', 'inkforgeLogoUrl', 'gmobilizeLogoUrl',
+  'gspaceLogoUrl', 'inkforgeLogoUrl', 'gmobilizeLogoUrl', 'gateLogoUrl',
   // Profile-column keys merged into the same record:
   'avatarUrl', 'resumeUrl', 'githubUrl', 'linkedinUrl', 'twitterUrl',
   'websiteUrl', 'youtube', 'spotify', 'codechef', 'leetcode',

@@ -6,6 +6,7 @@ import { requirePermission, sectionGate } from '@/lib/require-admin'
 import { publicCacheHeaders } from '@/lib/cache-headers'
 import { HIDDEN_PUBLIC_SLUGS, isHiddenPublicSlug } from '@/lib/public-content'
 import { parseListLimit, wantsCount } from '@/lib/list-params'
+import { GATE_PROJECT, GATE_SLUG, mergeGateProject } from '@/lib/gate-project'
 
 export async function GET(request: NextRequest) {
   const gate = await sectionGate(request, 'projects', 'enableProjects')
@@ -30,23 +31,41 @@ export async function GET(request: NextRequest) {
     if (slug) {
       const project = await db.project.findUnique({ where: { slug } })
       if (!project || (isHiddenPublicSlug('projects', slug) && !isAdmin)) {
+        // Built-in GATE project (src/lib/gate-project.ts): public
+        // until its DB row is imported/seeded, then the row wins.
+        if (!isAdmin && slug === GATE_SLUG) {
+          return NextResponse.json(GATE_PROJECT, { headers: publicCacheHeaders(request) })
+        }
         return NextResponse.json({ error: 'Project not found' }, { status: 404 })
       }
       return NextResponse.json(project, { headers: publicCacheHeaders(request) })
     }
 
+    // GATE is featured; it counts publicly only when this query
+    // would include it and no DB row already carries its slug.
+    const gateIncluded = !isAdmin && featured !== 'false'
     if (wantsCount(searchParams)) {
-      const count = await db.project.count({ where })
-      return NextResponse.json({ count }, { headers: publicCacheHeaders(request) })
+      const [count, gateRow] = await Promise.all([
+        db.project.count({ where }),
+        gateIncluded ? db.project.count({ where: { slug: GATE_SLUG } }) : Promise.resolve(1),
+      ])
+      return NextResponse.json(
+        { count: count + (gateIncluded && gateRow === 0 ? 1 : 0) },
+        { headers: publicCacheHeaders(request) },
+      )
     }
 
+    const limit = parseListLimit(searchParams.get('limit'))
     const projects = await db.project.findMany({
       where: Object.keys(where).length > 0 ? where : undefined,
       orderBy: { createdAt: 'desc' },
-      take: parseListLimit(searchParams.get('limit')),
+      take: limit,
     })
 
-    return NextResponse.json(projects, { headers: publicCacheHeaders(request) })
+    // Admin sees DB rows only (edit/delete need real ids); the
+    // public list merges the built-in GATE entry when unimported.
+    const out = gateIncluded ? mergeGateProject(projects).slice(0, limit) : projects
+    return NextResponse.json(out, { headers: publicCacheHeaders(request) })
   } catch (error) {
     console.error('Get projects error:', error)
     return NextResponse.json(

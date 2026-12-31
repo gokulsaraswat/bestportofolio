@@ -54,7 +54,10 @@ showResumeButton, showProof, showStack, showWriting, showApps,
 showHomeContact, projectsHeading/Subheading, stackHeading,
 writingHeading, appsHeading, homeContactHeading/Text,
 homeProjectCount, homeBlogCount, showGspace/gspaceUrl,
-showMarkdownStudio/markdownStudioUrl. Consumer: `src/app/page.tsx`.
+showMarkdownStudio/markdownStudioUrl, showGate/gateUrl/gateName/
+gateDesc/gateLogoUrl/gateVideoUrl (GATE 2027 app card, default link =
+`/projects/gate-2027-cs-da` demo; paste live Space URL in admin).
+Consumer: `src/app/page.tsx` + footer apps.
 heroBackgroundType (none/photo/video/both/3d placeholder) +
 heroBackgroundPhotoUrl (URL or capped admin upload, data: raster) +
 heroBackgroundVideoUrl (https URL only) + heroBackgroundOverlay
@@ -187,7 +190,7 @@ with a sandbox that cannot remove itself.
 
 ## Site copy A–Z (2027-01-01)
 Settings → Site copy auto-generates controls from `SITE_COPY_FIELDS`
-(139 fields, grouped Navigation/Footer/Home/Pages/About/Contact/
+(142 fields, grouped Navigation/Footer/Home/Pages/About/Contact/
 Legal & states/SEO page titles) over +135 registry keys. Covers nav
 labels/order/bottom-nav order/logo, footer columns/tagline, home
 kickers/proof/app cards (name/desc/logo/order), page headings and

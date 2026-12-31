@@ -45,6 +45,7 @@ import { format } from 'date-fns'
 import { SortBar, SortOption } from './sort-bar'
 import { ContributorsInput } from "@/components/contributors-input"
 import { SeoPreview } from "@/components/admin/seo-preview"
+import { GATE_SLUG, gateProjectDbPayload } from "@/lib/gate-project"
 
 export type ArchitectureDiagramType = 'hld' | 'lld' | 'dfd' | 'sequence' | 'erd' | 'other'
 
@@ -253,6 +254,7 @@ export function ProjectManager() {
   const [form, setForm] = useState<ProjectForm>(emptyForm)
   const [saving, setSaving] = useState(false)
 
+  const [importingGate, setImportingGate] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -302,6 +304,30 @@ export function ProjectManager() {
     setEditingProject(null)
     setForm(emptyForm)
     setEditorOpen(true)
+  }
+
+  // Built-in GATE project is public from code until imported; this
+  // creates its DB row (create-only — button hides once the slug
+  // exists) so every field/media/link is admin-editable A-Z.
+  const importGate = async () => {
+    setImportingGate(true)
+    try {
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(gateProjectDbPayload()),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'Failed to import GATE project')
+      }
+      toast({ title: 'GATE 2027 imported', description: 'Now editable here A-Z; the DB row wins over the built-in entry.' })
+      fetchProjects()
+    } catch (err) {
+      toast({ title: 'Import failed', description: err instanceof Error ? err.message : 'Try again', variant: 'destructive' })
+    } finally {
+      setImportingGate(false)
+    }
   }
 
   const openEdit = (project: Project) => {
@@ -510,10 +536,17 @@ export function ProjectManager() {
           </div>
           <SortBar options={projectSortOptions} value={sortBy} onChange={setSortBy} />
         </div>
-        <Button onClick={openCreate} size="sm" className="shrink-0">
-          <Plus className="mr-2 h-4 w-4" />
-          New Project
-        </Button>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {!loading && !projects.some((p) => p.slug === GATE_SLUG) && (
+            <Button onClick={importGate} size="sm" variant="outline" disabled={importingGate}>
+              {importingGate ? 'Importing…' : 'Import GATE 2027'}
+            </Button>
+          )}
+          <Button onClick={openCreate} size="sm">
+            <Plus className="mr-2 h-4 w-4" />
+            New Project
+          </Button>
+        </div>
       </div>
 
       {/* Table */}

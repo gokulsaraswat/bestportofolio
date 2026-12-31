@@ -19,6 +19,7 @@ export async function GET() {
   const pages: string[] = [`- [Home](${SITE_URL}/): featured systems, stack, writing and courses`]
   pages.push(`- [About](${SITE_URL}/about): story and experience`)
   if (boolSetting(settings, 'enableProjects')) pages.push(`- [Projects](${SITE_URL}/projects): systems built, with architecture notes`)
+  if (boolSetting(settings, 'enableProjects')) pages.push(`- [GATE 2027 CS + DA](${SITE_URL}/projects/gate-2027-cs-da): personal GATE prep tracker — syllabus, PYQs, tests, progress (writer: Gokul Saraswat)`)
   if (boolSetting(settings, 'enableBlog')) pages.push(`- [Blog](${SITE_URL}/blog): articles and notes`)
   if (boolSetting(settings, 'enableCourses')) pages.push(`- [Courses](${SITE_URL}/courses): structured learning paths`)
   if (boolSetting(settings, 'enableSnippets')) pages.push(`- [Snippets](${SITE_URL}/snippets): reusable code`)

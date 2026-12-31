@@ -30,6 +30,7 @@ import { ViewCounter } from '@/components/site/view-counter'
 import { RecentViewTracker } from '@/components/site/recently-viewed'
 import { useAppSettings } from '@/hooks/use-app-settings'
 import { findSampleProject } from '@/lib/sample-content'
+import { findGateProject } from '@/lib/gate-project'
 import { SampleBadge } from '@/components/site/cards'
 
 interface Project {
@@ -44,7 +45,7 @@ interface Project {
   videoUrl: string
   featured: boolean; createdAt: string
   embeds: string; contributors: string; showTeam: boolean
-  architectureDiagrams: string; isSample?: boolean
+  architectureDiagrams: string; isSample?: boolean; writer?: string; tags?: string
 }
 
 type DiagramType = 'hld' | 'lld' | 'dfd' | 'sequence' | 'erd' | 'other'
@@ -323,13 +324,13 @@ export default function ProjectDetailPage() {
       .then((found: Project | null) => {
         if (found && found.id) setProject(found)
         else {
-          const sample = findSampleProject(String(params.slug))
+          const sample = findGateProject(String(params.slug)) ?? findSampleProject(String(params.slug))
           if (sample) setProject(sample as Project)
         }
         setLoading(false)
       })
       .catch(() => {
-        const sample = findSampleProject(String(params.slug))
+        const sample = findGateProject(String(params.slug)) ?? findSampleProject(String(params.slug))
         if (sample) setProject(sample as Project)
         else setLoadError(true)
         setLoading(false)
@@ -427,6 +428,19 @@ export default function ProjectDetailPage() {
               </span>
               {project.role && <span className="font-medium text-primary">{project.role}</span>}
             </p>
+            {project.writer && (
+              <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary" aria-hidden="true">{[...project.writer.trim()][0]?.toUpperCase()}</span>
+                <span>Written by <span className="font-medium text-foreground/85">{project.writer}</span></span>
+              </p>
+            )}
+            {project.tags && (
+              <div className="filter-row mt-2 flex gap-1 overflow-x-auto whitespace-nowrap pb-0.5" aria-label="Tags">
+                {[...new Set(project.tags.split(',').map((t) => t.trim()).filter(Boolean))].map((tag) => (
+                  <span key={tag} className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">#{tag}</span>
+                ))}
+              </div>
+            )}
             <div className="mt-2"><ViewCounter id={`project:${project.slug}`} label="views" /></div>
             <RecentViewTracker kind="project" slug={project.slug} title={project.title} note={project.shortDesc} />
             <div className="filter-row mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Tech stack">
@@ -436,10 +450,10 @@ export default function ProjectDetailPage() {
             </div>
             <div className="flex flex-wrap gap-2 mt-4">
               {safeHref(project.website) && (
-                <Button size="sm" asChild><a href={safeHref(project.website)!} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Visit</a></Button>
+                <Button size="sm" asChild><a href={safeHref(project.website)!} target="_blank" rel="noreferrer" className="gap-1.5"><ExternalLink className="h-3.5 w-3.5" />Live</a></Button>
               )}
               {safeHref(project.downloadLink) && (
-                <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} target="_blank" rel="noreferrer" className="gap-1.5"><Download className="h-3.5 w-3.5" />Download</a></Button>
+                <Button size="sm" variant="outline" asChild><a href={safeHref(project.downloadLink)!} target="_blank" rel="noreferrer" className="gap-1.5"><Download className="h-3.5 w-3.5" />{project.downloadLink.startsWith('/') ? 'Demo' : 'Download'}</a></Button>
               )}
               {safeHref(project.repository) && (
                 <Button size="sm" variant="outline" asChild><a href={safeHref(project.repository)!} target="_blank" rel="noreferrer" className="gap-1.5"><Github className="h-3.5 w-3.5" />Source</a></Button>

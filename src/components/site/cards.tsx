@@ -26,6 +26,7 @@ interface Blog {
 interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
   website: string; repository: string; downloadLink: string; stack: string; videoUrl: string; featured: boolean; complexity?: number; createdAt: string; isSample?: boolean; role?: string
+  writer?: string; tags?: string
 }
 
 interface Course {
@@ -223,6 +224,19 @@ export function ProjectCard({ project }: { project: Project }) {
           <Link href={`/projects/${encodeURIComponent(project.slug)}`} onClick={e => e.stopPropagation()} className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring">{project.title}</Link>
         </h3>
         <p className="text-sm text-muted-foreground line-clamp-2 mb-3">{project.shortDesc}</p>
+        {project.writer && (
+          <p className="mb-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="grid h-5 w-5 place-items-center rounded-full bg-primary/15 text-[10px] font-bold text-primary" aria-hidden="true">{[...project.writer.trim()][0]?.toUpperCase()}</span>
+            <span className="font-medium text-foreground/85">{project.writer}</span>
+          </p>
+        )}
+        {project.tags && (
+          <div className="filter-row mb-2 flex gap-1 overflow-x-auto whitespace-nowrap pb-0.5" aria-label="Tags">
+            {[...new Set(project.tags.split(',').map((t) => t.trim()).filter(Boolean))].map((tag) => (
+              <span key={tag} className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">#{tag}</span>
+            ))}
+          </div>
+        )}
         {stack.length > 0 && (
           <div className="filter-row mb-3 flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="Tech stack">
             {stack.slice(0, 6).map((name) => <TechChip key={name} name={name} />)}
@@ -255,7 +269,7 @@ export function ProjectCard({ project }: { project: Project }) {
               onClick={e => e.stopPropagation()}
               className="inline-flex items-center justify-center whitespace-nowrap font-medium text-xs gap-1 min-h-11 px-4 rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
             >
-              <Download className="h-3 w-3" />Download
+              <Download className="h-3 w-3" />{project.downloadLink.startsWith('/') ? 'Demo' : 'Download'}
             </a>
           )}
           {safeHref(project.repository) && (

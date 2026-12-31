@@ -5,6 +5,7 @@ import { SITE_URL } from '@/lib/site-url'
 import { getSiteSettings } from '@/lib/site-settings'
 import { boolSetting, stringSetting } from '@/lib/settings-registry'
 import { HIDDEN_PUBLIC_SLUGS } from '@/lib/public-content'
+import { GATE_SLUG } from '@/lib/gate-project'
 
 export const dynamic = 'force-dynamic'
 
@@ -68,6 +69,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: 'monthly' as const,
     priority: 0.7,
   }))
+
+  // Built-in GATE project is public from code until its DB row lands.
+  if (!projects.some((p) => p.slug === GATE_SLUG)) {
+    projectPages.push({
+      url: `${BASE_URL}/projects/${GATE_SLUG}`,
+      lastModified: lastContentUpdate,
+      changeFrequency: 'monthly',
+      priority: 0.8,
+    })
+  }
 
   const coursePages: MetadataRoute.Sitemap = courses.map(c => ({
     url: `${BASE_URL}/courses/${encodeURIComponent(c.slug)}`,

@@ -12,6 +12,12 @@ Master status of all repos: platform/docs/WORKLOG.md (planning chat syncs it fro
    - Browser pane is often hidden: framer-motion/CSS transitions freeze there; do not report frozen fades as bugs.
 4. Another chat may be working here at the same time (security steps sec-*): pull before committing, commit only your own files.
 
+## 2027-01-01 GATE 2027 CS + DA as portfolio project (main, Ft)
+- Built-in real project `src/lib/gate-project.ts` (slug gate-2027-cs-da, Personal, writer Gokul Saraswat, one-line tags, stack, features, banner/screenshots, demo link): public /api/projects merges it only when no DB row uses the slug (list/featured/detail/count), admin list stays DB-only. DB row wins once created — admin Projects → "Import GATE 2027" (create-only, hides after) or `npm run db:seed` create-only upsert (`--clean` never deletes it). No DB/Supabase/Space data touched; no live Space URL invented (admin Website / Settings gateUrl).
+- Home "Also building" + footer GATE app card like InkForge: showGate/gateUrl/gateName/gateDesc/gateLogoUrl/gateVideoUrl settings + appsOrder, admin controls + Site copy fields, preview video on logo click. Card/detail: writer line, one-line tags row, Personal badge, media rail (photo/GIF/video admin-editable), Live/Demo links. Sitemap + llms.txt include GATE.
+- Chatbot: GATE knowledge injected on GATE questions (Gemini env names unchanged: GEMINI_API_KEY/NEXT_PUBLIC_SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY), admin RAG batch + scripts/rag-ingest.mjs include GATE source when DB row absent.
+- Verified: see commit; Vercel capped until 05:30 IST — push main snapshot, deploy may queue.
+
 ## 2027-01-01 admin compact + site-copy A-Z + live preview (main, Ft)
 - Bugs fixed: opening admin nav auto-focused sidebar search (Radix Sheet focuses first focusable = search input -> keyboard/search opened) — search now opt-in behind icon, Sheet onOpenAutoFocus prevented, login autoFocus removed (admin/admin unchanged). Not scrollable: h-dvh+overflow-hidden nested shell replaced with natural document scroll, sticky glass top bar/sidebars. Buttons too big: global coarse-pointer 44px inflation overridden in .admin-shell (40px touch, 32px laptop controls, 13px text), de-boxed hairline cards, no shadows.
 - Shell: phone = glass top bar + bottom thumb nav (Dashboard/Blogs/Projects/Messages/More, safe-area) + drawer; tablet = 56px icon rail; laptop = 224px compact sidebar. All 14 sections/CRUD/settings/pins/theme/logout intact; dashboard duplicate heading removed, stat/quick-action compact.

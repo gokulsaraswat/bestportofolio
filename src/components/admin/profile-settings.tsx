@@ -653,11 +653,14 @@ export function ProfileSettings() {
               <Text ctx={ctx} k="homeContactText" label="Home Contact Text" wide />
             </div>
             <Heading>App cards</Heading>
+            <Toggle ctx={ctx} k="showGate" label="GATE 2027 CS + DA card" />
             <Toggle ctx={ctx} k="showGspace" label="GSpace card" />
             <Toggle ctx={ctx} k="showMarkdownStudio" label="InkForge (Markdown Studio) card" />
             <Text ctx={ctx} k="markdownStudioName" label="Markdown Studio Public Name" />
             <Toggle ctx={ctx} k="showGmobilize" label="G Mobilize card" />
             <Text ctx={ctx} k="gmobilizeUrl" label="G Mobilize URL" wide />
+            <Text ctx={ctx} k="gateUrl" label="GATE URL (live Space; default = portfolio demo)" wide />
+            <Text ctx={ctx} k="gateVideoUrl" label="GATE Preview Video URL (click logo plays)" wide />
             <Text ctx={ctx} k="gspaceVideoUrl" label="GSpace Preview Video URL (click logo plays)" wide />
             <Text ctx={ctx} k="inkforgeVideoUrl" label="InkForge Preview Video URL" wide />
             <Text ctx={ctx} k="gmobilizeVideoUrl" label="G Mobilize Preview Video URL" wide />

@@ -32,7 +32,7 @@ import {
   type SkillCategory,
 } from '@/components/site/skills-matrix'
 
-interface Project { id: string; title: string; slug: string; shortDesc: string; banner: string; website: string; downloadLink: string; repository: string; stack: string; videoUrl: string; featured: boolean; createdAt: string; isSample?: boolean }
+interface Project { id: string; title: string; slug: string; shortDesc: string; banner: string; website: string; downloadLink: string; repository: string; stack: string; videoUrl: string; featured: boolean; createdAt: string; isSample?: boolean; role?: string; writer?: string; tags?: string }
 interface Blog { id: string; title: string; slug: string; excerpt: string; coverImage: string; tags: string; type: string; embedUrl: string; published: boolean; createdAt: string; writtenBy: string; acceptedBy: string; category?: string; isSample?: boolean }
 interface Snippet { id: string; title: string; slug: string; description: string; type: string; language: string; tags: string; isSample?: boolean }
 interface Course { id: string; title: string; slug: string; description: string; banner: string; _count?: { chapters: number }; isSample?: boolean }
@@ -523,6 +523,7 @@ export default function Home() {
             </motion.div>
             <ShowcaseRail label="Apps">
               {([
+                { id: 'gate', show: appSettings.showGate !== false, name: str('gateName', 'GATE 2027 CS + DA'), sub: str('gateDesc', 'GATE prep tracker — syllabus, PYQs, tests, progress'), logo: safeMediaSrc(str('gateLogoUrl', '')), mark: 'GATE', hue: 'from-emerald-500 to-green-700', href: url('gateUrl', '/projects/gate-2027-cs-da'), video: safeVideoSrc(str('gateVideoUrl', '')) },
                 { id: 'gspace', show: appSettings.showGspace !== false, name: str('gspaceName', 'GSpace'), sub: str('gspaceDesc', 'Notes & progress, offline-first'), logo: safeMediaSrc(str('gspaceLogoUrl', '')), mark: 'G', hue: 'from-emerald-400 to-teal-600', href: url('gspaceUrl', GSPACE_URL), video: safeVideoSrc(str('gspaceVideoUrl', '')) },
                 { id: 'inkforge', show: appSettings.showMarkdownStudio !== false, name: str('markdownStudioName', 'InkForge'), sub: str('inkforgeDesc', 'Markdown Studio — write .md / .mdx beautifully'), logo: safeMediaSrc(str('inkforgeLogoUrl', '')), mark: '✒', hue: 'from-amber-400 to-orange-600', href: url('markdownStudioUrl', MARKDOWN_STUDIO_URL), video: safeVideoSrc(str('inkforgeVideoUrl', '')) },
                 { id: 'gmobilize', show: appSettings.showGmobilize !== false, name: str('gmobilizeName', 'G Mobilize'), sub: str('gmobilizeDesc', 'Every app, one thumb away'), logo: safeMediaSrc(str('gmobilizeLogoUrl', '')), mark: 'GM', hue: 'from-sky-400 to-indigo-600', href: url('gmobilizeUrl', 'https://gokulmobilize.vercel.app/apps/'), video: safeVideoSrc(str('gmobilizeVideoUrl', '')) },
@@ -547,7 +548,7 @@ export default function Home() {
                       </span>
                     )}
                   </button>
-                  <a href={app.href} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 font-semibold hover:text-primary">
+                  <a href={app.href} {...(app.href.startsWith('/') ? {} : { target: '_blank', rel: 'noreferrer' })} className="mt-2 flex min-h-11 items-center gap-1.5 font-semibold hover:text-primary">
                     {app.name} <ArrowUpRight className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                   </a>
                   <p className="text-sm text-muted-foreground">{app.sub}</p>

@@ -14,7 +14,7 @@ interface Project {
   id: string; title: string; slug: string; shortDesc: string; banner: string
   website: string; downloadLink: string; repository: string; stack: string
   featured: boolean; createdAt: string; role: string; results: string; complexity: number; videoUrl: string
-  isSample?: boolean
+  isSample?: boolean; writer?: string; tags?: string
 }
 
 export default function ProjectsPage() {
@@ -59,7 +59,7 @@ export default function ProjectsPage() {
   }
 
   const filtered = sortProjects(allProjects, settings.projectOrder).filter(p => {
-    const matchSearch = !search || p.title.toLowerCase().includes(search.toLowerCase()) || p.shortDesc.toLowerCase().includes(search.toLowerCase())
+    const matchSearch = !search || `${p.title} ${p.shortDesc} ${p.tags ?? ''} ${p.writer ?? ''} ${p.stack}`.toLowerCase().includes(search.toLowerCase())
     const matchFeatured = featuredOnly !== 'featured' || p.featured
     const matchKind = !kind || projectType(p.role) === kind
     const matchSkills = selectedSkills.length === 0 || (() => {

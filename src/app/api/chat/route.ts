@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai'
 import { getSiteSettings } from '@/lib/site-settings'
 import { numberSetting, stringSetting } from '@/lib/settings-registry'
 import { safeHref } from '@/lib/safe-url'
+import { GATE_KNOWLEDGE, GATE_DEMO_PATH } from '@/lib/gate-project'
 
 /**
  * ============================================================================
@@ -358,6 +359,16 @@ export async function POST(request: NextRequest) {
         url: urlFor(doc),
         type: headerSafe(doc.type || 'general', 50),
       }))
+    }
+
+    // Built-in GATE knowledge: the project is public from code, so
+    // the chatbot must answer about it even before the next RAG
+    // ingest lands it in Supabase. Only on GATE-relevant questions.
+    if (/\bgate\b|gate-2027/i.test(userMessage) && !context.includes('GATE 2027 CS + DA')) {
+      context = `[GATE 2027 CS + DA] Link: ${GATE_DEMO_PATH}\n${GATE_KNOWLEDGE}${context ? `\n\n${context}` : ''}`.slice(0, 16000)
+      if (!sources.some((src) => src.url === GATE_DEMO_PATH)) {
+        sources = [{ title: 'GATE 2027 CS + DA', url: GATE_DEMO_PATH, type: 'project' }, ...sources]
+      }
     }
 
     //---------------------------------------------------

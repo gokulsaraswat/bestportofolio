@@ -189,6 +189,22 @@ async function main() {
     })
   }
 
+  // ── GATE 2027 (built-in project; DB row above wins when present) ──
+  if (!(await db.project.findUnique({ where: { slug: 'gate-2027-cs-da' } }))) {
+    total += await ingest({
+      type: 'project',
+      sourceId: 'gate-2027-cs-da',
+      sourceTitle: 'GATE 2027 CS + DA',
+      text: [
+        'GATE 2027 CS + DA is one of Gokul Saraswat personal projects, showcased like InkForge, GSpace and G Mobilize.',
+        'A GATE 2027 preparation system for Computer Science and Data Science & AI: syllabus tracker with progress, PYQ/test attempts with saved state, A-Z settings, dark glass responsive phone/tablet/laptop design.',
+        'Writer and builder: Gokul Saraswat. Type: Personal. Tech stack: Next.js, React, TypeScript, Tailwind CSS, Supabase, Vercel, PWA, Gemini AI.',
+        'Demo: /projects/gate-2027-cs-da. Live app: shared GATE 2027 CS + DA Muse Space (gate-2027-cs-da).',
+      ].join('\n'),
+      metadata: { slug: 'gate-2027-cs-da', featured: true, url: '/projects/gate-2027-cs-da' },
+    })
+  }
+
   // ── Courses (with their chapters) ───────────────────────────────
   for (const c of await db.course.findMany({ include: { chapters: true } })) {
     const body = c.chapters
