@@ -105,7 +105,14 @@ export async function POST(request: NextRequest) {
     }
 
     const ai = new GoogleGenAI({ apiKey: geminiKey })
-    const rows = []
+    const rows: Array<{
+      content: string
+      type: string
+      source_id: string
+      source_title: string
+      metadata: Record<string, unknown>
+      embedding: number[]
+    }> = []
     for (const chunk of chunks) {
       const result = await ai.models.embedContent({
         model: 'gemini-embedding-001',
